@@ -382,8 +382,6 @@ export function Tuner() {
               fontSize: 14,
               fontWeight: 600,
               color: 'var(--color-text)',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
             }}
           >
             Chromatic Tuner
@@ -407,8 +405,6 @@ export function Tuner() {
               fontSize: 10,
               color: 'var(--color-neutral)',
               fontFamily: 'var(--font-mono)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
             }}
           >
             {isListening ? 'Listening' : 'Off'}
@@ -618,8 +614,6 @@ export function Tuner() {
             style={{
               fontSize: 10,
               color: 'var(--color-neutral)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.1em',
               fontWeight: 600,
               marginBottom: 2,
             }}
@@ -644,8 +638,6 @@ export function Tuner() {
             style={{
               fontSize: 10,
               color: 'var(--color-neutral)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.1em',
               fontWeight: 600,
               marginBottom: 2,
             }}
@@ -749,7 +741,7 @@ export function Tuner() {
           borderRadius: 8,
           border: 'none',
           backgroundColor: isListening ? 'var(--color-diminished)' : 'var(--color-accent)',
-          color: '#fff',
+          color: 'var(--color-on-accent)',
           fontSize: 14,
           fontWeight: 600,
           fontFamily: 'var(--font-sans)',
@@ -758,8 +750,6 @@ export function Tuner() {
           boxShadow: isListening
             ? '0 0 16px color-mix(in srgb, var(--color-diminished) 40%, transparent)'
             : '0 0 16px color-mix(in srgb, var(--color-accent) 30%, transparent)',
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
         }}
       >
         {isListening ? (

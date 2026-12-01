@@ -237,7 +237,7 @@ export function GuitarDiagram({ pitches, root, color, symbol }: Props) {
           >
             &#9664;
           </button>
-          <span className="text-[9px] font-medium min-w-[52px] text-center select-none">
+          <span className="text-xs font-medium min-w-[52px] text-center select-none">
             {labelText}
           </span>
           <button

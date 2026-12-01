@@ -130,8 +130,6 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
 
   const labelStyle: React.CSSProperties = {
     fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: '0.1em',
     fontWeight: 600,
     color: 'var(--color-neutral)',
   };
@@ -187,8 +185,6 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                 style={{
                   fontSize: 10,
                   fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
                   padding: '3px 8px',
                   borderRadius: 6,
                   backgroundColor: 'color-mix(in srgb, var(--color-accent) 15%, transparent)',
@@ -346,7 +342,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                 style={{
                   padding: '12px 16px',
                   backgroundColor: scanning || !file ? 'var(--color-neutral)' : 'var(--color-accent)',
-                  color: '#fff',
+                  color: 'var(--color-on-accent)',
                   border: 'none',
                   opacity: !file ? 0.5 : scanning ? 0.7 : 1,
                   display: 'flex',
@@ -522,7 +518,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                     flex: 1,
                     padding: '12px 16px',
                     backgroundColor: 'var(--color-accent)',
-                    color: '#fff',
+                    color: 'var(--color-on-accent)',
                     border: 'none',
                     boxShadow: '0 2px 8px color-mix(in srgb, var(--color-accent) 35%, transparent)',
                   }}

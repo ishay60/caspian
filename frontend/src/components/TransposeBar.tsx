@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { pitchToName, capoFret } from '../lib/transpose';
 import { useSettings } from '../lib/settingsContext';
 
@@ -9,120 +10,73 @@ interface Props {
   onTranspose: (semitones: number) => void;
 }
 
+/** Compact transpose control: half-step down/up, jump to any key, reset, capo hint. */
 export function TransposeBar({ currentKey, onTranspose }: Props) {
   const { t } = useSettings();
-  // Track the original root so we can compute capo and reset
   const [originalRoot] = useState(currentKey.root);
 
   const currentRoot = ((currentKey.root % 12) + 12) % 12;
   const capo = capoFret(originalRoot, currentRoot);
+  const changed = currentRoot !== originalRoot;
 
-  const handleKeyClick = useCallback(
+  const toPitch = useCallback(
     (targetPitch: number) => {
       const semitones = ((targetPitch - currentRoot) % 12 + 12) % 12;
-      if (semitones !== 0) {
-        onTranspose(semitones);
-      }
+      if (semitones !== 0) onTranspose(semitones);
     },
     [currentRoot, onTranspose],
   );
 
-  const handleReset = useCallback(() => {
-    const semitones = ((originalRoot - currentRoot) % 12 + 12) % 12;
-    if (semitones !== 0) {
-      onTranspose(semitones);
-    }
-  }, [originalRoot, currentRoot, onTranspose]);
-
   return (
-    <div
-      className="flex items-center gap-3 flex-wrap px-4 py-3 rounded-xl border"
-      style={{
-        backgroundColor: 'var(--color-surface-2)',
-        borderColor: 'var(--color-border)',
-      }}
-    >
-      {/* Label */}
-      <label
-        className="text-[10px] uppercase tracking-widest font-semibold shrink-0"
-        style={{ color: 'var(--color-neutral)' }}
-      >
-        {t.key}
-      </label>
-
-      {/* 12 key buttons — piano-like row */}
-      <div className="flex rounded-xl overflow-hidden border" style={{ borderColor: 'var(--color-border)' }}>
-        {NOTE_NAMES.map((name, pitch) => {
-          const isActive = pitch === currentRoot;
-          return (
-            <button
-              key={name}
-              onClick={() => handleKeyClick(pitch)}
-              className="px-2.5 py-1.5 text-xs font-mono font-semibold transition-all cursor-pointer"
-              style={{
-                backgroundColor: isActive ? 'var(--color-accent)' : 'var(--color-surface)',
-                color: isActive ? '#fff' : 'var(--color-neutral)',
-                minWidth: '2.25rem',
-              }}
-              title={`Transpose to ${name}${currentKey.mode === 'minor' ? 'm' : ''}`}
-            >
-              {name}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Quick transpose: -1 / +1 */}
-      <div className="flex items-center gap-1">
+    <div className="flex items-center gap-2 flex-wrap" role="group" aria-label={t.key}>
+      <div className="inline-flex items-center rounded-[var(--radius-md)] border" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}>
         <button
+          type="button"
+          className="btn btn-quiet btn-icon"
+          style={{ minHeight: '2.15rem', borderRadius: 'var(--radius-md) 0 0 var(--radius-md)' }}
           onClick={() => onTranspose(-1)}
-          className="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer border"
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text)',
-          }}
-          title="Transpose down one half step"
+          aria-label={t.transposeDown}
+          title={t.transposeDown}
         >
-          −1
+          <Minus size={15} aria-hidden />
         </button>
+        <label className="relative">
+          <span className="sr-only">{t.key}</span>
+          <select
+            value={currentRoot}
+            onChange={e => toPitch(Number(e.target.value))}
+            className="appearance-none bg-transparent border-0 h-[2.15rem] px-2 text-center font-semibold tabular cursor-pointer"
+            style={{ color: 'var(--color-text)', minWidth: '3.25rem', textAlignLast: 'center' }}
+          >
+            {NOTE_NAMES.map((name, pitch) => (
+              <option key={name} value={pitch}>{name}</option>
+            ))}
+          </select>
+        </label>
         <button
+          type="button"
+          className="btn btn-quiet btn-icon"
+          style={{ minHeight: '2.15rem', borderRadius: '0 var(--radius-md) var(--radius-md) 0' }}
           onClick={() => onTranspose(1)}
-          className="px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer border"
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text)',
-          }}
-          title="Transpose up one half step"
+          aria-label={t.transposeUp}
+          title={t.transposeUp}
         >
-          +1
+          <Plus size={15} aria-hidden />
         </button>
       </div>
-
-      {/* Reset button */}
-      <button
-        onClick={handleReset}
-        disabled={currentRoot === originalRoot}
-        className="px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer border disabled:opacity-40"
-        style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
-          color: 'var(--color-neutral)',
-        }}
-        title={`Reset to original key (${pitchToName(originalRoot)}${currentKey.mode === 'minor' ? 'm' : ''})`}
-      >
-        {t.reset}
-      </button>
-
-      {/* Capo indicator */}
-      <span
-        className="text-xs font-semibold ml-auto shrink-0"
-        style={{ color: capo > 0 ? 'var(--color-accent)' : 'var(--color-neutral)' }}
-      >
-        {capo > 0
-          ? `${t.capoFret} ${capo}`
-          : t.noCap}
+      {changed && (
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={() => toPitch(originalRoot)}
+          title={`${t.reset} (${pitchToName(originalRoot)})`}
+        >
+          <RotateCcw size={14} aria-hidden />
+          {t.reset}
+        </button>
+      )}
+      <span className="text-sm tabular" style={{ color: 'var(--color-neutral)' }}>
+        {capo > 0 ? `${t.capoFret} ${capo}` : t.noCap}
       </span>
     </div>
   );

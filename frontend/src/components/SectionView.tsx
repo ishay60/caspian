@@ -126,13 +126,13 @@ export function SectionView({ section, keyInfo, isEdited, onSectionUpdate, onCho
       >
         <div className="flex items-center gap-2.5">
           <h3
-            className="font-semibold text-sm uppercase tracking-widest"
-            style={{ color: 'var(--color-neutral)', letterSpacing: '0.08em' }}
+            className="font-semibold text-sm"
+            style={{ color: 'var(--color-neutral)', }}
           >
             {section.name}
           </h3>
           {isEdited && (
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg" style={{ backgroundColor: 'var(--color-primary)', color: 'white' }}>
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-lg" style={{ backgroundColor: 'var(--color-primary)', color: 'white' }}>
               {t.edited}
             </span>
           )}
@@ -243,7 +243,7 @@ export function SectionView({ section, keyInfo, isEdited, onSectionUpdate, onCho
                 className="px-4 py-2 text-sm font-semibold rounded-xl cursor-pointer transition-all disabled:opacity-50"
                 style={{
                   backgroundColor: 'var(--color-primary)',
-                  color: 'white',
+                  color: 'var(--color-on-accent)',
                 }}
               >
                 {loading ? t.analyzing : t.apply}
@@ -412,7 +412,7 @@ export function SectionView({ section, keyInfo, isEdited, onSectionUpdate, onCho
               <div>
                 <button
                   onClick={() => setShowAnalysis(!showAnalysis)}
-                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                  className="flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer"
                   style={{ color: 'var(--color-neutral)' }}
                 >
                   <span
@@ -431,7 +431,7 @@ export function SectionView({ section, keyInfo, isEdited, onSectionUpdate, onCho
                   <div className="mt-3 space-y-4 pl-4 border-l-2 rounded-r" style={{ borderColor: 'color-mix(in srgb, var(--color-accent) 50%, var(--color-border))' }}>
                     {nonDiatonic.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--color-neutral)' }}>
+                        <h4 className="text-xs font-semibold mb-3" style={{ color: 'var(--color-neutral)' }}>
                           {t.nonDiatonicEvents}
                         </h4>
                         <div className="space-y-2">
@@ -444,7 +444,7 @@ export function SectionView({ section, keyInfo, isEdited, onSectionUpdate, onCho
 
                     {deceptive.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--color-deceptive)' }}>
+                        <h4 className="text-xs font-semibold mb-2" style={{ color: 'var(--color-deceptive)' }}>
                           {t.deceptiveResolutions}
                         </h4>
                         {deceptive.map((chord, i) => (
@@ -457,7 +457,7 @@ export function SectionView({ section, keyInfo, isEdited, onSectionUpdate, onCho
 
                     {section.chromatic_runs && section.chromatic_runs.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--color-neutral)' }}>
+                        <h4 className="text-xs font-semibold mb-2" style={{ color: 'var(--color-neutral)' }}>
                           {t.chromaticMotion}
                         </h4>
                         {section.chromatic_runs.map((run, i) => (

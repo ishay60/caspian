@@ -9,7 +9,7 @@ import { SectionSplitter } from './components/SectionSplitter';
 import { SettingsBar } from './components/SettingsBar';
 import { SongLibrary } from './components/SongLibrary';
 import { UserMenu } from './components/UserMenu';
-import { ViewToolboxSidebar } from './components/ViewToolboxSidebar';
+import { harmonicFunctions } from './lib/chordColor';
 import { SongSearch } from './components/SongSearch';
 import { LyricsChordEditor } from './components/LyricsChordEditor';
 import { SheetUpload } from './components/SheetUpload';
@@ -124,6 +124,7 @@ function AppContent() {
   const [inputMode, setInputMode] = useState<'paste' | 'lyrics' | 'search'>('paste');
   const [showSheetUpload, setShowSheetUpload] = useState(false);
   const [scannedText, setScannedText] = useState<string | undefined>(undefined);
+  const [inputOpen, setInputOpen] = useState(false);
   const currentInputRef = useRef<string>('');
 
   async function handleAnalyze(text: string) {
@@ -134,6 +135,8 @@ function AppContent() {
     try {
       const data = await analyzeChords(text);
       setResult(data);
+      setInputOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       if (data.segmentation_suggested && data.pairs && data.pairs.length > 0) {
         setShowSplitter(true);
       }
@@ -169,6 +172,7 @@ function AppContent() {
 
   function handleSongSelected(analysis: AnalysisResult) {
     setResult(analysis);
+    setInputOpen(false);
     setShowSplitter(false);
     setError(null);
   }
@@ -209,73 +213,42 @@ function AppContent() {
     await handleAnalyze(text);
   }
 
+  const functions = harmonicFunctions(t);
+  const hasResult = Boolean(result);
+  const tabs = [
+    { id: 'paste' as const, label: t.pasteText },
+    { id: 'lyrics' as const, label: t.lyricsFirst },
+    { id: 'search' as const, label: t.searchOnline },
+  ];
+
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-text)' }}>
-      {/* Header — modern, approachable branding + chord legend */}
-      <header
-        className="border-b"
-        style={{
-          borderColor: 'var(--color-border)',
-          backgroundColor: 'var(--color-surface)',
-          boxShadow: '0 1px 0 color-mix(in srgb, var(--color-border) 30%, transparent)',
-        }}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:z-[60] btn"
+        style={{ insetInlineStart: '0.5rem' }}
       >
-        <div className="mx-auto max-w-6xl px-5 sm:px-6 py-4 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-6 flex-wrap">
-            <div className="flex items-baseline gap-3">
-              <span className="text-2xl select-none" style={{ color: 'var(--color-accent)' }} aria-hidden>&#9833;</span>
-              <h1
-                className="text-2xl sm:text-3xl font-bold tracking-tight"
-                style={{ fontFamily: 'var(--font-display)', letterSpacing: '0.02em' }}
-              >
-                {t.appName}
-              </h1>
-              <p
-                className="text-sm font-medium hidden sm:inline"
-                style={{ color: 'var(--color-neutral)', letterSpacing: '0.08em', textTransform: 'uppercase' }}
-              >
-                {t.appSubtitle}
-              </p>
-            </div>
-            {/* Chord color legend — pill style for clarity */}
-            <div className="hidden md:flex flex-wrap items-center gap-1.5">
-              {[
-                [t.diatonic, '--color-diatonic'],
-                [t.secDom, '--color-secondary-dom'],
-                [t.borrowed, '--color-borrowed'],
-                [t.dim, '--color-diminished'],
-                [t.deceptive, '--color-deceptive'],
-              ].map(([label, varName]) => (
-                <span
-                  key={String(label)}
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium"
-                  style={{
-                    backgroundColor: `color-mix(in srgb, var(${varName}) 14%, transparent)`,
-                    color: `var(${varName})`,
-                    border: `1px solid color-mix(in srgb, var(${varName}) 35%, transparent)`,
-                  }}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: `var(${varName})` }} />
-                  {label}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Tuner toggle */}
-            <button
-              onClick={() => setShowTuner(!showTuner)}
-              className="rounded-xl border px-3.5 py-2 text-xs font-medium transition-all cursor-pointer"
-              style={{
-                borderColor: showTuner ? 'var(--color-accent)' : 'var(--color-border)',
-                backgroundColor: showTuner ? 'color-mix(in srgb, var(--color-accent) 14%, var(--color-surface))' : 'var(--color-surface-2)',
-                color: showTuner ? 'var(--color-accent)' : 'var(--color-neutral)',
-              }}
-            >
-              {t.tuner}
-            </button>
+        {t.skipToContent}
+      </a>
 
-            {/* Song Library */}
+      <header className="cover sticky top-0 z-40">
+        <div className="mx-auto max-w-[76rem] px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <a href="/" className="no-underline" style={{ color: 'var(--color-on-cover)' }}>
+            <span className="display text-[2.1rem] inline-block translate-y-[3px]">{t.appName}</span>
+          </a>
+          <nav aria-label={t.mainNav} className="flex items-center gap-0.5 sm:gap-1">
+            <button
+              type="button"
+              onClick={() => setShowTuner(!showTuner)}
+              className="btn btn-quiet"
+              aria-pressed={showTuner}
+              aria-label={t.tuner}
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                <path d="M4 18a8 8 0 1 1 16 0" /><path d="M12 18 15.5 10.5" /><circle cx="12" cy="18" r="1.2" fill="currentColor" />
+              </svg>
+              <span className="hidden sm:inline">{t.tuner}</span>
+            </button>
             <SongLibrary
               onLoadSong={handleLoadFromLibrary}
               currentTitle={result?.title}
@@ -283,154 +256,92 @@ function AppContent() {
               currentInputText={currentInputRef.current || undefined}
               currentAnalysis={result}
             />
-
             <UserMenu />
             <SettingsBar />
-          </div>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-8 pr-14">
-        {/* Tuner panel */}
-        {showTuner && (
-          <div className="mb-8">
-            <Suspense fallback={
-              <div className="rounded-2xl border p-8 text-center" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)', boxShadow: 'var(--shadow-sm)' }}>
-                <p className="font-medium" style={{ color: 'var(--color-neutral)' }}>{t.loadingTuner}</p>
+      <main id="main" className="pb-24">
+        {/* Landing cover: what Caspian does, and the five stripes it prints */}
+        {!hasResult && (
+          <section className="cover" aria-labelledby="landing-title">
+            <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-8 sm:pt-12 pb-20 sm:pb-24 grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 items-end">
+              <div>
+                <h1 id="landing-title" className="display text-[3.4rem] sm:text-[4.6rem] lg:text-[5.75rem] max-w-[15ch]" style={{ textWrap: 'balance' }}>
+                  {t.tagline}
+                </h1>
+                <p className="mt-5 text-lg leading-relaxed max-w-[50ch]" style={{ color: 'var(--color-on-cover-muted)' }}>
+                  {t.heroLead}
+                </p>
               </div>
-            }>
+              <dl className="space-y-2.5">
+                {functions.map(f => (
+                  <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
+                    <span aria-hidden className="block h-[0.9rem] w-9 translate-y-[2px]" style={{ backgroundColor: f.color }} />
+                    <div className="text-[0.9375rem] leading-snug">
+                      <dt className="inline font-semibold">{f.name}.</dt>
+                      <dd className="inline" style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</dd>
+                    </div>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+        )}
+
+        {showTuner && (
+          <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-6">
+            <Suspense fallback={<p className="label py-6">{t.loadingTuner}</p>}>
               <Tuner />
             </Suspense>
           </div>
         )}
 
-        {/* Input Mode Tabs */}
-        <div className="mb-8">
-          <div
-            className="rounded-2xl border overflow-hidden"
-            style={{
-              borderColor: 'var(--color-border)',
-              backgroundColor: 'var(--color-surface)',
-              boxShadow: 'var(--shadow-sm)'
-            }}
-          >
-            {/* Tab Bar */}
-            <div
-              className="flex border-b"
-              style={{ borderColor: 'var(--color-border)' }}
-            >
-              {[
-                { id: 'paste' as const, label: t.pasteText || 'Paste Text', icon: '📋' },
-                { id: 'lyrics' as const, label: t.lyricsFirst || 'Lyrics-First', icon: '✍️' },
-                { id: 'search' as const, label: t.searchOnline || 'Search Online', icon: '🔍' },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setInputMode(tab.id)}
-                  className="flex-1 px-4 py-3 text-sm font-medium transition-all"
-                  style={{
-                    color: inputMode === tab.id ? 'var(--color-accent)' : 'var(--color-neutral)',
-                    backgroundColor: inputMode === tab.id ? 'color-mix(in srgb, var(--color-accent) 8%, transparent)' : 'transparent',
-                    borderBottom: inputMode === tab.id ? '2px solid var(--color-accent)' : '2px solid transparent',
-                  }}
-                >
-                  <span className="mr-2">{tab.icon}</span>
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Tab Content */}
-            <div className="p-6">
-              {inputMode === 'paste' && (
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
-                      {t.pasteChordSheet || 'Paste Chord Sheet'}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setShowSheetUpload(true)}
-                      className="text-xs px-3.5 py-2 rounded-xl border font-medium transition-all cursor-pointer flex items-center gap-1.5"
-                      style={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor: 'var(--color-border)',
-                        color: 'var(--color-text-secondary)',
-                      }}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                        <circle cx="8.5" cy="8.5" r="1.5" />
-                        <polyline points="21 15 16 10 5 21" />
-                      </svg>
-                      Scan Sheet
-                    </button>
-                  </div>
-                  <InputForm
-                    onAnalyze={handleAnalyze}
-                    loading={loading}
-                    sampleInput={SAMPLE_INPUT}
-                    externalText={scannedText}
-                  />
-                </div>
-              )}
-
-              {inputMode === 'lyrics' && (
-                <div>
-                  <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
-                    {t.lyricsFirstMode || 'Lyrics-First Mode'}
-                  </h2>
-                  <p className="text-sm mb-4" style={{ color: 'var(--color-neutral)' }}>
-                    {t.lyricsFirstDesc || 'Enter lyrics, then click to add chords above each word'}
-                  </p>
-                  <LyricsChordEditor onComplete={handleLyricsComplete} />
-                </div>
-              )}
-
-              {inputMode === 'search' && (
-                <div>
-                  <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
-                    {t.searchOnlineSheets || 'Search Online Chord Sheets'}
-                  </h2>
-                  <SongSearch onSongSelected={handleSongSelected} />
-                </div>
-              )}
-            </div>
+        {!hasResult && (
+          <div className="mx-auto max-w-[76rem] px-4 sm:px-6 -mt-12 sm:-mt-14 relative">
+            <div className="max-w-[56rem]">{renderWorkspace()}</div>
           </div>
-        </div>
+        )}
 
         {error && (
-          <div
-            className="mt-6 rounded-xl border px-4 py-3.5 text-sm font-medium"
-            style={{
-              borderColor: 'color-mix(in srgb, var(--color-diminished) 50%, transparent)',
-              backgroundColor: 'color-mix(in srgb, var(--color-diminished) 12%, transparent)',
-              color: 'var(--color-diminished)',
-            }}
-          >
-            {error}
+          <div className="mx-auto max-w-[76rem] px-4 sm:px-6">
+            <div
+              role="alert"
+              className="mt-6 rounded-[var(--radius-2xl)] border px-4 py-3 text-sm"
+              style={{
+                borderColor: 'color-mix(in srgb, var(--color-diminished) 45%, var(--color-border))',
+                backgroundColor: 'color-mix(in srgb, var(--color-diminished) 7%, var(--color-surface))',
+              }}
+            >
+              <strong className="font-semibold" style={{ color: 'var(--color-diminished)' }}>Couldn’t analyze this sheet.</strong>{' '}
+              {error}
+            </div>
           </div>
         )}
 
-        {/* Segmentation UI */}
         {showSplitter && result?.pairs && (
-          <SectionSplitter
-            pairs={result.pairs}
-            title={result.title}
-            artist={result.artist}
-            onSubmit={handleSegmentedSubmit}
-            onSkip={handleSkipSegmentation}
-          />
+          <div className="mx-auto max-w-[76rem] px-4 sm:px-6 mt-8">
+            <SectionSplitter
+              pairs={result.pairs}
+              title={result.title}
+              artist={result.artist}
+              onSubmit={handleSegmentedSubmit}
+              onSkip={handleSkipSegmentation}
+            />
+          </div>
         )}
 
-        {/* Analysis results */}
-        {result && !showSplitter && <AnalysisView result={result} />}
+        {result && !showSplitter && (
+          <AnalysisView
+            result={result}
+            inputOpen={inputOpen}
+            onToggleInput={() => setInputOpen(o => !o)}
+            inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
+          />
+        )}
       </main>
 
-      {/* Sidebar toolbox: notation types (Staff / Piano / Guitar) + theme + language */}
-      <ViewToolboxSidebar />
-
-      {/* Sheet scanning modal */}
       <SheetUpload
         isOpen={showSheetUpload}
         onClose={() => setShowSheetUpload(false)}
@@ -438,6 +349,58 @@ function AppContent() {
       />
     </div>
   );
+
+  function renderWorkspace() {
+    return (
+      <div
+        className="rounded-[var(--radius-3xl)] p-4 sm:p-6"
+        style={{ backgroundColor: 'var(--color-surface)', boxShadow: '0 18px 40px -24px rgba(18, 33, 39, 0.35)' }}
+      >
+        <div className="seg mb-5 w-full sm:w-auto" role="tablist" aria-label={t.inputLabel}>
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`tab-${tab.id}`}
+              aria-controls={`panel-${tab.id}`}
+              aria-selected={inputMode === tab.id}
+              className="flex-1 sm:flex-none"
+              onClick={() => setInputMode(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div role="tabpanel" id={`panel-${inputMode}`} aria-labelledby={`tab-${inputMode}`}>
+          {inputMode === 'paste' && (
+            <InputForm
+              onAnalyze={handleAnalyze}
+              loading={loading}
+              sampleInput={SAMPLE_INPUT}
+              externalText={scannedText}
+              extraActions={
+                <button type="button" onClick={() => setShowSheetUpload(true)} className="btn btn-quiet">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" />
+                  </svg>
+                  {t.scanSheet}
+                </button>
+              }
+            />
+          )}
+          {inputMode === 'lyrics' && (
+            <div>
+              <p className="text-sm mb-4" style={{ color: 'var(--color-neutral)' }}>{t.lyricsFirstDesc}</p>
+              <LyricsChordEditor onComplete={handleLyricsComplete} />
+            </div>
+          )}
+          {inputMode === 'search' && <SongSearch onSongSelected={handleSongSelected} />}
+        </div>
+      </div>
+    );
+  }
 }
 
 export default function App() {

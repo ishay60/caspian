@@ -165,7 +165,7 @@ export function EditableChordBadge({ symbol, onChange, onDelete, completionConte
                     className="w-full text-left font-mono text-sm px-3 py-1.5 cursor-pointer"
                     style={{
                       backgroundColor: i === selectedIndex ? 'var(--color-primary)' : 'transparent',
-                      color: i === selectedIndex ? 'white' : 'var(--color-text)',
+                      color: i === selectedIndex ? 'var(--color-on-accent)' : 'var(--color-text)',
                     }}
                   >
                     {c}
@@ -199,7 +199,7 @@ export function EditableChordBadge({ symbol, onChange, onDelete, completionConte
         className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-xs leading-none opacity-0 group-hover/badge:opacity-100 transition-opacity cursor-pointer"
         style={{
           backgroundColor: 'var(--color-deceptive, #e53e3e)',
-          color: 'white',
+          color: 'var(--color-on-accent)',
         }}
         title="Remove chord"
       >

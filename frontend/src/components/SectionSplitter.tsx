@@ -296,7 +296,7 @@ function GapSeparator({
           className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
           style={{
             backgroundColor: 'var(--color-accent)',
-            color: 'white',
+            color: 'var(--color-on-accent)',
           }}
         >
           +
@@ -317,7 +317,7 @@ function PairRow({ pair }: { pair: ChordLyricPair }) {
       className="px-6 py-2 hover:bg-white/[0.02] transition-colors"
     >
       {/* Chords */}
-      <div className="font-mono text-sm font-medium tracking-wide" dir="ltr">
+      <div className="font-mono text-sm font-medium" dir="ltr">
         {pair.chords}
       </div>
       {/* Lyrics */}

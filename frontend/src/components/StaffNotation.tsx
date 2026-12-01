@@ -232,8 +232,7 @@ export function StaffNotation({ chords, keyInfo, selectedIndex, onSelect }: Prop
             {items.map(({ gi, chord, color, sel, lx }) => (
               <div
                 key={`l${gi}`}
-                className="absolute flex flex-col items-center justify-end
-                           pointer-events-none select-none"
+                className="absolute flex flex-col items-center justify-end pointer-events-none select-none"
                 style={{
                   left: lx,
                   width: row.colW,
@@ -253,8 +252,7 @@ export function StaffNotation({ chords, keyInfo, selectedIndex, onSelect }: Prop
                   {chord.symbol}
                 </span>
                 <span
-                  className="text-[10px] font-semibold leading-none mt-1
-                             truncate max-w-full"
+                  className="text-xs font-semibold leading-none mt-1 truncate max-w-full"
                   style={{ color: 'var(--color-neutral)' }}
                 >
                   {chord.roman_numeral}
@@ -267,10 +265,7 @@ export function StaffNotation({ chords, keyInfo, selectedIndex, onSelect }: Prop
               <button
                 key={`b${gi}`}
                 type="button"
-                className="absolute cursor-pointer bg-transparent border-0
-                           rounded-lg focus:outline-none focus-visible:ring-2
-                           focus-visible:ring-[var(--color-accent)]
-                           focus-visible:ring-inset pointer-events-auto"
+                className="absolute cursor-pointer bg-transparent border-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-inset pointer-events-auto"
                 style={{
                   left: lx,
                   width: row.colW,

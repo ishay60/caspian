@@ -45,7 +45,7 @@ function loadSetting<T>(key: string, fallback: T, validate: (v: unknown) => v is
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [themeId, setThemeIdState] = useState(() =>
-    loadSetting('caspian-theme', 'manuscript', (v): v is string => typeof v === 'string' && themes.some(t => t.id === v))
+    loadSetting('caspian-theme', window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'night' : 'day', (v): v is string => typeof v === 'string' && themes.some(t => t.id === v))
   );
   const [notation, setNotationState] = useState<NotationToggles>(() => {
     const stored = loadSetting('caspian-notation', null, (v): v is NotationToggles =>

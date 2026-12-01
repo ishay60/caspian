@@ -5,37 +5,39 @@ interface FormatBadgeProps {
   onClick?: () => void;
 }
 
-const formatConfig: Record<string, { label: string; color: string; bgColor: string }> = {
-  format_a: { label: 'Format A', color: '#3b82f6', bgColor: '#eff6ff' },
-  website_paste: { label: 'Website Paste', color: '#10b981', bgColor: '#f0fdf4' },
-  ug_html: { label: 'Ultimate Guitar HTML', color: '#f97316', bgColor: '#fff7ed' },
-  tab4u_html: { label: 'Tab4u HTML', color: '#a855f7', bgColor: '#faf5ff' },
-  chordpro: { label: 'ChordPro', color: '#14b8a6', bgColor: '#f0fdfa' },
-  bar_notation: { label: 'Bar Notation', color: '#6366f1', bgColor: '#eef2ff' },
-  unknown: { label: 'Unknown', color: '#6b7280', bgColor: '#f9fafb' },
+const formatLabels: Record<string, string> = {
+  format_a: 'Format A',
+  website_paste: 'Website paste',
+  ug_html: 'Ultimate Guitar HTML',
+  tab4u_html: 'Tab4u HTML',
+  chordpro: 'ChordPro',
+  bar_notation: 'Bar notation',
+  unknown: 'Unknown format',
+};
+
+const confidenceText: Record<FormatBadgeProps['confidence'], string> = {
+  high: 'sure',
+  medium: 'likely',
+  low: 'unsure',
 };
 
 export function FormatBadge({ format, confidence, isManual, onClick }: FormatBadgeProps) {
-  const config = formatConfig[format] || formatConfig.unknown;
-
-  const confidenceIcon = confidence === 'high' ? '✓' : confidence === 'medium' ? '~' : '!';
-  const modeIcon = isManual ? '👤' : '✨';
+  const label = formatLabels[format] || formatLabels.unknown;
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer border"
-      style={{
-        color: config.color,
-        backgroundColor: config.bgColor,
-        borderColor: config.color,
-      }}
-      aria-label={`${isManual ? 'Manually selected' : 'Auto-detected'} format: ${config.label}`}
+      className="btn"
+      style={{ minHeight: '2rem', fontSize: '0.8125rem' }}
+      aria-label={`${isManual ? 'Manually selected' : 'Auto-detected'} format: ${label}`}
     >
-      <span className="text-sm">{modeIcon}</span>
-      <span>{config.label}</span>
-      <span className="opacity-60">{confidenceIcon}</span>
+      <span style={{ color: 'var(--color-neutral)' }}>{isManual ? 'Format' : 'Detected'}</span>
+      <span>{label}</span>
+      {!isManual && (
+        <span style={{ color: 'var(--color-neutral)' }}>({confidenceText[confidence]})</span>
+      )}
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
     </button>
   );
 }

@@ -217,40 +217,20 @@ export function SongLibrary({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="text-xs px-3.5 py-2 rounded-xl border font-medium transition-all cursor-pointer flex items-center gap-2"
-        style={{
-          backgroundColor: open
-            ? 'var(--color-accent)'
-            : 'var(--color-surface-2)',
-          borderColor: open ? 'var(--color-accent)' : 'var(--color-border)',
-          color: open ? '#fff' : 'var(--color-neutral)',
-        }}
+        className="btn btn-quiet"
+        aria-expanded={open}
       >
-        <svg
-          className="w-4 h-4"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M5 19V5a2 2 0 012-2h10a2 2 0 012 2v14l-7-3.5L5 19z"
-          />
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 19V5a2 2 0 012-2h10a2 2 0 012 2v14l-7-3.5L5 19z" />
         </svg>
-        {t.library}
+        <span className="hidden sm:inline">{t.library}</span>
       </button>
 
       {/* Dropdown panel */}
       {open && (
         <div
-          className="absolute right-0 top-full mt-2 w-96 rounded-2xl border z-50 overflow-hidden"
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: 'var(--color-border)',
-            boxShadow: 'var(--shadow-md)',
-          }}
+          className="pop absolute top-full mt-2 w-[min(24rem,calc(100vw-2rem))] z-50 overflow-hidden"
+          style={{ insetInlineEnd: 0 }}
         >
           {/* Panel header */}
           <div
@@ -270,7 +250,7 @@ export function SongLibrary({
                 className="text-xs px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--color-accent)',
-                  color: '#fff',
+                  color: 'var(--color-on-accent)',
                 }}
               >
                 {t.saveCurrent}
@@ -321,7 +301,7 @@ export function SongLibrary({
                       key={key}
                       type="button"
                       onClick={() => toggleFilter(key)}
-                      className="text-[10px] px-2 py-0.5 rounded-full border cursor-pointer transition-all"
+                      className="text-xs px-2 py-0.5 rounded-full border cursor-pointer transition-all"
                       style={{
                         borderColor: active ? `var(${colorVar})` : 'var(--color-border)',
                         backgroundColor: active
@@ -420,7 +400,7 @@ export function SongLibrary({
                           {song.analysisMetadata.chordSymbols.slice(0, 6).map(cs => (
                             <span
                               key={cs}
-                              className="text-[9px] px-1.5 py-0.5 rounded font-mono"
+                              className="text-xs px-1.5 py-0.5 rounded font-mono"
                               style={{
                                 backgroundColor: 'var(--color-surface-2)',
                                 color: 'var(--color-text-secondary)',
@@ -431,7 +411,7 @@ export function SongLibrary({
                           ))}
                           {song.analysisMetadata.chordSymbols.length > 6 && (
                             <span
-                              className="text-[9px] px-1 py-0.5"
+                              className="text-xs px-1 py-0.5"
                               style={{ color: 'var(--color-neutral)' }}
                             >
                               +{song.analysisMetadata.chordSymbols.length - 6}

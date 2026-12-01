@@ -45,19 +45,15 @@ export function UserMenu() {
         <button
           type="button"
           onClick={() => setShowAuthModal(true)}
-          className="text-xs px-3.5 py-2 rounded-xl border font-medium transition-all cursor-pointer flex items-center gap-2"
-          style={{
-            backgroundColor: 'var(--color-surface-2)',
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-neutral)',
-          }}
+          className="btn btn-quiet"
         >
           <svg
             className="w-4 h-4"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
-            strokeWidth={2}
+            strokeWidth={1.8}
+            aria-hidden
           >
             <path
               strokeLinecap="round"
@@ -65,7 +61,7 @@ export function UserMenu() {
               d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
             />
           </svg>
-          Sign in
+          <span className="hidden sm:inline">Sign in</span>
         </button>
 
         <AuthModal
@@ -88,16 +84,9 @@ export function UserMenu() {
       <button
         type="button"
         onClick={() => setShowDropdown(!showDropdown)}
-        className="text-xs px-2 py-1.5 rounded-xl border font-medium transition-all cursor-pointer flex items-center gap-2"
-        style={{
-          backgroundColor: showDropdown
-            ? 'var(--color-accent)'
-            : 'var(--color-surface-2)',
-          borderColor: showDropdown
-            ? 'var(--color-accent)'
-            : 'var(--color-border)',
-          color: showDropdown ? '#fff' : 'var(--color-text)',
-        }}
+        className="btn btn-quiet"
+        aria-expanded={showDropdown}
+        style={{ paddingInline: '0.4rem 0.6rem' }}
       >
         {/* Avatar circle */}
         <span
@@ -110,10 +99,8 @@ export function UserMenu() {
             borderRadius: '50%',
             fontSize: 11,
             fontWeight: 700,
-            backgroundColor: showDropdown
-              ? 'rgba(255,255,255,0.25)'
-              : 'var(--color-accent)',
-            color: '#fff',
+            backgroundColor: 'var(--color-text)',
+            color: 'var(--color-on-accent)',
           }}
         >
           {initial}
@@ -147,12 +134,8 @@ export function UserMenu() {
       {/* Dropdown */}
       {showDropdown && (
         <div
-          className="absolute right-0 top-full mt-2 w-56 rounded-2xl border z-50 overflow-hidden"
-          style={{
-            backgroundColor: 'var(--color-surface)',
-            borderColor: 'var(--color-border)',
-            boxShadow: 'var(--shadow-md)',
-          }}
+          className="pop absolute top-full mt-2 w-56 z-50 overflow-hidden"
+          style={{ insetInlineEnd: 0 }}
         >
           {/* User info header */}
           <div
@@ -173,7 +156,7 @@ export function UserMenu() {
             </div>
             {/* Tier badge */}
             <span
-              className="inline-block mt-2 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
+              className="inline-block mt-2 text-xs font-semibold px-2 py-0.5 rounded-full"
               style={{
                 backgroundColor:
                   user.tier === 'pro'

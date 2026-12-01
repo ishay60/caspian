@@ -177,7 +177,7 @@ export function AnalysisView({ result }: Props) {
           <div>
             <h2
               className="text-2xl sm:text-3xl font-bold"
-              style={{ fontFamily: 'var(--font-display)', letterSpacing: '0.02em' }}
+              style={{ fontFamily: 'var(--font-display)', }}
             >
               {result.title || t.untitled}
             </h2>
@@ -192,7 +192,7 @@ export function AnalysisView({ result }: Props) {
               borderColor: 'color-mix(in srgb, var(--color-accent) 40%, var(--color-border))',
             }}
           >
-            <div className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: 'var(--color-neutral)' }}>{t.key}</div>
+            <div className="text-xs font-semibold" style={{ color: 'var(--color-neutral)' }}>{t.key}</div>
             <div className="text-xl font-bold font-mono mt-0.5" style={{ color: 'var(--color-accent)' }}>
               {currentKey ? `${currentKey.root_name} ${modeLabel}` : 'Unknown'}
             </div>
@@ -284,7 +284,7 @@ export function AnalysisView({ result }: Props) {
           }}
         >
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--color-neutral)' }}>
+            <h3 className="text-xs font-semibold" style={{ color: 'var(--color-neutral)' }}>
               {t.fretboardExplorer}
               {selectedChordForFretboard && (
                 <span className="ml-2 font-mono normal-case font-medium" style={{ color: 'var(--color-accent)' }}>

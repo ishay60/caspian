@@ -7,27 +7,33 @@ interface Props {
   onClick: () => void;
 }
 
+/** One chord: symbol in its function colour, roman numeral beneath. */
 export function ChordBadge({ chord, selected, onClick }: Props) {
   const color = getChordColor(chord);
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="group relative rounded-xl px-4 py-2.5 transition-all cursor-pointer border-2 min-w-[3.5rem]"
+      aria-pressed={selected}
+      aria-label={`${chord.symbol}, ${chord.roman_numeral}`}
+      className="relative rounded-[var(--radius-md)] px-2.5 pt-1.5 pb-1 min-w-[3.25rem] cursor-pointer text-center"
       style={{
-        borderColor: selected ? color : 'var(--color-border)',
+        border: `1px solid ${selected ? color : 'transparent'}`,
         backgroundColor: selected
-          ? `color-mix(in srgb, ${color} 16%, var(--color-surface-2))`
-          : 'var(--color-surface-2)',
-        boxShadow: selected ? `0 0 0 2px color-mix(in srgb, ${color} 35%, transparent)` : 'var(--shadow-sm)',
+          ? `color-mix(in srgb, ${color} 12%, var(--color-surface))`
+          : 'transparent',
+        transition: 'background-color 120ms ease, border-color 120ms ease',
       }}
+      onMouseEnter={e => { if (!selected) e.currentTarget.style.backgroundColor = 'var(--color-surface-2)'; }}
+      onMouseLeave={e => { if (!selected) e.currentTarget.style.backgroundColor = 'transparent'; }}
     >
-      <div className="font-mono font-bold text-sm tracking-wide" style={{ color }}>
+      <span className="block font-semibold text-[1.0625rem] leading-tight" style={{ color }}>
         {chord.symbol}
-      </div>
-      <div className="text-[10px] font-semibold text-center mt-0.5 uppercase tracking-wider" style={{ color: 'var(--color-neutral)' }}>
+      </span>
+      <span className="block text-xs leading-tight mt-0.5" style={{ color: 'var(--color-neutral)' }}>
         {chord.roman_numeral}
-      </div>
+      </span>
     </button>
   );
 }
