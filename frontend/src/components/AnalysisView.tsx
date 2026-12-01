@@ -118,6 +118,17 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const [activeSection, setActiveSection] = useState<number | null>(null);
   const isWide = useMediaQuery('(min-width: 1024px)');
   const sectionsRef = useRef<HTMLDivElement>(null);
+  const coverBandRef = useRef<HTMLDivElement>(null);
+  const [coverBandVisible, setCoverBandVisible] = useState(true);
+
+  // Show the compact song map only once the cover's band has scrolled away
+  useEffect(() => {
+    const el = coverBandRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setCoverBandVisible(e.isIntersecting), { rootMargin: '-56px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const currentKey = transposeKey(result.key, transposeSemitones);
   const modeLabel = currentKey && (MODE_KEYS as readonly string[]).includes(currentKey.mode)
@@ -289,7 +300,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             </dl>
           </div>
 
-          <div className="mt-7 h-12 sm:h-14 ribbon-in">
+          <div ref={coverBandRef} className="mt-7 h-12 sm:h-14 ribbon-in">
             <HarmonyBand sections={displaySections} onJump={jumpTo} label={t.harmonyMap} />
           </div>
 
@@ -318,12 +329,15 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
       <div className="border-b" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}>
         <div className="mx-auto max-w-[76rem] px-4 sm:px-6 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap">
           {currentKey && <TransposeBar currentKey={currentKey} onTranspose={handleTranspose} />}
-          <div className="seg" role="group" aria-label="View">
+          <div className="seg order-2 sm:order-none" role="group" aria-label="View">
             <button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}>{t.analysisViewLabel}</button>
             <button type="button" aria-pressed={viewMode === 'chord-sheet'} onClick={() => setViewMode('chord-sheet')}>{t.sheetView}</button>
           </div>
-          <ShowMenu showFretboard={showFretboard} setShowFretboard={setShowFretboard} />
-          <div className="flex items-center gap-1 ms-auto">
+          <div className="order-2 sm:order-none">
+            <ShowMenu showFretboard={showFretboard} setShowFretboard={setShowFretboard} />
+          </div>
+          <div className="flex items-center gap-1 ms-auto order-1 sm:order-none">
+            <span className={hasApiKey ? 'contents' : 'hidden sm:contents'}>
             <button
               type="button"
               className="ui-btn ui-btn-quiet"
@@ -333,9 +347,17 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             >
               <Sparkles size={15} aria-hidden /> {llmLoading ? t.generating : t.aiNarrative}
             </button>
+            </span>
             {onToggleInput && (
-              <button type="button" className="ui-btn" aria-expanded={inputOpen} onClick={onToggleInput}>
-                <Pencil size={15} aria-hidden /> {t.editInput}
+              <button
+                type="button"
+                className="ui-btn"
+                aria-expanded={inputOpen}
+                aria-label={t.editInput}
+                title={t.editInput}
+                onClick={onToggleInput}
+              >
+                <Pencil size={15} aria-hidden /> <span className="hidden sm:inline">{t.editInput}</span>
               </button>
             )}
           </div>
@@ -343,11 +365,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
       </div>
 
       {/* Compact song map, pinned under the header where the side spine doesn't fit */}
-      <div className="cover min-[1400px]:hidden sticky top-14 z-30">
-        <div className="mx-auto max-w-[76rem] px-4 sm:px-6 h-6">
-          <HarmonyBand sections={displaySections} activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
+      {!coverBandVisible && (
+        <div className="cover min-[1400px]:hidden fixed inset-x-0 top-14 z-30">
+          <div className="mx-auto max-w-[76rem] px-4 sm:px-6 h-6">
+            <HarmonyBand sections={displaySections} activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="mx-auto max-w-[76rem] px-4 sm:px-6">
         {inputSlot && inputOpen && <div className="pt-6">{inputSlot}</div>}
@@ -474,7 +498,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
         className="hidden min-[1400px]:block fixed z-30 top-24 bottom-10 w-7"
         style={{ insetInlineStart: 'max(0.5rem, calc((100vw - 76rem) / 2 - 3.5rem))' }}
       >
-        <div className="cover h-full py-1.5 rounded-[3px]">
+        <div className="h-full py-1.5" style={{ ['--color-on-cover' as string]: 'var(--color-text)' }}>
           <HarmonyBand sections={displaySections} orientation="vertical" activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
         </div>
       </div>
@@ -516,8 +540,8 @@ function ShowMenu({ showFretboard, setShowFretboard }: { showFretboard: boolean;
   const summary = items.filter(i => i.on).map(i => i.label).join(', ') || '–';
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className="ui-btn ui-btn-quiet" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(o => !o)}>
-        <span style={{ color: 'var(--color-neutral)' }}>{t.show}:</span>
+      <button type="button" className="ui-btn ui-btn-quiet" aria-expanded={open} aria-haspopup="menu" aria-label={`${t.show}: ${summary}`} onClick={() => setOpen(o => !o)}>
+        <span className="hidden sm:inline" style={{ color: 'var(--color-neutral)' }}>{t.show}:</span>
         <span className="max-w-[14rem] truncate">{summary}</span>
         <ChevronDown size={14} aria-hidden />
       </button>
