@@ -7,14 +7,14 @@ interface FormatSelectorProps {
 }
 
 const formats = [
-  { value: 'auto', label: 'Auto-detect (recommended)', icon: '✨' },
+  { value: 'auto', label: 'Auto-detect', icon: '' },
   { value: 'divider', label: '', icon: '' },
-  { value: 'format_a', label: 'Format A', icon: '📝' },
-  { value: 'website_paste', label: 'Website Paste', icon: '📋' },
-  { value: 'ug_html', label: 'Ultimate Guitar HTML', icon: '🎸' },
-  { value: 'tab4u_html', label: 'Tab4u HTML', icon: '🎵' },
-  { value: 'chordpro', label: 'ChordPro', icon: '📄' },
-  { value: 'bar_notation', label: 'Bar Notation', icon: '|' },
+  { value: 'format_a', label: 'Format A', icon: '' },
+  { value: 'website_paste', label: 'Website Paste', icon: '' },
+  { value: 'ug_html', label: 'Ultimate Guitar HTML', icon: '' },
+  { value: 'tab4u_html', label: 'Tab4u HTML', icon: '' },
+  { value: 'chordpro', label: 'ChordPro', icon: '' },
+  { value: 'bar_notation', label: 'Bar Notation', icon: '' },
 ];
 
 export function FormatSelector({ selectedFormat, onSelect, onClose }: FormatSelectorProps) {
@@ -94,7 +94,6 @@ export function FormatSelector({ selectedFormat, onSelect, onClose }: FormatSele
                 }
               }}
             >
-              <span className="text-base">{format.icon}</span>
               <span>{format.label}</span>
               {isSelected && <span className="ml-auto">✓</span>}
             </button>

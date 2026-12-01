@@ -159,8 +159,6 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
               <label
                 style={{
                   fontSize: 10,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
                   fontWeight: 600,
                   color: 'var(--color-neutral)',
                 }}
@@ -184,8 +182,6 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
             <label
               style={{
                 fontSize: 10,
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
                 fontWeight: 600,
                 color: 'var(--color-neutral)',
               }}
@@ -208,8 +204,6 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
             <label
               style={{
                 fontSize: 10,
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
                 fontWeight: 600,
                 color: 'var(--color-neutral)',
               }}
@@ -257,7 +251,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
               backgroundColor: loading
                 ? 'var(--color-neutral)'
                 : 'var(--color-accent)',
-              color: '#fff',
+              color: 'var(--color-on-accent)',
               border: 'none',
               opacity: loading ? 0.7 : 1,
             }}

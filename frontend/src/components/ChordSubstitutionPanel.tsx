@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { ChordSubstitution } from '../types';
 import { getChordSubstitutions } from '../api';
+import { useSettings } from '../lib/settingsContext';
 
 interface ChordSubstitutionPanelProps {
   chordSymbol: string;
@@ -11,30 +12,12 @@ interface ChordSubstitutionPanelProps {
   onApplySubstitution?: (newChord: string) => void;
 }
 
-/** Color mapping for substitution types */
-const SUB_TYPE_COLORS: Record<string, string> = {
-  tritone: '#d97706',           // amber
-  relative: '#3b82f6',          // blue
-  parallel: '#16a34a',          // green
-  diatonic: 'var(--color-accent)',
-  modal_interchange: '#9333ea', // purple
-  dominant_chain: '#dc2626',    // red
-};
-
-function getSubTypeColor(subType: string): string {
-  // Check for exact match first, then partial match
-  const lower = subType.toLowerCase();
-  for (const [key, color] of Object.entries(SUB_TYPE_COLORS)) {
-    if (lower.includes(key)) return color;
-  }
-  return 'var(--color-accent)';
-}
-
 function formatSubType(subType: string): string {
-  return subType
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase());
+  const text = subType.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+const VISIBLE = 4;
 
 export function ChordSubstitutionPanel({
   chordSymbol,
@@ -47,12 +30,15 @@ export function ChordSubstitutionPanel({
   const [substitutions, setSubstitutions] = useState<ChordSubstitution[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const { t } = useSettings();
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
     setSubstitutions([]);
+    setShowAll(false);
 
     getChordSubstitutions(chordSymbol, keyRootName, keyMode, prevChord, nextChord)
       .then(subs => {
@@ -71,158 +57,72 @@ export function ChordSubstitutionPanel({
     return () => { cancelled = true; };
   }, [chordSymbol, keyRootName, keyMode, prevChord, nextChord]);
 
+  const visible = showAll ? substitutions : substitutions.slice(0, VISIBLE);
+
   return (
-    <div className="space-y-3">
-      {/* Section header */}
-      <div
-        className="text-[10px] uppercase tracking-widest font-semibold"
-        style={{ color: 'var(--color-neutral)' }}
-      >
-        Substitutions
-      </div>
+    <section aria-labelledby="subs-heading" className="space-y-2">
+      <h3 id="subs-heading" className="text-sm font-semibold">{t.substitutions}</h3>
 
-      {/* Loading state */}
       {loading && (
-        <div className="flex items-center gap-2 py-3">
-          <div
-            className="w-4 h-4 rounded-full border-2 animate-spin"
-            style={{
-              borderColor: 'var(--color-border)',
-              borderTopColor: 'var(--color-accent)',
-            }}
-          />
-          <span className="text-xs" style={{ color: 'var(--color-neutral)' }}>
-            Finding substitutions...
-          </span>
-        </div>
+        <p className="text-sm py-1" style={{ color: 'var(--color-neutral)' }} aria-live="polite">
+          {t.findingSubstitutions}
+        </p>
       )}
 
-      {/* Error state */}
       {error && (
-        <p className="text-xs py-2" style={{ color: 'var(--color-deceptive, #e53e3e)' }}>
-          {error}
+        <p className="text-sm py-1" style={{ color: 'var(--color-diminished)' }}>
+          Couldn’t load substitutions: {error}
         </p>
       )}
 
-      {/* Empty state */}
       {!loading && !error && substitutions.length === 0 && (
-        <p className="text-xs py-2" style={{ color: 'var(--color-neutral)' }}>
-          No substitutions found for {chordSymbol}.
+        <p className="text-sm py-1" style={{ color: 'var(--color-neutral)' }}>
+          {t.noSubstitutions}
         </p>
       )}
 
-      {/* Substitution list */}
       {!loading && substitutions.length > 0 && (
-        <div className="space-y-2">
-          {substitutions.map((sub, i) => {
-            const typeColor = getSubTypeColor(sub.sub_type);
-            const pct = Math.round(sub.confidence * 100);
-
-            return (
-              <div
-                key={i}
-                className="rounded-xl border p-3 transition-colors"
-                style={{
-                  borderColor: 'var(--color-border)',
-                  backgroundColor: 'var(--color-surface-2)',
-                }}
-              >
-                {/* Top row: chord symbol + type badge + apply button */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className="font-mono font-bold text-lg tracking-tight"
-                    style={{ color: typeColor }}
-                  >
-                    {sub.symbol}
+        <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
+          {visible.map((sub, i) => (
+            <li key={i} className="py-2.5 grid grid-cols-[3.5rem_1fr_auto] gap-x-3 items-start" style={{ borderColor: 'var(--color-border)' }}>
+              <span className="font-semibold text-base leading-snug">{sub.symbol}</span>
+              <div className="min-w-0">
+                <div className="text-sm font-medium leading-snug">
+                  {formatSubType(sub.sub_type)}
+                  <span className="tabular font-normal" style={{ color: 'var(--color-neutral)' }}>
+                    {' '}{Math.round(sub.confidence * 100)}%
                   </span>
-
-                  {/* Type badge */}
-                  <span
-                    className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
-                    style={{
-                      backgroundColor: `color-mix(in srgb, ${typeColor} 15%, transparent)`,
-                      color: typeColor,
-                    }}
-                  >
-                    {formatSubType(sub.sub_type)}
-                  </span>
-
-                  {/* Spacer */}
-                  <div className="flex-1" />
-
-                  {/* Voice leading & common tones indicators */}
-                  <span
-                    className="text-[10px] font-mono"
-                    style={{ color: 'var(--color-neutral)' }}
-                    title="Voice leading distance (semitones)"
-                  >
-                    VL: {sub.voice_leading_distance}
-                  </span>
-                  <span
-                    className="text-[10px] font-mono"
-                    style={{ color: 'var(--color-neutral)' }}
-                    title="Common tones count"
-                  >
-                    CT: {sub.common_tone_count}
-                  </span>
-
-                  {/* Apply button */}
-                  {onApplySubstitution && (
-                    <button
-                      onClick={() => onApplySubstitution(sub.symbol)}
-                      className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-lg cursor-pointer transition-all border"
-                      style={{
-                        borderColor: typeColor,
-                        color: typeColor,
-                        backgroundColor: 'transparent',
-                      }}
-                      onMouseEnter={e => {
-                        (e.target as HTMLElement).style.backgroundColor =
-                          `color-mix(in srgb, ${typeColor} 12%, transparent)`;
-                      }}
-                      onMouseLeave={e => {
-                        (e.target as HTMLElement).style.backgroundColor = 'transparent';
-                      }}
-                    >
-                      Apply
-                    </button>
-                  )}
                 </div>
-
-                {/* Reasoning */}
-                <p
-                  className="text-xs mt-1.5 leading-relaxed"
-                  style={{ color: 'var(--color-text-secondary)' }}
-                >
+                <p className="text-sm leading-snug mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
                   {sub.reasoning}
                 </p>
-
-                {/* Confidence bar */}
-                <div className="flex items-center gap-1.5 mt-2">
-                  <div
-                    className="flex-1 h-1.5 rounded-full overflow-hidden"
-                    style={{ backgroundColor: 'var(--color-surface)', maxWidth: '120px' }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${pct}%`,
-                        backgroundColor: typeColor,
-                      }}
-                    />
-                  </div>
-                  <span
-                    className="text-[10px] w-7 font-mono"
-                    style={{ color: 'var(--color-neutral)' }}
-                  >
-                    {pct}%
-                  </span>
-                </div>
+                <p className="text-xs mt-1 tabular" style={{ color: 'var(--color-neutral)' }}>
+                  <span title="Notes shared with the original chord">{sub.common_tone_count} common tones</span>
+                  <span aria-hidden>, </span>
+                  <span title="Total semitones the voices move">voice movement {sub.voice_leading_distance}</span>
+                </p>
               </div>
-            );
-          })}
-        </div>
+              {onApplySubstitution && (
+                <button
+                  type="button"
+                  className="ui-btn"
+                  style={{ minHeight: '2rem', fontSize: '0.8125rem' }}
+                  onClick={() => onApplySubstitution(sub.symbol)}
+                  aria-label={`${t.apply} ${sub.symbol}`}
+                >
+                  {t.apply}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+
+      {!loading && substitutions.length > VISIBLE && (
+        <button type="button" className="ui-btn ui-btn-quiet" onClick={() => setShowAll(v => !v)} aria-expanded={showAll}>
+          {showAll ? t.showFewer : `${t.showAllN} ${substitutions.length}`}
+        </button>
+      )}
+    </section>
   );
 }

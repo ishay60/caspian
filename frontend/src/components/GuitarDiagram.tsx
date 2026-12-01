@@ -152,7 +152,7 @@ export function GuitarDiagram({ pitches, root, color, symbol }: Props) {
           textAnchor="middle"
           fill={staffLine}
           fontSize="11" fontWeight="bold"
-          fontFamily="DM Sans, system-ui, sans-serif"
+          fontFamily="Rubik, system-ui, sans-serif"
         >
           x
         </text>
@@ -177,7 +177,7 @@ export function GuitarDiagram({ pitches, root, color, symbol }: Props) {
             textAnchor="middle"
             fill={bg}
             fontSize="7" fontWeight="bold"
-            fontFamily="DM Sans, system-ui, sans-serif"
+            fontFamily="Rubik, system-ui, sans-serif"
           >
             R
           </text>
@@ -206,7 +206,7 @@ export function GuitarDiagram({ pitches, root, color, symbol }: Props) {
             textAnchor="middle"
             fill={bg}
             fontSize="8" fontWeight="bold"
-            fontFamily="DM Sans, system-ui, sans-serif"
+            fontFamily="Rubik, system-ui, sans-serif"
           >
             R
           </text>
@@ -237,7 +237,7 @@ export function GuitarDiagram({ pitches, root, color, symbol }: Props) {
           >
             &#9664;
           </button>
-          <span className="text-[9px] font-medium min-w-[52px] text-center select-none">
+          <span className="text-xs font-medium min-w-[52px] text-center select-none">
             {labelText}
           </span>
           <button

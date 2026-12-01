@@ -45,7 +45,7 @@ function loadSetting<T>(key: string, fallback: T, validate: (v: unknown) => v is
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [themeId, setThemeIdState] = useState(() =>
-    loadSetting('caspian-theme', 'manuscript', (v): v is string => typeof v === 'string' && themes.some(t => t.id === v))
+    loadSetting('caspian-theme', window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'night' : 'day', (v): v is string => typeof v === 'string' && themes.some(t => t.id === v))
   );
   const [notation, setNotationState] = useState<NotationToggles>(() => {
     const stored = loadSetting('caspian-notation', null, (v): v is NotationToggles =>
@@ -58,11 +58,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const legacy = loadSetting('caspian-viz', 'all', (v): v is string =>
       typeof v === 'string' && ['staff', 'piano', 'guitar', 'all'].includes(v)
     );
-    if (legacy === 'all') return { showStaff: true, showPiano: true, showGuitar: true };
+    if (legacy === 'all' && localStorage.getItem('caspian-viz') !== null) return { showStaff: true, showPiano: true, showGuitar: true };
     if (legacy === 'staff') return { showStaff: true, showPiano: false, showGuitar: false };
     if (legacy === 'piano') return { showStaff: false, showPiano: true, showGuitar: false };
     if (legacy === 'guitar') return { showStaff: false, showPiano: false, showGuitar: true };
-    return { showStaff: true, showPiano: true, showGuitar: true };
+    // New visitors: chord row + piano + guitar; staff is one toggle away
+    return { showStaff: false, showPiano: true, showGuitar: true };
   });
   const [language, setLanguageState] = useState<Language>(() =>
     loadSetting('caspian-lang', 'en' as Language, (v): v is Language => typeof v === 'string' && languages.some(l => l.id === v))

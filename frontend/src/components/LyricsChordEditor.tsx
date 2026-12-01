@@ -678,7 +678,7 @@ function EditMode({
                 style={{
                   padding: '6px 12px', border: '1px solid var(--color-accent)',
                   borderRadius: '4px', backgroundColor: 'var(--color-accent)',
-                  color: 'white',
+                  color: 'var(--color-on-accent)',
                   cursor: customSectionName.trim() ? 'pointer' : 'not-allowed',
                   opacity: customSectionName.trim() ? 1 : 0.5,
                 }}

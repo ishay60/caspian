@@ -166,8 +166,8 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
       >
         <div className="flex items-center gap-2.5">
           <h3
-            className="font-semibold text-sm uppercase tracking-widest"
-            style={{ color: 'var(--color-neutral)', letterSpacing: '0.08em' }}
+            className="font-semibold text-sm"
+            style={{ color: 'var(--color-neutral)', }}
           >
             Practice Loop
           </h3>
@@ -183,7 +183,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
           </span>
           {hasBars && (
             <span
-              className="text-[10px] font-medium px-1.5 py-0.5 rounded"
+              className="text-xs font-medium px-1.5 py-0.5 rounded"
               style={{
                 backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)',
                 color: 'var(--color-accent)',
@@ -224,7 +224,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
             className="flex items-center justify-center w-10 h-10 rounded-full font-bold text-sm transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             style={{
               backgroundColor: playing ? 'var(--color-diatonic)' : 'var(--color-accent)',
-              color: '#fff',
+              color: 'var(--color-on-accent)',
               boxShadow: playing
                 ? '0 0 14px color-mix(in srgb, var(--color-diatonic) 50%, transparent)'
                 : '0 2px 8px color-mix(in srgb, var(--color-accent) 35%, transparent)',
@@ -256,7 +256,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
               -
             </button>
             <label
-              className="text-[10px] uppercase tracking-widest font-semibold select-none"
+              className="text-xs font-semibold select-none"
               style={{ color: 'var(--color-neutral)' }}
             >
               BPM
@@ -290,7 +290,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
           {!hasBars && (
             <div className="flex items-center gap-1.5">
               <label
-                className="text-[10px] uppercase tracking-wider font-semibold select-none"
+                className="text-xs font-semibold select-none"
                 style={{ color: 'var(--color-neutral)' }}
               >
                 Beats
@@ -302,7 +302,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
                   className="w-7 h-7 rounded text-xs font-mono font-semibold cursor-pointer transition-all"
                   style={{
                     backgroundColor: beatsPerChord === b ? 'var(--color-accent)' : 'var(--color-surface-2)',
-                    color: beatsPerChord === b ? '#fff' : 'var(--color-text)',
+                    color: beatsPerChord === b ? 'var(--color-on-accent)' : 'var(--color-text)',
                     border: `1px solid ${beatsPerChord === b ? 'var(--color-accent)' : 'var(--color-border)'}`,
                   }}
                 >
@@ -336,7 +336,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
         {/* Loop info + reset */}
         <div className="flex items-center gap-2">
           <span
-            className="text-[10px] uppercase tracking-wider font-semibold select-none"
+            className="text-xs font-semibold select-none"
             style={{ color: 'var(--color-neutral)' }}
           >
             Loop: {loopLength} {hasBars ? (loopLength === 1 ? 'bar' : 'bars') : (loopLength === 1 ? 'chord' : 'chords')}
@@ -345,7 +345,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
             <button
               onClick={resetLoop}
               disabled={playing}
-              className="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="text-xs font-semibold px-1.5 py-0.5 rounded cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
                 color: 'var(--color-neutral)',
@@ -356,7 +356,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
             </button>
           )}
           {!playing && (
-            <span className="text-[10px] italic" style={{ color: 'var(--color-neutral)' }}>
+            <span className="text-xs italic" style={{ color: 'var(--color-neutral)' }}>
               Click {hasBars ? 'bars' : 'chords'} to set loop range
             </span>
           )}
@@ -386,7 +386,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
                       animation: isActive ? 'practicemode-pulse 0.6s ease-in-out infinite alternate' : 'none',
                     }}
                   >
-                    <div className="text-[10px] font-semibold mb-0.5" style={{ color: 'var(--color-neutral)' }}>
+                    <div className="text-xs font-semibold mb-0.5" style={{ color: 'var(--color-neutral)' }}>
                       Bar {barIdx + 1}
                     </div>
                     <div className="flex items-center gap-1">
@@ -463,7 +463,7 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
                     >
                       {chord.symbol}
                     </div>
-                    <div className="text-[10px] text-center" style={{ color: 'var(--color-neutral)' }}>
+                    <div className="text-xs text-center" style={{ color: 'var(--color-neutral)' }}>
                       {chord.roman_numeral}
                     </div>
                   </button>

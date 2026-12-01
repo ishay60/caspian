@@ -17,37 +17,32 @@ export function BassLine({ bassLine, chromaticRuns }: Props) {
   }
 
   return (
-    <div>
-      <h4 className="text-[10px] font-semibold uppercase tracking-widest mb-2.5" style={{ color: 'var(--color-neutral)', letterSpacing: '0.08em' }}>
-        {t.bassLine}
-      </h4>
-      <div className="flex flex-wrap items-center gap-1.5 font-mono text-sm">
+    <section aria-label={t.bassLine}>
+      <h4 className="text-sm font-semibold mb-1.5">{t.bassLine}</h4>
+      <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[0.9375rem]" dir="ltr">
         {bassLine.map((note, i) => {
           const isChromatic = chromaticPositions.has(note.position);
           return (
-            <div key={i} className="flex items-center gap-1.5">
+            <span key={i} className="inline-flex items-baseline gap-1.5">
               {i > 0 && (
-                <span className="text-xs font-medium" style={{ color: 'var(--color-border)' }}>
+                <span aria-hidden className="text-xs" style={{ color: 'var(--color-staff-line)' }}>
                   {getMotionArrow(note.motion_from_previous)}
                 </span>
               )}
               <span
-                className="px-2 py-1 rounded-lg font-semibold"
-                style={isChromatic ? {
-                  backgroundColor: 'color-mix(in srgb, var(--color-diminished) 18%, transparent)',
-                  color: 'var(--color-diminished)',
-                  border: '1px solid color-mix(in srgb, var(--color-diminished) 40%, transparent)',
-                } : {
-                  color: 'var(--color-text-secondary)',
-                }}
+                className={isChromatic ? 'font-semibold' : ''}
+                style={isChromatic
+                  ? { textDecoration: 'underline', textDecorationThickness: '2px', textUnderlineOffset: '4px' }
+                  : { color: 'var(--color-text-secondary)' }}
+                title={isChromatic ? t.chromaticMotion : undefined}
               >
                 {note.name}
               </span>
-            </div>
+            </span>
           );
         })}
-      </div>
-    </div>
+      </p>
+    </section>
   );
 }
 

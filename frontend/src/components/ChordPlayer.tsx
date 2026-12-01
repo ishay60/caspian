@@ -138,7 +138,7 @@ export function ChordPlayer({ chords, bars, onChordHighlight, onCursorChange }: 
           className="flex items-center justify-center w-10 h-10 rounded-full font-bold text-sm transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
           style={{
             backgroundColor: playing ? 'var(--color-diatonic)' : 'var(--color-accent)',
-            color: '#fff',
+            color: 'var(--color-on-accent)',
             boxShadow: playing
               ? '0 0 14px color-mix(in srgb, var(--color-diatonic) 50%, transparent)'
               : '0 2px 8px color-mix(in srgb, var(--color-accent) 35%, transparent)',
@@ -160,7 +160,7 @@ export function ChordPlayer({ chords, bars, onChordHighlight, onCursorChange }: 
         {/* BPM control */}
         <div className="flex items-center gap-2">
           <label
-            className="text-[10px] uppercase tracking-widest font-semibold select-none"
+            className="text-xs font-semibold select-none"
             style={{ color: 'var(--color-neutral)' }}
           >
             BPM
@@ -182,7 +182,7 @@ export function ChordPlayer({ chords, bars, onChordHighlight, onCursorChange }: 
         {/* Volume control */}
         <div className="flex items-center gap-2">
           <label
-            className="text-[10px] uppercase tracking-widest font-semibold select-none"
+            className="text-xs font-semibold select-none"
             style={{ color: 'var(--color-neutral)' }}
           >
             Vol
