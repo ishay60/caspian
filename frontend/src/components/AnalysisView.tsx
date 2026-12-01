@@ -8,7 +8,7 @@ import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName } from '../lib/transpose';
-import { Plus, X, Pencil, Sparkles, ChevronDown, Check } from 'lucide-react';
+import { Plus, X, Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
 import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
@@ -541,6 +541,7 @@ function ShowMenu({ showFretboard, setShowFretboard }: { showFretboard: boolean;
   return (
     <div className="relative" ref={ref}>
       <button type="button" className="ui-btn ui-btn-quiet" aria-expanded={open} aria-haspopup="menu" aria-label={`${t.show}: ${summary}`} onClick={() => setOpen(o => !o)}>
+        <Eye size={15} aria-hidden className="sm:hidden" style={{ color: 'var(--color-neutral)' }} />
         <span className="hidden sm:inline" style={{ color: 'var(--color-neutral)' }}>{t.show}:</span>
         <span className="max-w-[14rem] truncate">{summary}</span>
         <ChevronDown size={14} aria-hidden />
