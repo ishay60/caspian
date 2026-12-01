@@ -1,4 +1,4 @@
-import type { ChordAnalysis } from '../types';
+import type { ChordAnalysis, Section } from '../types';
 import type { Translations } from './i18n';
 
 /** The five harmonic functions Caspian colours. Everything else is neutral. */
@@ -39,4 +39,23 @@ export function harmonicFunctions(t: Translations) {
 /** Get the theme color for a chord based on its analysis properties. */
 export function getChordColor(chord: ChordAnalysis): string {
   return FUNCTION_VAR[getChordFunction(chord)];
+}
+
+/** Stripe colours for use on the oxide cover field. */
+export const STRIPE_VAR: Record<HarmonicFunction, string> = {
+  diatonic: 'var(--stripe-diatonic)',
+  secondary_dominant: 'var(--stripe-secondary-dom)',
+  borrowed: 'var(--stripe-borrowed)',
+  diminished: 'var(--stripe-diminished)',
+  deceptive: 'var(--stripe-deceptive)',
+  other: 'var(--stripe-other)',
+};
+
+/** Count chords per function across sections (for the cover legend). */
+export function countFunctions(sections: Section[]): Record<HarmonicFunction, number> {
+  const counts: Record<HarmonicFunction, number> = {
+    diatonic: 0, secondary_dominant: 0, borrowed: 0, diminished: 0, deceptive: 0, other: 0,
+  };
+  for (const s of sections) for (const c of s.chords) counts[getChordFunction(c)]++;
+  return counts;
 }

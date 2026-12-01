@@ -1,8 +1,10 @@
+import { useSettings } from '../lib/settingsContext';
 import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../lib/authContext';
 import { AuthModal } from './AuthModal';
 
 export function UserMenu() {
+  const { t } = useSettings();
   const { user, isLoading, logout } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -61,7 +63,7 @@ export function UserMenu() {
               d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
             />
           </svg>
-          <span className="hidden sm:inline">Sign in</span>
+          <span className="hidden sm:inline">{t.signIn}</span>
         </button>
 
         <AuthModal

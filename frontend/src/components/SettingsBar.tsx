@@ -20,7 +20,7 @@ export function SettingsBar() {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        className="btn btn-quiet btn-icon"
+        className="btn btn-quiet btn-square"
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={t.settings}

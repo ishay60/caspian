@@ -1,15 +1,5 @@
 import type { Section } from '../types';
-import { getChordFunction, type HarmonicFunction } from '../lib/chordColor';
-
-/** Stripe colours for use on the oxide cover field. */
-export const STRIPE_VAR: Record<HarmonicFunction, string> = {
-  diatonic: 'var(--stripe-diatonic)',
-  secondary_dominant: 'var(--stripe-secondary-dom)',
-  borrowed: 'var(--stripe-borrowed)',
-  diminished: 'var(--stripe-diminished)',
-  deceptive: 'var(--stripe-deceptive)',
-  other: 'var(--stripe-other)',
-};
+import { getChordFunction, STRIPE_VAR } from '../lib/chordColor';
 
 interface Props {
   sections: Section[];
@@ -32,9 +22,9 @@ export function HarmonyBand({ sections, orientation = 'horizontal', activeSectio
     .filter(({ s }) => s.chords.length > 0);
 
   return (
-    <nav aria-label={label} className={vertical ? 'h-full' : 'w-full'}>
+    <nav aria-label={label} className={vertical ? 'h-full' : 'h-full w-full'}>
       <ol
-        className={vertical ? 'flex flex-col h-full gap-[3px]' : 'flex w-full gap-[3px]'}
+        className={vertical ? 'flex flex-col h-full gap-[3px]' : 'flex h-full w-full gap-[3px]'}
         style={{ listStyle: 'none', margin: 0, padding: 0 }}
         dir="ltr"
       >
@@ -79,13 +69,4 @@ export function HarmonyBand({ sections, orientation = 'horizontal', activeSectio
       </ol>
     </nav>
   );
-}
-
-/** Count chords per function across sections (for the cover legend). */
-export function countFunctions(sections: Section[]): Record<HarmonicFunction, number> {
-  const counts: Record<HarmonicFunction, number> = {
-    diatonic: 0, secondary_dominant: 0, borrowed: 0, diminished: 0, deceptive: 0, other: 0,
-  };
-  for (const s of sections) for (const c of s.chords) counts[getChordFunction(c)]++;
-  return counts;
 }

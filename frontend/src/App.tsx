@@ -215,6 +215,15 @@ function AppContent() {
 
   const functions = harmonicFunctions(t);
   const hasResult = Boolean(result);
+  const legend = functions.map(f => (
+    <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
+      <span aria-hidden className="block h-[0.9rem] w-9 translate-y-[2px]" style={{ backgroundColor: f.color }} />
+      <div className="text-[0.9375rem] leading-snug">
+        <dt className="inline font-semibold">{f.name}.</dt>
+        <dd className="inline" style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</dd>
+      </div>
+    </div>
+  ));
   const tabs = [
     { id: 'paste' as const, label: t.pasteText },
     { id: 'lyrics' as const, label: t.lyricsFirst },
@@ -263,29 +272,21 @@ function AppContent() {
       </header>
 
       <main id="main" className="pb-24">
-        {/* Landing cover: what Caspian does, and the five stripes it prints */}
+        {/* Landing: the oxide cover holds the promise and the form; the stripes explain the colours */}
         {!hasResult && (
-          <section className="cover" aria-labelledby="landing-title">
-            <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-8 sm:pt-12 pb-20 sm:pb-24 grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 items-end">
-              <div>
-                <h1 id="landing-title" className="display text-[3.4rem] sm:text-[4.6rem] lg:text-[5.75rem] max-w-[15ch]" style={{ textWrap: 'balance' }}>
+          <section aria-labelledby="landing-title" style={{ backgroundColor: 'var(--color-cover)' }}>
+            <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-5 sm:pt-10 pb-10 grid gap-x-14 gap-y-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
+              <div className="cover lg:pt-4">
+                <h1 id="landing-title" className="display text-[2.75rem] sm:text-[4.4rem] lg:text-[5rem] max-w-[14ch]" style={{ textWrap: 'balance' }}>
                   {t.tagline}
                 </h1>
-                <p className="mt-5 text-lg leading-relaxed max-w-[50ch]" style={{ color: 'var(--color-on-cover-muted)' }}>
+                <p className="mt-4 text-base sm:text-lg leading-relaxed max-w-[46ch]" style={{ color: 'var(--color-on-cover-muted)' }}>
                   {t.heroLead}
                 </p>
+                <dl className="hidden lg:block mt-8 space-y-2.5">{legend}</dl>
               </div>
-              <dl className="space-y-2.5">
-                {functions.map(f => (
-                  <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
-                    <span aria-hidden className="block h-[0.9rem] w-9 translate-y-[2px]" style={{ backgroundColor: f.color }} />
-                    <div className="text-[0.9375rem] leading-snug">
-                      <dt className="inline font-semibold">{f.name}.</dt>
-                      <dd className="inline" style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</dd>
-                    </div>
-                  </div>
-                ))}
-              </dl>
+              <div>{renderWorkspace()}</div>
+              <dl className="cover lg:hidden space-y-2.5">{legend}</dl>
             </div>
           </section>
         )}
@@ -295,12 +296,6 @@ function AppContent() {
             <Suspense fallback={<p className="label py-6">{t.loadingTuner}</p>}>
               <Tuner />
             </Suspense>
-          </div>
-        )}
-
-        {!hasResult && (
-          <div className="mx-auto max-w-[76rem] px-4 sm:px-6 -mt-12 sm:-mt-14 relative">
-            <div className="max-w-[56rem]">{renderWorkspace()}</div>
           </div>
         )}
 

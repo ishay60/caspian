@@ -96,7 +96,7 @@
 .edit-instructions {
   padding: 1rem;
   background: var(--color-surface);
-  border-left: 4px solid var(--color-primary);
+  border: 1px solid var(--color-border);
   border-radius: 4px;
   font-size: 0.9rem;
   color: var(--color-text-secondary);

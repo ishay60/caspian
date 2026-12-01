@@ -30,9 +30,9 @@ const en = {
   deceptive: 'Deceptive',
 
   // Input modes
-  pasteText: 'Paste Text',
-  lyricsFirst: 'Lyrics-First',
-  searchOnline: 'Search Online',
+  pasteText: 'Paste',
+  lyricsFirst: 'Lyrics first',
+  searchOnline: 'Search online',
   pasteChordSheet: 'Paste Chord Sheet',
   lyricsFirstMode: 'Lyrics-First Mode',
   lyricsFirstDesc: 'Enter lyrics, then click to add chords above each word',
@@ -57,9 +57,9 @@ const en = {
   untitled: 'Untitled',
   key: 'Key',
   generating: 'Generating...',
-  generateNarrative: 'Generate Harmonic Narrative',
+  generateNarrative: 'Write a narrative',
   fretboard: 'Fretboard',
-  fretboardExplorer: 'Fretboard Explorer',
+  fretboardExplorer: 'Fretboard explorer',
   showScaleOnly: 'Show scale only',
 
   // Mode labels
@@ -76,10 +76,10 @@ const en = {
   edited: 'edited',
   play: 'Play',
   practice: 'Practice',
-  analysisDetails: 'Analysis Details',
-  nonDiatonicEvents: 'Non-diatonic Events',
-  deceptiveResolutions: 'Deceptive Resolutions',
-  chromaticMotion: 'Chromatic Motion',
+  analysisDetails: 'Analysis details',
+  nonDiatonicEvents: 'Non-diatonic events',
+  deceptiveResolutions: 'Deceptive resolutions',
+  chromaticMotion: 'Chromatic motion',
   pair: 'pair',
   run: 'run',
   apply: 'Apply',
@@ -105,7 +105,7 @@ const en = {
   secondary_dominant: 'Secondary dominant',
 
   // Bass line
-  bassLine: 'Bass Line',
+  bassLine: 'Bass line',
 
   // Transpose bar
   reset: 'Reset',
@@ -114,8 +114,8 @@ const en = {
   capoFret: 'Capo: fret',
 
   // Song library & search
-  savedSongs: 'Saved Songs',
-  saveCurrent: 'Save Current',
+  savedSongs: 'Saved songs',
+  saveCurrent: 'Save this song',
   noSavedSongs: 'No saved songs yet.',
   analyzeSave: 'Analyze a song and save it here.',
   searchPlaceholder: 'Search chords, keys, songs...',
@@ -170,6 +170,7 @@ const en = {
   dimDef: 'A diminished chord, usually a chromatic passing chord or a stand-in for a dominant.',
   deceptiveDef: 'A dominant that resolves somewhere other than home.',
   skipToContent: 'Skip to content',
+  signIn: 'Sign in',
   sectionCol: 'Section',
   barsCol: 'Bars',
   chordsCol: 'Chords',
@@ -340,6 +341,7 @@ const he: Translations = {
   dimDef: 'אקורד מוקטן, בדרך כלל אקורד מעבר כרומטי או תחליף לדומיננטה.',
   deceptiveDef: 'דומיננטה שנפתרת למקום אחר ולא הביתה.',
   skipToContent: 'דילוג לתוכן',
+  signIn: 'התחברות',
   sectionCol: 'קטע',
   barsCol: 'תיבות',
   chordsCol: 'אקורדים',

@@ -32,7 +32,7 @@ export function TransposeBar({ currentKey, onTranspose }: Props) {
       <div className="inline-flex items-center rounded-[var(--radius-md)] border" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}>
         <button
           type="button"
-          className="btn btn-quiet btn-icon"
+          className="btn btn-quiet btn-square"
           style={{ minHeight: '2.15rem', borderRadius: 'var(--radius-md) 0 0 var(--radius-md)' }}
           onClick={() => onTranspose(-1)}
           aria-label={t.transposeDown}
@@ -55,7 +55,7 @@ export function TransposeBar({ currentKey, onTranspose }: Props) {
         </label>
         <button
           type="button"
-          className="btn btn-quiet btn-icon"
+          className="btn btn-quiet btn-square"
           style={{ minHeight: '2.15rem', borderRadius: '0 var(--radius-md) var(--radius-md) 0' }}
           onClick={() => onTranspose(1)}
           aria-label={t.transposeUp}

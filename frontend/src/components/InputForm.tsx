@@ -34,6 +34,8 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
   const [showFormatSelector, setShowFormatSelector] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
+  const [emptyHint, setEmptyHint] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debounceTimerRef = useRef<number | null>(null);
 
   // Sync external text (e.g. from sheet scan or the sample link) into the textarea
@@ -74,7 +76,13 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (text.trim()) onAnalyze(text);
+    if (text.trim()) {
+      setEmptyHint(false);
+      onAnalyze(text);
+    } else {
+      setEmptyHint(true);
+      textareaRef.current?.focus();
+    }
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -107,10 +115,12 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
         id="chord-input"
         aria-describedby="chord-input-help"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        ref={textareaRef}
+        onChange={(e) => { setText(e.target.value); if (emptyHint) setEmptyHint(false); }}
+        aria-invalid={emptyHint || undefined}
         onKeyDown={handleKeyDown}
         placeholder={PLACEHOLDER}
-        className="field lead-sheet h-64 sm:h-72 resize-y"
+        className="field lead-sheet h-36 sm:h-64 resize-y"
         style={{ lineHeight: 1.6, padding: '0.9rem 1rem' }}
         dir="ltr"
         spellCheck={false}
@@ -139,7 +149,7 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
             />
           )}
         </div>
-        <button type="submit" disabled={loading || !text.trim()} className="btn btn-primary btn-lg">
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg">
           {loading && (
             <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" aria-hidden>
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
@@ -149,6 +159,12 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
           {loading ? t.analyzing : t.analyze}
         </button>
       </div>
+
+      {emptyHint && (
+        <p role="alert" className="text-sm" style={{ color: 'var(--color-diminished)' }}>
+          Paste a chord sheet above first, or use the sample song.
+        </p>
+      )}
 
       {detectedFormat && (
         <ParsePreview
