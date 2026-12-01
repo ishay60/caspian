@@ -47,7 +47,7 @@ export function UserMenu() {
         <button
           type="button"
           onClick={() => setShowAuthModal(true)}
-          className="btn btn-quiet"
+          className="ui-btn ui-btn-quiet"
         >
           <svg
             className="w-4 h-4"
@@ -86,7 +86,7 @@ export function UserMenu() {
       <button
         type="button"
         onClick={() => setShowDropdown(!showDropdown)}
-        className="btn btn-quiet"
+        className="ui-btn ui-btn-quiet"
         aria-expanded={showDropdown}
         style={{ paddingInline: '0.4rem 0.6rem' }}
       >

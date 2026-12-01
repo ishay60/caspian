@@ -106,7 +106,7 @@ export function SectionView({
     <button
       type="button"
       onClick={() => insertSymbol(after)}
-      className="btn btn-quiet btn-square"
+      className="ui-btn ui-btn-quiet ui-btn-square"
       style={{ width: '1.75rem', minHeight: '1.75rem', fontSize: '1rem' }}
       aria-label="Insert chord here"
       title="Insert chord here"
@@ -141,7 +141,7 @@ export function SectionView({
               <>
                 <button
                   type="button"
-                  className="btn btn-quiet"
+                  className="ui-btn ui-btn-quiet"
                   aria-pressed={showPlayer}
                   onClick={() => { setShowPlayer(!showPlayer); if (!showPlayer) setShowPractice(false); }}
                 >
@@ -149,7 +149,7 @@ export function SectionView({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-quiet"
+                  className="ui-btn ui-btn-quiet"
                   aria-pressed={showPractice}
                   onClick={() => { setShowPractice(!showPractice); if (!showPractice) setShowPlayer(false); }}
                 >
@@ -158,7 +158,7 @@ export function SectionView({
               </>
             )}
             {onSectionUpdate && (
-              <button type="button" className="btn btn-quiet" onClick={enterEditMode}>
+              <button type="button" className="ui-btn ui-btn-quiet" onClick={enterEditMode}>
                 <Pencil size={15} aria-hidden /> {t.editChords}
               </button>
             )}
@@ -197,11 +197,11 @@ export function SectionView({
               type="button"
               onClick={applyEdit}
               disabled={loading || editableSymbols.length === 0}
-              className="btn btn-primary"
+              className="ui-btn ui-btn-primary"
             >
               {loading ? t.analyzing : t.apply}
             </button>
-            <button type="button" onClick={cancelEdit} disabled={loading} className="btn">
+            <button type="button" onClick={cancelEdit} disabled={loading} className="ui-btn">
               {t.cancel}
             </button>
           </div>
@@ -294,7 +294,7 @@ export function SectionView({
                 type="button"
                 onClick={() => setShowAnalysis(!showAnalysis)}
                 aria-expanded={showAnalysis}
-                className="btn btn-quiet -mx-2"
+                className="ui-btn ui-btn-quiet -mx-2"
               >
                 <ChevronRight
                   size={16}

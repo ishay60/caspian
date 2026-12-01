@@ -20,7 +20,7 @@ export function SettingsBar() {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        className="btn btn-quiet btn-square"
+        className="ui-btn ui-btn-quiet ui-btn-square"
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={t.settings}
@@ -91,7 +91,7 @@ export function SettingsBar() {
                   dir="ltr"
                 />
                 {f.value && (
-                  <button type="button" className="btn btn-quiet" style={{ minHeight: '2rem' }} onClick={() => f.set('')}>
+                  <button type="button" className="ui-btn ui-btn-quiet" style={{ minHeight: '2rem' }} onClick={() => f.set('')}>
                     {t.clear}
                   </button>
                 )}

@@ -172,7 +172,7 @@ export function Fretboard({ scalePitches, chordPitches, root, chordRoot, color }
         textAnchor="middle"
         fill={neutral}
         fontSize="9"
-        fontFamily="IBM Plex Mono, monospace"
+        fontFamily="JetBrains Mono, monospace"
       >
         {f}
       </text>
@@ -250,7 +250,7 @@ export function Fretboard({ scalePitches, chordPitches, root, chordRoot, color }
         fill={neutral}
         fontSize="11"
         fontWeight="600"
-        fontFamily="IBM Plex Mono, monospace"
+        fontFamily="JetBrains Mono, monospace"
       >
         {STRING_LABELS[s]}
       </text>
@@ -313,7 +313,7 @@ export function Fretboard({ scalePitches, chordPitches, root, chordRoot, color }
             fill={bg}
             fontSize={isChordRoot ? '8' : '7'}
             fontWeight="bold"
-            fontFamily="IBM Plex Sans, sans-serif"
+            fontFamily="Rubik, sans-serif"
           >
             {isChordRoot ? 'R' : noteName}
           </text>
@@ -343,7 +343,7 @@ export function Fretboard({ scalePitches, chordPitches, root, chordRoot, color }
               fill={diatonic}
               fontSize="7"
               fontWeight="bold"
-              fontFamily="IBM Plex Sans, sans-serif"
+              fontFamily="Rubik, sans-serif"
             >
               {noteName}
             </text>
@@ -368,7 +368,7 @@ export function Fretboard({ scalePitches, chordPitches, root, chordRoot, color }
               textAnchor="middle"
               fill={neutral}
               fontSize="7"
-              fontFamily="IBM Plex Sans, sans-serif"
+              fontFamily="Rubik, sans-serif"
             >
               {noteName}
             </text>

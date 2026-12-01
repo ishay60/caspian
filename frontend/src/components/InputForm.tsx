@@ -105,7 +105,7 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
         </div>
         <div className="flex items-center gap-1">
           {extraActions}
-          <button type="button" onClick={() => setText(sampleInput)} className="btn btn-quiet">
+          <button type="button" onClick={() => setText(sampleInput)} className="ui-btn ui-btn-quiet">
             {t.trySample}&nbsp;<span lang="he" dir="rtl">{t.sampleTitle}</span>
           </button>
         </div>
@@ -149,7 +149,7 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
             />
           )}
         </div>
-        <button type="submit" disabled={loading} className="btn btn-primary btn-lg">
+        <button type="submit" disabled={loading} className="ui-btn ui-btn-primary ui-btn-lg">
           {loading && (
             <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" aria-hidden>
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />

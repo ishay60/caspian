@@ -28,7 +28,7 @@ export function FormatBadge({ format, confidence, isManual, onClick }: FormatBad
     <button
       type="button"
       onClick={onClick}
-      className="btn"
+      className="ui-btn"
       style={{ minHeight: '2rem', fontSize: '0.8125rem' }}
       aria-label={`${isManual ? 'Manually selected' : 'Auto-detected'} format: ${label}`}
     >

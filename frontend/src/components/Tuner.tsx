@@ -460,7 +460,7 @@ export function Tuner() {
             textAnchor="middle"
             fill="var(--color-neutral)"
             fontSize="10"
-            fontFamily="IBM Plex Mono, monospace"
+            fontFamily="JetBrains Mono, monospace"
           >
             -50
           </text>
@@ -471,7 +471,7 @@ export function Tuner() {
             fill="var(--color-text)"
             fontSize="10"
             fontWeight="bold"
-            fontFamily="IBM Plex Mono, monospace"
+            fontFamily="JetBrains Mono, monospace"
           >
             0
           </text>
@@ -481,7 +481,7 @@ export function Tuner() {
             textAnchor="middle"
             fill="var(--color-neutral)"
             fontSize="10"
-            fontFamily="IBM Plex Mono, monospace"
+            fontFamily="JetBrains Mono, monospace"
           >
             +50
           </text>
@@ -493,7 +493,7 @@ export function Tuner() {
             textAnchor="middle"
             fill="var(--color-neutral)"
             fontSize="11"
-            fontFamily="IBM Plex Sans, sans-serif"
+            fontFamily="Rubik, sans-serif"
             fontWeight="500"
           >
             FLAT
@@ -504,7 +504,7 @@ export function Tuner() {
             textAnchor="middle"
             fill="var(--color-neutral)"
             fontSize="11"
-            fontFamily="IBM Plex Sans, sans-serif"
+            fontFamily="Rubik, sans-serif"
             fontWeight="500"
           >
             SHARP
@@ -575,7 +575,7 @@ export function Tuner() {
             fill={isListening && frequency !== null ? tuningColor : 'var(--color-border)'}
             fontSize="48"
             fontWeight="bold"
-            fontFamily="IBM Plex Sans, sans-serif"
+            fontFamily="Rubik, sans-serif"
             style={{ transition: 'fill 0.2s' }}
           >
             {noteName}
@@ -589,7 +589,7 @@ export function Tuner() {
               textAnchor="start"
               fill="var(--color-neutral)"
               fontSize="18"
-              fontFamily="IBM Plex Mono, monospace"
+              fontFamily="JetBrains Mono, monospace"
             >
               {octave}
             </text>

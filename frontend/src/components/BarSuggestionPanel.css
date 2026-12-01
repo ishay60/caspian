@@ -1,5 +1,5 @@
 /**
- * BarSuggestionPanel Styles
+* BarSuggestionPanel Styles
  */
 
 .bar-suggestion-panel {
@@ -239,7 +239,7 @@
   flex-wrap: wrap;
 }
 
-.btn {
+.bar-suggestion-panel .btn {
   flex: 1;
   min-width: 120px;
   padding: 0.75rem 1.5rem;
@@ -252,75 +252,75 @@
   white-space: nowrap;
 }
 
-.btn:hover {
+.bar-suggestion-panel .btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.btn:active {
+.bar-suggestion-panel .btn:active {
   transform: translateY(0);
 }
 
-.btn-success {
+.bar-suggestion-panel .btn-success {
   background-color: var(--color-diatonic);
   color: white;
 }
 
-.btn-success:hover {
+.bar-suggestion-panel .btn-success:hover {
   background-color: var(--color-diatonic);
 }
 
-.btn-primary {
+.bar-suggestion-panel .btn-primary {
   background-color: var(--color-text);
   color: white;
 }
 
-.btn-primary:hover {
+.bar-suggestion-panel .btn-primary:hover {
   background-color: var(--color-text);
 }
 
-.btn-secondary {
+.bar-suggestion-panel .btn-secondary {
   background-color: var(--color-neutral);
   color: white;
 }
 
-.btn-secondary:hover {
+.bar-suggestion-panel .btn-secondary:hover {
   background-color: var(--color-text-secondary);
 }
 
-.btn-danger {
+.bar-suggestion-panel .btn-danger {
   background-color: var(--color-diminished);
   color: white;
 }
 
-.btn-danger:hover {
+.bar-suggestion-panel .btn-danger:hover {
   background-color: var(--color-diminished);
 }
 
 /* Mobile responsiveness */
 @media (max-width: 768px) {
-  .bar-suggestion-panel {
+.bar-suggestion-panel {
     width: 95%;
     max-height: 90vh;
   }
 
-  .panel-header {
+.panel-header {
     padding: 1rem;
   }
 
-  .panel-header h3 {
+.panel-header h3 {
     font-size: 1.25rem;
   }
 
-  .bar-preview-sequence {
+.bar-preview-sequence {
     font-size: 0.95rem;
   }
 
-  .panel-actions {
+.panel-actions {
     flex-direction: column;
   }
 
-  .btn {
+.bar-suggestion-panel .btn {
     min-width: 100%;
   }
 }

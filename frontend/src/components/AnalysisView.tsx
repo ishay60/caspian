@@ -8,11 +8,13 @@ import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName } from '../lib/transpose';
-import { Plus, X, Pencil, Sparkles, Guitar } from 'lucide-react';
+import { Plus, X, Pencil, Sparkles, ChevronDown, Check } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
 import { HarmonyBand } from './HarmonyBand';
+import { FunctionMark } from './FunctionMark';
+import { usePopover } from '../lib/usePopover';
 import { analyzeSectionChords } from '../api';
-import { harmonicFunctions, getChordFunction, countFunctions } from '../lib/chordColor';
+import { harmonicFunctions, getChordFunction, countFunctions, FUNCTION_VAR } from '../lib/chordColor';
 
 const MODE_KEYS = [
   'natural_minor', 'harmonic_minor', 'melodic_minor',
@@ -100,7 +102,7 @@ function transposeKey(key: Key | null | undefined, semitones: number): Key | nul
 }
 
 export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSlot }: Props) {
-  const { t, anthropicApiKey, openaiApiKey, notation, setNotation } = useSettings();
+  const { t, anthropicApiKey, openaiApiKey } = useSettings();
   const [transposeSemitones, setTransposeSemitones] = useState(0);
   const [sections, setSections] = useState<Section[]>(result.sections || []);
   const [editedSections, setEditedSections] = useState<Set<number>>(new Set());
@@ -220,9 +222,27 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   }
 
   const counts = countFunctions(displaySections);
-  const totalChords = displaySections.reduce((n, s) => n + s.chords.length, 0);
   const functions = harmonicFunctions(t);
-  const isHebrewTitle = /[֐-׿]/.test(result.title || '');
+  const isHebrewTitle = /[\u0590-\u05FF]/.test(result.title || '');
+
+  function colourChips(colored: ChordAnalysis[]) {
+    return (
+      <span className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-sm font-semibold" dir="ltr">
+        {colored.length === 0
+          ? <span className="font-normal" style={{ color: 'var(--color-neutral)' }}>{t.diatonic}</span>
+          : colored.slice(0, 6).map((c, ci) => {
+            const fn = getChordFunction(c);
+            const col = FUNCTION_VAR[fn];
+            return (
+              <span key={ci} className="inline-flex items-center gap-1" style={{ color: col }}>
+                {c.symbol}<FunctionMark fn={fn} size={8} color={col} />
+              </span>
+            );
+          })}
+        {colored.length > 6 && <span className="font-normal" style={{ color: 'var(--color-neutral)' }}>+{colored.length - 6}</span>}
+      </span>
+    );
+  }
 
   const inspector = selectedChord && currentKey ? (
     <>
@@ -261,17 +281,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                 <p className="mt-2 text-lg" dir="auto" style={{ color: 'var(--color-on-cover-muted)' }}>{result.artist}</p>
               )}
             </div>
-            <dl className="flex items-end gap-8 shrink-0">
-              <div>
-                <dt className="text-sm" style={{ color: 'var(--color-on-cover-muted)' }}>{t.key}</dt>
-                <dd className="display text-[2.75rem] m-0 mt-1 whitespace-nowrap">
-                  {currentKey ? `${currentKey.root_name} ${modeLabel}` : 'Unknown'}
-                </dd>
-              </div>
-              <div className="hidden sm:block">
-                <dt className="text-sm" style={{ color: 'var(--color-on-cover-muted)' }}>{t.chordsCol}</dt>
-                <dd className="display text-[2.75rem] m-0 mt-1 tabular">{totalChords}</dd>
-              </div>
+            <dl className="shrink-0 m-0">
+              <dt className="sr-only">{t.key}</dt>
+              <dd className="display text-[2.75rem] sm:text-[3.25rem] m-0 whitespace-nowrap">
+                {currentKey ? `${currentKey.root_name} ${modeLabel}` : 'Unknown'}
+              </dd>
             </dl>
           </div>
 
@@ -283,6 +297,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             {functions.map(f => (
               <li key={f.id} className="inline-flex items-center gap-2">
                 <span aria-hidden className="inline-block h-2.5 w-5" style={{ backgroundColor: `var(--stripe-${f.id === 'secondary_dominant' ? 'secondary-dom' : f.id})` }} />
+                <FunctionMark fn={f.id} size={10} />
                 <span>{f.name}</span>
                 <span className="tabular" style={{ color: 'var(--color-on-cover-muted)' }}>{counts[f.id]}</span>
               </li>
@@ -290,6 +305,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             {counts.other > 0 && (
               <li className="inline-flex items-center gap-2">
                 <span aria-hidden className="inline-block h-2.5 w-5" style={{ backgroundColor: 'var(--stripe-other)' }} />
+                <FunctionMark fn="other" size={10} />
                 <span>{t.otherNonDiatonic}</span>
                 <span className="tabular" style={{ color: 'var(--color-on-cover-muted)' }}>{counts.other}</span>
               </li>
@@ -306,21 +322,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             <button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}>{t.analysisViewLabel}</button>
             <button type="button" aria-pressed={viewMode === 'chord-sheet'} onClick={() => setViewMode('chord-sheet')}>{t.sheetView}</button>
           </div>
-          <div className="flex items-center gap-1" role="group" aria-label={t.show}>
-            <span className="text-sm me-1" style={{ color: 'var(--color-neutral)' }}>{t.show}</span>
-            {([['showStaff', t.viewStaff], ['showPiano', t.viewPiano], ['showGuitar', t.viewGuitar]] as const).map(([k, label]) => (
-              <button key={k} type="button" className="btn btn-quiet" aria-pressed={notation[k]} onClick={() => setNotation({ [k]: !notation[k] })}>
-                {label}
-              </button>
-            ))}
-            <button type="button" className="btn btn-quiet" aria-pressed={showFretboard} onClick={() => setShowFretboard(v => !v)}>
-              <Guitar size={15} aria-hidden /> {t.fretboard}
-            </button>
-          </div>
+          <ShowMenu showFretboard={showFretboard} setShowFretboard={setShowFretboard} />
           <div className="flex items-center gap-1 ms-auto">
             <button
               type="button"
-              className="btn btn-quiet"
+              className="ui-btn ui-btn-quiet"
               onClick={handleLlmAnalysis}
               disabled={llmLoading || !hasApiKey}
               title={!hasApiKey ? t.aiNeedsKey : undefined}
@@ -328,11 +334,18 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
               <Sparkles size={15} aria-hidden /> {llmLoading ? t.generating : t.aiNarrative}
             </button>
             {onToggleInput && (
-              <button type="button" className="btn" aria-expanded={inputOpen} onClick={onToggleInput}>
+              <button type="button" className="ui-btn" aria-expanded={inputOpen} onClick={onToggleInput}>
                 <Pencil size={15} aria-hidden /> {t.editInput}
               </button>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Compact song map, pinned under the header where the side spine doesn't fit */}
+      <div className="cover min-[1400px]:hidden sticky top-14 z-30">
+        <div className="mx-auto max-w-[76rem] px-4 sm:px-6 h-6">
+          <HarmonyBand sections={displaySections} activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
         </div>
       </div>
 
@@ -355,7 +368,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                 {selectedChord && <span style={{ color: 'var(--color-neutral)' }}> {selectedChord.symbol}</span>}
               </h2>
               {selectedChord && (
-                <button type="button" onClick={() => setSelection(null)} className="btn btn-quiet">{t.showScaleOnly}</button>
+                <button type="button" onClick={() => setSelection(null)} className="ui-btn ui-btn-quiet">{t.showScaleOnly}</button>
               )}
             </div>
             <div className="overflow-x-auto">
@@ -401,20 +414,10 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                               {s.name}
                             </a>
                             {editedSections.has(i) && <span className="text-sm" style={{ color: 'var(--color-neutral)' }}> ({t.edited})</span>}
+                            <div className="sm:hidden mt-1">{colourChips(colored)}</div>
                           </td>
                           <td className="num">{s.chords.length}</td>
-                          <td className="hidden sm:table-cell" dir="ltr">
-                            <span className="flex flex-wrap gap-x-2 text-sm font-semibold">
-                              {colored.length === 0
-                                ? <span className="font-normal" style={{ color: 'var(--color-neutral)' }}>{t.diatonic}</span>
-                                : colored.slice(0, 6).map((c, ci) => (
-                                  <span key={ci} style={{ color: `var(--color-${({ secondary_dominant: 'secondary-dom', borrowed: 'borrowed', diminished: 'diminished', deceptive: 'deceptive', other: 'neutral', diatonic: 'diatonic' } as const)[getChordFunction(c)]})` }}>
-                                    {c.symbol}
-                                  </span>
-                                ))}
-                              {colored.length > 6 && <span className="font-normal" style={{ color: 'var(--color-neutral)' }}>+{colored.length - 6}</span>}
-                            </span>
-                          </td>
+                          <td className="hidden sm:table-cell">{colourChips(colored)}</td>
                         </tr>
                       );
                     })}
@@ -449,7 +452,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             ))}
 
             {viewMode === 'chord-sheet' && (
-              <button type="button" className="btn w-full my-6" style={{ borderStyle: 'dashed', minHeight: '3rem' }} onClick={handleAddSection}>
+              <button type="button" className="ui-btn w-full my-6" style={{ borderStyle: 'dashed', minHeight: '3rem' }} onClick={handleAddSection}>
                 <Plus size={16} aria-hidden /> {t.addSection}
               </button>
             )}
@@ -468,11 +471,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
 
       {/* Song map: the stripe band as a spine down the page edge */}
       <div
-        className="hidden min-[1400px]:block fixed z-30 top-24 bottom-10 w-3"
-        style={{ insetInlineStart: 'max(1rem, calc((100vw - 76rem) / 2 - 3rem))' }}
+        className="hidden min-[1400px]:block fixed z-30 top-24 bottom-10 w-7"
+        style={{ insetInlineStart: 'max(0.5rem, calc((100vw - 76rem) / 2 - 3.5rem))' }}
       >
-        <div className="cover h-full p-[3px] rounded-[3px]">
-          <HarmonyBand sections={displaySections} orientation="vertical" activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} />
+        <div className="cover h-full py-1.5 rounded-[3px]">
+          <HarmonyBand sections={displaySections} orientation="vertical" activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
         </div>
       </div>
 
@@ -486,7 +489,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
         >
           <button
             type="button"
-            className="btn btn-quiet btn-square absolute top-3"
+            className="ui-btn ui-btn-quiet ui-btn-square absolute top-3"
             style={{ insetInlineEnd: '0.75rem' }}
             onClick={() => setSheetOpen(false)}
             aria-label={t.close}
@@ -494,6 +497,47 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             <X size={18} aria-hidden />
           </button>
           {inspector}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One menu for the notation views, so the toolbar stays a single row. */
+function ShowMenu({ showFretboard, setShowFretboard }: { showFretboard: boolean; setShowFretboard: (v: boolean) => void }) {
+  const { t, notation, setNotation } = useSettings();
+  const { open, setOpen, ref } = usePopover();
+  const items: { label: string; on: boolean; toggle: () => void }[] = [
+    { label: t.viewStaff, on: notation.showStaff, toggle: () => setNotation({ showStaff: !notation.showStaff }) },
+    { label: t.viewPiano, on: notation.showPiano, toggle: () => setNotation({ showPiano: !notation.showPiano }) },
+    { label: t.viewGuitar, on: notation.showGuitar, toggle: () => setNotation({ showGuitar: !notation.showGuitar }) },
+    { label: t.fretboard, on: showFretboard, toggle: () => setShowFretboard(!showFretboard) },
+  ];
+  const summary = items.filter(i => i.on).map(i => i.label).join(', ') || '–';
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" className="ui-btn ui-btn-quiet" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(o => !o)}>
+        <span style={{ color: 'var(--color-neutral)' }}>{t.show}:</span>
+        <span className="max-w-[14rem] truncate">{summary}</span>
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" className="pop absolute top-full mt-1.5 z-50 w-52 p-1.5" style={{ insetInlineStart: 0 }}>
+          {items.map(i => (
+            <button
+              key={i.label}
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={i.on}
+              onClick={i.toggle}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-md)] text-sm text-start cursor-pointer hover:bg-[var(--color-surface-2)]"
+            >
+              <span className="inline-flex items-center justify-center w-4 h-4 rounded-[3px] border" style={{ borderColor: i.on ? 'var(--color-text)' : 'var(--color-border-strong)', backgroundColor: i.on ? 'var(--color-text)' : 'transparent', color: 'var(--color-on-accent)' }}>
+                {i.on && <Check size={12} aria-hidden />}
+              </span>
+              {i.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

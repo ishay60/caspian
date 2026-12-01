@@ -4,6 +4,7 @@ import { getChordColor, getChordFunction, harmonicFunctions } from '../lib/chord
 import { PianoKeyboard } from './PianoKeyboard';
 import { GuitarDiagram } from './GuitarDiagram';
 import { ChordSubstitutionPanel } from './ChordSubstitutionPanel';
+import { FunctionMark } from './FunctionMark';
 
 interface Props {
   chord: ChordAnalysis;
@@ -37,13 +38,14 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
   return (
     <article className="chord-detail-panel space-y-5" aria-label={`${chord.symbol} ${chord.roman_numeral}`}>
       <header>
-        {context && <p className="text-sm" style={{ color: 'var(--color-neutral)' }}>{context}</p>}
         <div className="flex items-baseline gap-3 flex-wrap">
           <h2 className="display text-[3.5rem]" style={{ color }}>{chord.symbol}</h2>
           <span className="text-xl font-medium" style={{ color: 'var(--color-text-secondary)' }}>{chord.roman_numeral}</span>
+          {context && <span className="text-sm" dir="auto" style={{ color: 'var(--color-neutral)' }}>{context}</span>}
         </div>
         <p className="mt-2 flex items-center gap-2 text-sm flex-wrap">
           <span aria-hidden className="inline-block h-2.5 w-6" style={{ backgroundColor: color }} />
+          <FunctionMark fn={fn} size={11} color={color} />
           <span className="font-semibold" style={{ color }}>{fnName}</span>
           {chord.secondary_dominant && <span style={{ color: 'var(--color-text-secondary)' }}>{chord.secondary_dominant}</span>}
           {chord.is_inverted && (

@@ -10,6 +10,7 @@ import { SettingsBar } from './components/SettingsBar';
 import { SongLibrary } from './components/SongLibrary';
 import { UserMenu } from './components/UserMenu';
 import { harmonicFunctions } from './lib/chordColor';
+import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { LyricsChordEditor } from './components/LyricsChordEditor';
 import { SheetUpload } from './components/SheetUpload';
@@ -219,7 +220,7 @@ function AppContent() {
     <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
       <span aria-hidden className="block h-[0.9rem] w-9 translate-y-[2px]" style={{ backgroundColor: f.color }} />
       <div className="text-[0.9375rem] leading-snug">
-        <dt className="inline font-semibold">{f.name}.</dt>
+        <dt className="inline-flex items-center gap-1.5 font-semibold"><FunctionMark fn={f.id} size={10} />{f.name}.</dt>
         <dd className="inline" style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</dd>
       </div>
     </div>
@@ -234,7 +235,7 @@ function AppContent() {
     <div className="min-h-screen" style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-text)' }}>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:z-[60] btn"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:z-[60] ui-btn"
         style={{ insetInlineStart: '0.5rem' }}
       >
         {t.skipToContent}
@@ -249,7 +250,7 @@ function AppContent() {
             <button
               type="button"
               onClick={() => setShowTuner(!showTuner)}
-              className="btn btn-quiet"
+              className="ui-btn ui-btn-quiet"
               aria-pressed={showTuner}
               aria-label={t.tuner}
             >
@@ -274,7 +275,7 @@ function AppContent() {
       <main id="main" className="pb-24">
         {/* Landing: the oxide cover holds the promise and the form; the stripes explain the colours */}
         {!hasResult && (
-          <section aria-labelledby="landing-title" style={{ backgroundColor: 'var(--color-cover)' }}>
+          <section aria-labelledby="landing-title" className="min-h-[calc(100svh-3.5rem)]" style={{ backgroundColor: 'var(--color-cover)' }}>
             <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-5 sm:pt-10 pb-10 grid gap-x-14 gap-y-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
               <div className="cover lg:pt-4">
                 <h1 id="landing-title" className="display text-[2.75rem] sm:text-[4.4rem] lg:text-[5rem] max-w-[14ch]" style={{ textWrap: 'balance' }}>
@@ -376,7 +377,7 @@ function AppContent() {
               sampleInput={SAMPLE_INPUT}
               externalText={scannedText}
               extraActions={
-                <button type="button" onClick={() => setShowSheetUpload(true)} className="btn btn-quiet">
+                <button type="button" onClick={() => setShowSheetUpload(true)} className="ui-btn ui-btn-quiet">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" />
                   </svg>

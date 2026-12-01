@@ -105,7 +105,7 @@ export function ChordSubstitutionPanel({
               {onApplySubstitution && (
                 <button
                   type="button"
-                  className="btn"
+                  className="ui-btn"
                   style={{ minHeight: '2rem', fontSize: '0.8125rem' }}
                   onClick={() => onApplySubstitution(sub.symbol)}
                   aria-label={`${t.apply} ${sub.symbol}`}
@@ -119,7 +119,7 @@ export function ChordSubstitutionPanel({
       )}
 
       {!loading && substitutions.length > VISIBLE && (
-        <button type="button" className="btn btn-quiet" onClick={() => setShowAll(v => !v)} aria-expanded={showAll}>
+        <button type="button" className="ui-btn ui-btn-quiet" onClick={() => setShowAll(v => !v)} aria-expanded={showAll}>
           {showAll ? t.showFewer : `${t.showAllN} ${substitutions.length}`}
         </button>
       )}

@@ -1,8 +1,10 @@
 /**
- * BarOverlay Component Styles
+* BarOverlay Component Styles
  *
  * Visual styling for the interactive bar structure editor.
- * Features bar line insertion indicators, beat grids, and validation warnings.
+ * Features bar line insertion indicators,
+beat grids,
+and validation warnings.
  */
 
 /* Main container */
@@ -556,8 +558,8 @@
 }
 
 /* Buttons */
-.btn-primary,
-.btn-secondary {
+.bar-overlay .btn-primary,
+.bar-overlay .btn-secondary {
   padding: 0.5rem 1rem;
   font-size: 0.9rem;
   font-weight: 500;
@@ -568,99 +570,99 @@
   white-space: nowrap;
 }
 
-.btn-primary {
+.bar-overlay .btn-primary {
   background: var(--color-primary);
   color: white;
 }
 
-.btn-primary:hover {
+.bar-overlay .btn-primary:hover {
   background: var(--color-primary-dark);
   transform: translateY(-1px);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.btn-primary:active {
+.bar-overlay .btn-primary:active {
   transform: translateY(0);
 }
 
-.btn-secondary {
+.bar-overlay .btn-secondary {
   background: var(--color-surface);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border);
 }
 
-.btn-secondary:hover {
+.bar-overlay .btn-secondary:hover {
   background: var(--color-border);
 }
 
 /* Responsive design */
 @media (max-width: 768px) {
-  .bar-overlay {
+.bar-overlay {
     padding: 1rem;
   }
 
-  .bar-overlay-header {
+.bar-overlay-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 1rem;
   }
 
-  .header-controls {
+.header-controls {
     flex-direction: column;
     width: 100%;
     align-items: stretch;
   }
 
-  .header-controls > * {
+.header-controls > * {
     width: 100%;
   }
 
-  .time-signature-selector {
+.time-signature-selector {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .time-signature-selector select {
+.time-signature-selector select {
     width: 100%;
   }
 
-  .chord-sequence {
+.chord-sequence {
     padding: 1rem;
   }
 
-  .chord-item {
+.chord-item {
     min-width: 60px;
     padding: 0.75rem;
   }
 
-  .bar-line-insertion {
+.bar-line-insertion {
     width: 30px;
     height: 60px;
   }
 
-  .preview-bars {
+.preview-bars {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 480px) {
-  .chord-sequence {
+.chord-sequence {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .chord-item-wrapper {
+.chord-item-wrapper {
     flex-direction: column;
     width: 100%;
   }
 
-  .bar-line-insertion {
+.bar-line-insertion {
     width: 100%;
     height: 30px;
     margin: 0.25rem 0;
   }
 
-  .chord-item {
+.chord-item {
     width: 100%;
     margin: 0.25rem 0;
   }
@@ -668,20 +670,20 @@
 
 /* Print styles */
 @media print {
-  .bar-overlay-header,
-  .validation-panel {
+.bar-overlay-header,
+.validation-panel {
     display: none;
   }
 
-  .bar-overlay {
+.bar-overlay {
     box-shadow: none;
   }
 
-  .edit-mode {
+.edit-mode {
     display: none;
   }
 
-  .preview-mode {
+.preview-mode {
     display: block;
   }
 }

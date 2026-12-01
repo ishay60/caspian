@@ -8,6 +8,8 @@ interface Props {
   onJump?: (sectionIndex: number) => void;
   /** Accessible name for the whole band */
   label: string;
+  /** Draw the stripes thin but keep a 24px hit area around them */
+  thin?: boolean;
 }
 
 /**
@@ -15,7 +17,7 @@ interface Props {
  * coloured by harmonic function, grouped by section. Each section group is a
  * button that jumps to that section.
  */
-export function HarmonyBand({ sections, orientation = 'horizontal', activeSection = null, onJump, label }: Props) {
+export function HarmonyBand({ sections, orientation = 'horizontal', activeSection = null, onJump, label, thin = false }: Props) {
   const vertical = orientation === 'vertical';
   const groups = sections
     .map((s, i) => ({ s, i }))
@@ -38,14 +40,15 @@ export function HarmonyBand({ sections, orientation = 'horizontal', activeSectio
                 aria-label={`${s.name}: ${s.chords.map(c => c.symbol).join(' ')}`}
                 aria-current={active ? 'location' : undefined}
                 title={s.name}
-                className={`group block w-full h-full cursor-pointer p-0 border-0 bg-transparent ${vertical ? '' : 'text-start'}`}
+                className={`group block w-full h-full cursor-pointer border-0 bg-transparent ${vertical ? '' : 'text-start'}`}
+                style={{ padding: thin ? (vertical ? '0 7px' : '8px 0') : 0 }}
               >
                 <span
                   className={vertical ? 'flex flex-col h-full w-full' : 'flex h-full w-full'}
                   style={{
                     outline: active ? '2px solid var(--color-on-cover)' : 'none',
                     outlineOffset: 2,
-                    opacity: activeSection !== null && !active ? 0.55 : 1,
+                    opacity: activeSection !== null && !active ? 0.35 : 1,
                     transition: 'opacity 160ms ease',
                   }}
                 >
