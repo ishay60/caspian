@@ -1,0 +1,892 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T16:55:58+00:00",
+  "title": "Design System: Caspian",
+  "extensions": {
+    "colorMeta": {
+      "label-stock": {
+        "role": "neutral",
+        "displayName": "Label Stock",
+        "canonical": "#EDF1F2",
+        "purpose": "Page background below the cover (Day).",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242526",
+          "#404243",
+          "#5F6263",
+          "#808384",
+          "#A3A6A6",
+          "#C7C9CA",
+          "#EDEFEF"
+        ]
+      },
+      "label-stock-light": {
+        "role": "neutral",
+        "displayName": "Bright Stock",
+        "canonical": "#F8FAFA",
+        "purpose": "Surfaces: toolbar, fields, buttons, popovers, workspace.",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242525",
+          "#414242",
+          "#606161",
+          "#818383",
+          "#A4A5A5",
+          "#C8C9C9",
+          "#EEEFEF"
+        ]
+      },
+      "label-stock-shade": {
+        "role": "neutral",
+        "displayName": "Stock Shade",
+        "canonical": "#E3E9EB",
+        "purpose": "Hover fills, pressed state, segmented track.",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#232626",
+          "#3F4344",
+          "#5D6264",
+          "#7E8385",
+          "#A1A6A7",
+          "#C6CACB",
+          "#ECEFF0"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D3DCDE",
+        "purpose": "Row rules and control borders.",
+        "tonalRamp": [
+          "#090C0C",
+          "#222627",
+          "#3D4344",
+          "#5B6364",
+          "#7C8486",
+          "#A0A6A8",
+          "#C5CACB",
+          "#EBEFF0"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "#AEBBBF",
+        "purpose": "Hover borders, table head rule, scrollbar.",
+        "tonalRamp": [
+          "#080C0D",
+          "#202628",
+          "#3B4446",
+          "#596367",
+          "#798588",
+          "#9DA7AA",
+          "#C3CBCD",
+          "#E9F0F2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#122127",
+        "purpose": "Text, primary button, focus ring; the UI accent.",
+        "tonalRamp": [
+          "#070C0F",
+          "#1E272A",
+          "#384449",
+          "#55646B",
+          "#75858C",
+          "#9AA8AE",
+          "#C0CBD0",
+          "#E7F0F4"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#2E4148",
+        "purpose": "Supporting copy, lyrics in the lead sheet.",
+        "tonalRamp": [
+          "#060C0F",
+          "#1C272B",
+          "#36454A",
+          "#52656C",
+          "#73868D",
+          "#98A8AF",
+          "#BECCD1",
+          "#E6F1F5"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#56666B",
+        "purpose": "Labels, roman numerals, counts.",
+        "tonalRamp": [
+          "#070C0E",
+          "#1E2729",
+          "#394448",
+          "#556469",
+          "#76858A",
+          "#9AA8AC",
+          "#C0CBCF",
+          "#E8F0F3"
+        ]
+      },
+      "staff-line": {
+        "role": "neutral",
+        "displayName": "Staff Line",
+        "canonical": "#A9B7BB",
+        "purpose": "Notation staves.",
+        "tonalRamp": [
+          "#080C0D",
+          "#202628",
+          "#3B4446",
+          "#586467",
+          "#798588",
+          "#9DA7AA",
+          "#C2CBCD",
+          "#E9F0F2"
+        ]
+      },
+      "oxide": {
+        "role": "primary",
+        "displayName": "Tape Oxide",
+        "canonical": "#2B1A14",
+        "purpose": "The cover field: header, hero, song cover, band, spine.",
+        "tonalRamp": [
+          "#100907",
+          "#2D221E",
+          "#4D3E39",
+          "#705C56",
+          "#927D76",
+          "#B2A19A",
+          "#D4C5C0",
+          "#F7ECE8"
+        ]
+      },
+      "oxide-raised": {
+        "role": "primary",
+        "displayName": "Oxide Raised",
+        "canonical": "#3A251D",
+        "purpose": "Raised surfaces on the cover.",
+        "tonalRamp": [
+          "#110906",
+          "#2E221D",
+          "#4F3D37",
+          "#725B53",
+          "#947C73",
+          "#B5A098",
+          "#D6C5BE",
+          "#F9EBE6"
+        ]
+      },
+      "oxide-rule": {
+        "role": "primary",
+        "displayName": "Oxide Rule",
+        "canonical": "#4D3328",
+        "purpose": "Borders and rules on the cover.",
+        "tonalRamp": [
+          "#120805",
+          "#30211B",
+          "#513D34",
+          "#755A4F",
+          "#977B70",
+          "#B89F95",
+          "#D9C4BC",
+          "#FBEBE4"
+        ]
+      },
+      "on-oxide": {
+        "role": "primary",
+        "displayName": "Bone",
+        "canonical": "#F3EEE9",
+        "purpose": "Text on oxide; active-section outline.",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#44413E",
+          "#64605C",
+          "#86817D",
+          "#A8A4A1",
+          "#CBC8C5",
+          "#F0EEEC"
+        ]
+      },
+      "on-oxide-muted": {
+        "role": "primary",
+        "displayName": "Faded Bone",
+        "canonical": "#C4B2A7",
+        "purpose": "Muted text on oxide.",
+        "tonalRamp": [
+          "#0F0A07",
+          "#2B231E",
+          "#4B3F38",
+          "#6D5E55",
+          "#8E7F75",
+          "#B0A29A",
+          "#D2C7C0",
+          "#F5ECE7"
+        ]
+      },
+      "function-diatonic": {
+        "role": "secondary",
+        "displayName": "Diatonic Green",
+        "canonical": "#1C7254",
+        "purpose": "Diatonic chords on stock (no mark).",
+        "tonalRamp": [
+          "#001007",
+          "#002E1E",
+          "#0F4E38",
+          "#267155",
+          "#4B9375",
+          "#79B49A",
+          "#A7D6C0",
+          "#D5F8E7"
+        ]
+      },
+      "function-secondary-dom": {
+        "role": "secondary",
+        "displayName": "Lean Violet",
+        "canonical": "#7A3FB0",
+        "purpose": "Secondary dominants on stock (arrow mark).",
+        "tonalRamp": [
+          "#140026",
+          "#32104E",
+          "#53287A",
+          "#7742A9",
+          "#9965CF",
+          "#B98EE8",
+          "#D9B7FF",
+          "#FBE1FF"
+        ]
+      },
+      "function-borrowed": {
+        "role": "secondary",
+        "displayName": "Borrowed Amber",
+        "canonical": "#8F5309",
+        "purpose": "Borrowed chords on stock (open-square mark).",
+        "tonalRamp": [
+          "#190500",
+          "#3C1C00",
+          "#613601",
+          "#895215",
+          "#AD743C",
+          "#CC996C",
+          "#EAC09B",
+          "#FFE8CC"
+        ]
+      },
+      "function-diminished": {
+        "role": "secondary",
+        "displayName": "Tension Red",
+        "canonical": "#B83325",
+        "purpose": "Diminished chords on stock (circle mark); errors.",
+        "tonalRamp": [
+          "#240000",
+          "#4D0100",
+          "#79180F",
+          "#A93023",
+          "#D05545",
+          "#EC8372",
+          "#FFAFA0",
+          "#FFDBCF"
+        ]
+      },
+      "function-deceptive": {
+        "role": "secondary",
+        "displayName": "Swerve Blue",
+        "canonical": "#1B68A0",
+        "purpose": "Deceptive resolutions on stock (wave mark).",
+        "tonalRamp": [
+          "#000C20",
+          "#002745",
+          "#0D456E",
+          "#226699",
+          "#4788BE",
+          "#75ABD9",
+          "#A3CFF5",
+          "#D2F3FF"
+        ]
+      },
+      "stripe-diatonic": {
+        "role": "secondary",
+        "displayName": "Diatonic Stripe",
+        "canonical": "#5FC39B",
+        "purpose": "Diatonic on oxide; Night ink.",
+        "tonalRamp": [
+          "#001106",
+          "#002F1C",
+          "#005036",
+          "#017352",
+          "#399673",
+          "#6EB698",
+          "#9FD8BE",
+          "#CFFAE6"
+        ]
+      },
+      "stripe-secondary-dom": {
+        "role": "secondary",
+        "displayName": "Lean Stripe",
+        "canonical": "#B48BEA",
+        "purpose": "Secondary dominant on oxide; Night ink.",
+        "tonalRamp": [
+          "#110321",
+          "#2E1747",
+          "#4E3070",
+          "#704C9D",
+          "#926DC2",
+          "#B394DD",
+          "#D4BCF8",
+          "#F7E5FF"
+        ]
+      },
+      "stripe-borrowed": {
+        "role": "secondary",
+        "displayName": "Amber Stripe",
+        "canonical": "#E3A24A",
+        "purpose": "Borrowed on oxide; Night ink.",
+        "tonalRamp": [
+          "#1A0500",
+          "#3C1C00",
+          "#623700",
+          "#8A5300",
+          "#AE751F",
+          "#CC9B5C",
+          "#EAC190",
+          "#FFE9C3"
+        ]
+      },
+      "stripe-diminished": {
+        "role": "secondary",
+        "displayName": "Tension Stripe",
+        "canonical": "#F07A6B",
+        "purpose": "Diminished on oxide; Night ink.",
+        "tonalRamp": [
+          "#210000",
+          "#480B07",
+          "#73221B",
+          "#A03B31",
+          "#C75E51",
+          "#E4887C",
+          "#FFB3A7",
+          "#FFDED4"
+        ]
+      },
+      "stripe-deceptive": {
+        "role": "secondary",
+        "displayName": "Swerve Stripe",
+        "canonical": "#5FAEE6",
+        "purpose": "Deceptive on oxide; Night ink.",
+        "tonalRamp": [
+          "#000C1F",
+          "#002844",
+          "#03466C",
+          "#1A6797",
+          "#4289BB",
+          "#72ACD7",
+          "#A1D0F3",
+          "#D0F4FF"
+        ]
+      },
+      "stripe-other": {
+        "role": "secondary",
+        "displayName": "Tape Grey",
+        "canonical": "#9C8F88",
+        "purpose": "Other non-diatonic stripe (dot mark).",
+        "tonalRamp": [
+          "#0E0A08",
+          "#2A2420",
+          "#49403B",
+          "#6A5F59",
+          "#8B8079",
+          "#ADA39D",
+          "#D0C7C3",
+          "#F4EDE9"
+        ]
+      },
+      "night-bg": {
+        "role": "neutral",
+        "displayName": "Night Bg",
+        "canonical": "#0E1A1F",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#070C0E",
+          "#1F262A",
+          "#3A4448",
+          "#576469",
+          "#77858B",
+          "#9CA7AC",
+          "#C1CBCF",
+          "#E8F0F3"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "#14242A",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#060C0F",
+          "#1D272A",
+          "#374449",
+          "#54646B",
+          "#74868C",
+          "#99A8AE",
+          "#BFCBD0",
+          "#E7F0F4"
+        ]
+      },
+      "night-surface-2": {
+        "role": "neutral",
+        "displayName": "Night Surface 2",
+        "canonical": "#1B2F36",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#050C0F",
+          "#1C272B",
+          "#35454B",
+          "#51656C",
+          "#72868E",
+          "#97A8AF",
+          "#BDCCD2",
+          "#E5F1F5"
+        ]
+      },
+      "night-border": {
+        "role": "neutral",
+        "displayName": "Night Border",
+        "canonical": "#273C44",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#050C10",
+          "#1B272C",
+          "#35454B",
+          "#51656D",
+          "#71868F",
+          "#96A9B0",
+          "#BDCCD2",
+          "#E5F1F5"
+        ]
+      },
+      "night-border-strong": {
+        "role": "neutral",
+        "displayName": "Night Border Strong",
+        "canonical": "#3E565E",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#050D10",
+          "#1A272C",
+          "#34454B",
+          "#4F656D",
+          "#6F878F",
+          "#95A9B0",
+          "#BCCCD2",
+          "#E4F1F5"
+        ]
+      },
+      "night-text": {
+        "role": "neutral",
+        "displayName": "Night Text",
+        "canonical": "#E3ECEE",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#090C0C",
+          "#222627",
+          "#3E4344",
+          "#5C6364",
+          "#7C8486",
+          "#A0A6A8",
+          "#C5CACB",
+          "#EBEFF0"
+        ]
+      },
+      "night-text-secondary": {
+        "role": "neutral",
+        "displayName": "Night Text Secondary",
+        "canonical": "#B7C6CA",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#080C0D",
+          "#1F2628",
+          "#3A4446",
+          "#576467",
+          "#788588",
+          "#9CA7AA",
+          "#C2CBCD",
+          "#E9F0F2"
+        ]
+      },
+      "night-neutral": {
+        "role": "neutral",
+        "displayName": "Night Neutral",
+        "canonical": "#8FA3A9",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#060C0E",
+          "#1D272A",
+          "#374549",
+          "#53656A",
+          "#74868B",
+          "#99A8AD",
+          "#BFCCD0",
+          "#E7F0F3"
+        ]
+      },
+      "night-oxide": {
+        "role": "neutral",
+        "displayName": "Night Oxide",
+        "canonical": "#33201A",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#110907",
+          "#2E221E",
+          "#4E3E39",
+          "#715C55",
+          "#937D76",
+          "#B4A09A",
+          "#D5C5C0",
+          "#F8EBE7"
+        ]
+      },
+      "night-oxide-raised": {
+        "role": "neutral",
+        "displayName": "Night Oxide Raised",
+        "canonical": "#422A21",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#120906",
+          "#30211C",
+          "#503D36",
+          "#745B51",
+          "#967C72",
+          "#B79F97",
+          "#D8C4BD",
+          "#FAEBE5"
+        ]
+      },
+      "night-oxide-rule": {
+        "role": "neutral",
+        "displayName": "Night Oxide Rule",
+        "canonical": "#5A3D31",
+        "purpose": "Night theme equivalent.",
+        "tonalRamp": [
+          "#130805",
+          "#31211A",
+          "#523C33",
+          "#765A4E",
+          "#997B6E",
+          "#B99E94",
+          "#DAC4BB",
+          "#FCEAE3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Song title on the cover (3.75/5.5/6rem); landing tagline."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Key on the cover, selected chord in the inspector, wordmark."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "In-page headings; inspector subheads at 0.875rem."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Larger lead step; landing lead and artist line."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons and segmented options."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Captions and table heads; sentence case, never uppercase."
+      },
+      "chord": {
+        "displayName": "Chord",
+        "purpose": "Chord symbols in badges."
+      },
+      "rehearsal": {
+        "displayName": "Rehearsal",
+        "purpose": "Boxed section heading."
+      },
+      "lead-sheet": {
+        "displayName": "Lead sheet",
+        "purpose": "Chord-over-lyrics block only; alignment depends on it."
+      }
+    },
+    "themes": [
+      {
+        "id": "day",
+        "name": "Day",
+        "desc": "Label stock under lamp light",
+        "source": "frontend/src/lib/themes.ts"
+      },
+      {
+        "id": "night",
+        "name": "Night",
+        "desc": "Dim room, low glare",
+        "source": "frontend/src/lib/themes.ts",
+        "note": "Function inks equal the stripe tints; stock, hairline, ink and oxide use the night-* tokens."
+      }
+    ],
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 12px 32px -12px rgba(18, 33, 39, 0.28), 0 0 0 1px rgba(18, 33, 39, 0.08)",
+        "purpose": "Popovers, menus, mobile inspector sheet (Day)."
+      },
+      {
+        "name": "pop-night",
+        "value": "0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(227, 236, 238, 0.08)",
+        "purpose": "Same role in Night."
+      },
+      {
+        "name": "workspace-lift",
+        "value": "0 18px 40px -24px rgba(18, 33, 39, 0.35)",
+        "purpose": "Input workspace card on the oxide landing."
+      },
+      {
+        "name": "segment-selected",
+        "value": "0 1px 2px rgba(18, 33, 39, 0.12)",
+        "purpose": "Selected option in a segmented control."
+      },
+      {
+        "name": "hairline",
+        "value": "0 1px 0 rgba(18, 33, 39, 0.04)",
+        "purpose": "--shadow-sm/--shadow-md; effectively flat."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Entrances and smooth transitions."
+      },
+      {
+        "name": "transition-fast",
+        "value": "120ms ease",
+        "purpose": "Hover and pressed colour changes on controls."
+      },
+      {
+        "name": "transition-base",
+        "value": "180ms ease",
+        "purpose": "General state changes."
+      },
+      {
+        "name": "transition-smooth",
+        "value": "240ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Larger state changes."
+      },
+      {
+        "name": "band-dim",
+        "value": "opacity 160ms ease",
+        "purpose": "Dimming non-current sections on the band and spine."
+      },
+      {
+        "name": "sheet-in",
+        "value": "260ms cubic-bezier(0.22, 1, 0.36, 1); translateY(16px) and opacity 0 to rest",
+        "purpose": "Mobile inspector bottom sheet entrance."
+      },
+      {
+        "name": "ribbon-in",
+        "value": "900ms cubic-bezier(0.22, 1, 0.36, 1); clip-path wipe, reversed for RTL",
+        "purpose": "The stripe band revealing after analysis: the single orchestrated moment."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all animation and transition durations 0.01ms",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Two-column layout with sticky inspector; below it the inspector is a bottom sheet."
+      },
+      {
+        "name": "xl",
+        "value": "1280px",
+        "purpose": "Inspector widens to 24rem."
+      },
+      {
+        "name": "spine",
+        "value": "1400px",
+        "purpose": "Vertical spine minimap replaces the pinned compact band."
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--color-text); outline-offset: 2px; border-radius: 4px",
+      "onCover": "outline-color: var(--color-on-cover)"
+    }
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default bordered stock button for secondary actions (Edit input).",
+      "html": "<button class=\"ds-btn\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z\"/></svg>Edit input</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:0.45rem;min-height:2.25rem;padding:0 0.85rem;border-radius:6px;border:1px solid var(--color-border, #D3DCDE);background:var(--color-surface, #F8FAFA);color:var(--color-text, #122127);font:500 0.875rem/1 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;white-space:nowrap;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease;}.ds-btn:hover{border-color:var(--color-border-strong, #AEBBBF);background:color-mix(in srgb,var(--color-surface-2, #E3E9EB) 60%,var(--color-surface, #F8FAFA));}.ds-btn:focus-visible{outline:2px solid var(--color-text, #122127);outline-offset:2px;}.ds-btn[aria-pressed=true]{background:var(--color-surface-2, #E3E9EB);border-color:var(--color-border-strong, #AEBBBF);}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-filled button for the one committing action (Analyze, Apply).",
+      "html": "<button class=\"ds-btn-primary\">Analyze</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:0.45rem;min-height:2.25rem;padding:0 0.85rem;border-radius:6px;border:1px solid var(--color-border, #D3DCDE);background:var(--color-surface, #F8FAFA);color:var(--color-text, #122127);font:500 0.875rem/1 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;white-space:nowrap;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease;background:var(--color-text, #122127);border-color:var(--color-text, #122127);color:var(--color-on-accent, #F8FAFA);font-weight:600;}.ds-btn-primary:hover{background:color-mix(in srgb,var(--color-text, #122127) 86%,var(--color-bg, #EDF1F2));border-color:transparent;}.ds-btn-primary:focus-visible{outline:2px solid var(--color-text, #122127);outline-offset:2px;}.ds-btn-primary:disabled{opacity:.45;cursor:not-allowed;}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Borderless toolbar and header action.",
+      "html": "<button class=\"ds-btn-quiet\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 18a8 8 0 1 1 16 0\"/><path d=\"M12 18 15.5 10.5\"/><circle cx=\"12\" cy=\"18\" r=\"1.2\" fill=\"currentColor\"/></svg>Tuner</button>",
+      "css": ".ds-btn-quiet{display:inline-flex;align-items:center;justify-content:center;gap:0.45rem;min-height:2.25rem;padding:0 0.85rem;border-radius:6px;border:1px solid var(--color-border, #D3DCDE);background:var(--color-surface, #F8FAFA);color:var(--color-text, #122127);font:500 0.875rem/1 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;white-space:nowrap;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease;border-color:transparent;background:transparent;color:var(--color-text-secondary, #2E4148);}.ds-btn-quiet:hover{background:var(--color-surface-2, #E3E9EB);}.ds-btn-quiet:focus-visible{outline:2px solid var(--color-text, #122127);outline-offset:2px;}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segmented",
+      "description": "One choice of several: view mode, input mode.",
+      "html": "<div class=\"ds-seg\" role=\"group\"><button aria-pressed=\"true\">Analysis</button><button aria-pressed=\"false\">Chord sheet</button></div>",
+      "css": ".ds-seg{display:inline-flex;padding:3px;gap:2px;border-radius:9px;background:var(--color-surface-2, #E3E9EB);}.ds-seg>button{min-height:2rem;padding:0 0.8rem;border-radius:6px;border:0;background:transparent;color:var(--color-neutral, #56666B);font:500 0.875rem/1 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;cursor:pointer;transition:background-color 120ms ease,color 120ms ease;}.ds-seg>button:hover{color:var(--color-text, #122127);}.ds-seg>button:focus-visible{outline:2px solid var(--color-text, #122127);outline-offset:2px;}.ds-seg>button[aria-pressed=true]{background:var(--color-surface, #F8FAFA);color:var(--color-text, #122127);box-shadow:0 1px 2px rgba(18,33,39,.12);}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Text input and textarea; focus turns the border ink.",
+      "html": "<input class=\"ds-field\" placeholder=\"Search Tab4u or Ultimate Guitar\" />",
+      "css": ".ds-field{width:100%;border-radius:6px;border:1px solid var(--color-border, #D3DCDE);background:var(--color-surface, #F8FAFA);color:var(--color-text, #122127);padding:0.55rem 0.75rem;font:400 0.9375rem/1.4 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;transition:border-color 120ms ease;}.ds-field:hover{border-color:var(--color-border-strong, #AEBBBF);}.ds-field:focus{outline:none;border-color:var(--color-text, #122127);}"
+    },
+    {
+      "name": "Cover Header",
+      "kind": "nav",
+      "refersTo": "cover",
+      "description": "Oxide header with Karantina wordmark and quiet actions.",
+      "html": "<header class=\"ds-cover\"><span class=\"ds-wordmark\">Caspian</span><nav><button class=\"ds-cover-btn\">Tuner</button><button class=\"ds-cover-btn\">Library</button><button class=\"ds-cover-btn\">Sign in</button></nav></header>",
+      "css": ".ds-cover{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 24px;background:var(--color-cover, #2B1A14);color:var(--color-on-cover, #F3EEE9);}.ds-wordmark{font:700 2.1rem/0.86 'Karantina', 'Rubik', system-ui, sans-serif;}.ds-cover nav{display:flex;gap:4px;}.ds-cover-btn{min-height:2.25rem;padding:0 0.85rem;border:0;border-radius:6px;background:transparent;color:var(--color-on-cover-muted, #C4B2A7);font:500 0.875rem/1 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;cursor:pointer;}.ds-cover-btn:hover{background:color-mix(in srgb,var(--color-on-cover, #F3EEE9) 8%,var(--color-cover, #2B1A14));color:var(--color-on-cover, #F3EEE9);}.ds-cover-btn:focus-visible{outline:2px solid var(--color-on-cover, #F3EEE9);outline-offset:2px;}"
+    },
+    {
+      "name": "Harmony Band",
+      "kind": "custom",
+      "refersTo": "harmony-band",
+      "description": "One stripe per chord coloured by function, grouped by section; each group jumps to its section.",
+      "html": "<div class=\"ds-band-wrap\"><div class=\"ds-band\"><button class=\"ds-band-sec\" style=\"flex:5\"><i style=\"background:var(--stripe-diatonic,#5FC39B)\"></i><i style=\"background:var(--stripe-deceptive,#5FAEE6)\"></i><i style=\"background:var(--stripe-diatonic,#5FC39B)\"></i><i style=\"background:var(--stripe-secondary-dom,#B48BEA)\"></i><i style=\"background:var(--stripe-diatonic,#5FC39B)\"></i></button><button class=\"ds-band-sec\" style=\"flex:4\"><i style=\"background:var(--stripe-diatonic,#5FC39B)\"></i><i style=\"background:var(--stripe-borrowed,#E3A24A)\"></i><i style=\"background:var(--stripe-diminished,#F07A6B)\"></i><i style=\"background:var(--stripe-diatonic,#5FC39B)\"></i></button><button class=\"ds-band-sec\" style=\"flex:3\"><i style=\"background:var(--stripe-secondary-dom,#B48BEA)\"></i><i style=\"background:var(--stripe-other,#9C8F88)\"></i><i style=\"background:var(--stripe-diatonic,#5FC39B)\"></i></button></div></div>",
+      "css": ".ds-band-wrap{background:var(--color-cover, #2B1A14);padding:16px;}.ds-band{display:flex;gap:3px;height:56px;}.ds-band-sec{display:flex;padding:0;border:0;background:transparent;cursor:pointer;min-width:0;transition:opacity 160ms ease;}.ds-band-sec i{flex:1;box-shadow:inset -1px 0 0 color-mix(in srgb,var(--color-cover, #2B1A14) 35%,transparent);}.ds-band:hover .ds-band-sec:not(:hover){opacity:.35;}.ds-band-sec:focus-visible{outline:2px solid var(--color-on-cover, #F3EEE9);outline-offset:2px;}"
+    },
+    {
+      "name": "Rehearsal Mark",
+      "kind": "custom",
+      "refersTo": "rehearsal-mark",
+      "description": "Boxed section heading, as printed above a passage in a score.",
+      "html": "<div class=\"ds-reh-row\"><h2 class=\"ds-rehearsal\">bridge</h2><span class=\"ds-reh-count\">29 chords</span></div>",
+      "css": ".ds-reh-row{display:flex;align-items:center;gap:12px;}.ds-rehearsal{display:inline-flex;align-items:center;min-height:1.9rem;padding:0 0.6rem;margin:0;border:2px solid var(--color-text, #122127);border-radius:2px;font:600 0.9375rem/1 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;color:var(--color-text, #122127);}.ds-reh-count{font:400 0.875rem 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;color:var(--color-neutral, #56666B);font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Chord Badge",
+      "kind": "chip",
+      "refersTo": "chord-badge",
+      "description": "Chord symbol in its function ink, roman numeral and shape mark beneath.",
+      "html": "<div class=\"ds-chords\"><button class=\"ds-chord\" aria-pressed=\"true\" style=\"--fn:var(--color-diatonic,#1C7254)\"><span class=\"ds-sym\">Am</span><span class=\"ds-rn\">i</span></button><button class=\"ds-chord\" aria-pressed=\"false\" style=\"--fn:var(--color-secondary-dom,#7A3FB0)\"><span class=\"ds-sym\">E7</span><span class=\"ds-rn\">V7/i <svg width=\"9\" height=\"9\" viewBox=\"0 0 10 10\" aria-hidden=\"true\"><path d=\"M1 5h7M5.5 2.2 8.3 5 5.5 7.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></button><button class=\"ds-chord\" aria-pressed=\"false\" style=\"--fn:var(--color-diminished,#B83325)\"><span class=\"ds-sym\">D#dim</span><span class=\"ds-rn\">#iv° <svg width=\"9\" height=\"9\" viewBox=\"0 0 10 10\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"5\" r=\"3.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/></svg></span></button></div>",
+      "css": ".ds-chords{display:flex;gap:2px;}.ds-chord{min-width:3.25rem;padding:6px 10px 4px;border-radius:6px;border:1px solid transparent;background:transparent;text-align:center;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease;}.ds-chord:hover{background:var(--color-surface-2, #E3E9EB);}.ds-chord:focus-visible{outline:2px solid var(--color-text, #122127);outline-offset:2px;}.ds-chord[aria-pressed=true]{border-color:var(--fn);background:color-mix(in srgb,var(--fn) 12%,var(--color-surface, #F8FAFA));}.ds-sym{display:block;font:600 1.0625rem/1.25 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;color:var(--fn);}.ds-rn{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px;font:400 0.75rem/1.25 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;color:var(--color-neutral, #56666B);}.ds-rn svg{color:var(--fn);}"
+    },
+    {
+      "name": "Tracklist",
+      "kind": "card",
+      "refersTo": "tracklist",
+      "description": "Section index set like a tape inlay track list.",
+      "html": "<table class=\"ds-tracklist\"><thead><tr><th class=\"num\">#</th><th>Section</th><th class=\"num\">Chords</th></tr></thead><tbody><tr><td class=\"num muted\">1</td><td><a href=\"#\">intro</a></td><td class=\"num\">37</td></tr><tr><td class=\"num muted\">2</td><td><a href=\"#\">verse</a></td><td class=\"num\">18</td></tr><tr><td class=\"num muted\">3</td><td><a href=\"#\">bridge</a></td><td class=\"num\">29</td></tr></tbody></table>",
+      "css": ".ds-tracklist{width:100%;border-collapse:collapse;font:400 1rem/1.55 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;color:var(--color-text, #122127);font-variant-numeric:tabular-nums;}.ds-tracklist th{text-align:start;font:500 0.8125rem/1.2 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;color:var(--color-neutral, #56666B);padding:0 0.75rem 0.5rem 0;border-bottom:1px solid var(--color-border-strong, #AEBBBF);}.ds-tracklist td{padding:0.55rem 0.75rem 0.55rem 0;border-bottom:1px solid var(--color-border, #D3DCDE);}.ds-tracklist tr:last-child td{border-bottom:0;}.ds-tracklist .num{text-align:end;}.ds-tracklist .muted{color:var(--color-neutral, #56666B);}.ds-tracklist a{color:var(--color-text, #122127);font-weight:500;text-underline-offset:.2em;}.ds-tracklist a:focus-visible{outline:2px solid var(--color-text, #122127);outline-offset:2px;}"
+    },
+    {
+      "name": "Popover Menu",
+      "kind": "card",
+      "refersTo": "popover",
+      "description": "Floating menu; the only resting surface with a shadow.",
+      "html": "<div class=\"ds-pop\" role=\"menu\"><button role=\"menuitemcheckbox\" aria-checked=\"true\"><span class=\"ds-box\">✓</span>Piano</button><button role=\"menuitemcheckbox\" aria-checked=\"false\"><span class=\"ds-box\"></span>Staff</button></div>",
+      "css": ".ds-pop{width:13rem;padding:6px;background:var(--color-surface, #F8FAFA);border-radius:10px;box-shadow:var(--shadow-pop, 0 12px 32px -12px rgba(18,33,39,.28), 0 0 0 1px rgba(18,33,39,.08));}.ds-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--color-text, #122127);font:400 0.875rem 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;text-align:start;cursor:pointer;}.ds-pop button:hover{background:var(--color-surface-2, #E3E9EB);}.ds-pop button:focus-visible{outline:2px solid var(--color-text, #122127);outline-offset:2px;}.ds-box{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--color-border-strong, #AEBBBF);font-size:11px;color:var(--color-on-accent,#F8FAFA);}.ds-pop [aria-checked=true] .ds-box{background:var(--color-text, #122127);border-color:var(--color-text, #122127);}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Cassette Inlay",
+    "overview": "Every song is a tape in your hand. Its J-card cover, a tape-oxide brown field, carries the title at poster scale, the key, and a stripe band that prints the whole harmony at once: one stripe per chord, coloured by harmonic function, grouped by section. Below the cover sits cool label stock: a tabular tracklist of sections, the chord inspector, and the sections themselves, each opened by a boxed rehearsal mark as in a printed score.\n\nThe system is quiet so the harmony can be loud. The interface itself is ink on pale blue-grey stock with hairline rules and almost no shadow; the only hues on screen are the five harmonic-function colours, so any colour a musician sees means something. Density is a workbench's, not a brochure's: tables, small sentence-case labels, tabular figures, controls at 36px. Display type is Karantina, a condensed Hebrew-and-Latin poster face, used only where a cassette label would shout (wordmark, song title, key, the selected chord). Hebrew content is first-class inside an English shell: titles take `dir=\"auto\"`, the wipe-in of the stripe band reverses for RTL, and chord rows stay LTR.\n\nTwo themes share the world: Day (\"label stock under lamp light\") and Night (\"dim room, low glare\"). The oxide cover persists in both; Night darkens the stock and lifts the function colours to their stripe tints.",
+    "keyCharacteristics": [
+      "Oxide cover field owns the top of every page; label stock below.",
+      "Five function colours are the only hues, always paired with a shape mark.",
+      "Karantina condensed for titles; Rubik for everything you read and press; JetBrains Mono only for chord-over-lyrics.",
+      "Small tiered radii (controls 6px, panels 10px); flat surfaces; shadow only on floating layers.",
+      "The stripe band is the signature: on the cover, pinned under the header, and as a vertical spine minimap on wide screens."
+    ],
+    "rules": [
+      {
+        "name": "The Colour Means Something Rule",
+        "body": "The five function colours are the only hues in the product. They never decorate a control, a heading or an empty state; errors borrow Tension Red because it already means \"tension\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Printings Rule",
+        "body": "On oxide use the stripe tint; on label stock use the ink. Never put an ink-printing function colour on the cover or a stripe tint on stock in Day.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Colour Alone Rule",
+        "body": "Every function colour appears with its FunctionMark shape or its name (legend, inspector label, aria-label). Diatonic is the one function with no mark, because it is the baseline.",
+        "section": "colors"
+      },
+      {
+        "name": "The Poster Only Rule",
+        "body": "Karantina appears only at headline size or above and only for names: product, song, key, selected chord. Never for buttons, body copy or labels.",
+        "section": "typography"
+      },
+      {
+        "name": "The Monospace Is Alignment Rule",
+        "body": "JetBrains Mono is reserved for the chord-over-lyrics block, where column alignment is the function. Nowhere else.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Counts, track numbers, confidence percentages and transposed keys use tabular numerals so columns line up like an inlay tracklist.",
+        "section": "typography"
+      },
+      {
+        "name": "The Floating Only Rule",
+        "body": "A shadow means \"this floats above the page\": popovers, sheets, the workspace on the cover. Panels, cards, sections and buttons stay flat.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** open every page with the oxide cover (`#2B1A14`) and put everything else on label stock.",
+      "**Do** re-use `.cover` to restyle any component placed on oxide instead of writing an oxide variant.",
+      "**Do** pair every function colour with its FunctionMark shape or its name.",
+      "**Do** print function colours as stripe tints on oxide and as inks on stock.",
+      "**Do** keep controls at 6px radius and panels at 10px; the rehearsal mark at 2px with a 2px ink border.",
+      "**Do** set counts and numbers in tabular figures, and chord-over-lyrics in JetBrains Mono.",
+      "**Do** use `dir=\"auto\"` for song titles, artists and section names, and logical properties for placement.",
+      "**Do** keep motion to the two named moments (band wipe-in, sheet rise) plus 120 to 240ms state transitions, all disabled under reduced motion."
+    ],
+    "donts": [
+      "**Don't** introduce a brand hue or use a function colour for decoration, buttons or headings.",
+      "**Don't** set labels, headings or buttons in uppercase or tracked-out caps; labels are sentence case.",
+      "**Don't** use Karantina below headline size or for UI controls.",
+      "**Don't** shadow resting surfaces; only floating layers (popovers, sheets, the landing workspace) get a shadow.",
+      "**Don't** stack identical bordered cards per section; sections are divided by hairlines and opened by a rehearsal mark.",
+      "**Don't** add glows around active or playing states; selection is shown with a function-colour border and tint."
+    ]
+  }
+}
