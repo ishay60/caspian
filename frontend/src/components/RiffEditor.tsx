@@ -31,7 +31,7 @@
  */
 
 import { useState, useCallback, useRef, useMemo } from 'react';
-import type { BarNote, TabNote, BeatPosition, BarContent } from '../types';
+import type { BeatPosition, BarContent } from '../types';
 import './RiffEditor.css';
 
 /**

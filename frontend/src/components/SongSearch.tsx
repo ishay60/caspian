@@ -15,7 +15,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const [fetchingSheet, setFetchingSheet] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<'quality' | 'recent'>('quality');
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleSearch = async () => {
     if (!query.trim()) {

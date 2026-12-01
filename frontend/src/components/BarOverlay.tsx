@@ -31,7 +31,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
-import type { Bar, BarChord, BeatPosition, ChordLyricsLine } from '../types';
+import type { Bar, BeatPosition } from '../types';
 import './BarOverlay.css';
 
 /**
@@ -107,7 +107,7 @@ export function BarOverlay({
   // State
   const [timeSignature, setTimeSignature] = useState<TimeSignature>(initialTimeSignature);
   const [barLines, setBarLines] = useState<BarLine[]>(initialBarLines);
-  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const [mode] = useState<'edit' | 'preview'>('edit');
   const [selectedChordIndex, setSelectedChordIndex] = useState<number | null>(null);
   const [draggedChordIndex, setDraggedChordIndex] = useState<number | null>(null);
   const [customBeatPositions, setCustomBeatPositions] = useState<Map<string, BeatPosition>>(new Map());
@@ -143,7 +143,6 @@ export function BarOverlay({
       if (barChords.length > 0) {
         // Assign chords to beat positions
         const chordsWithPositions: ChordWithPosition[] = barChords.map((symbol, idx) => {
-          const globalChordIndex = currentStartIndex + idx;
           const customKey = `${barGroupIndex}-${idx}`;
 
           // Check if user has set a custom beat position
@@ -270,7 +269,7 @@ export function BarOverlay({
    * Handle drag start
    */
   const handleDragStart = useCallback((
-    barIndex: number,
+    _barIndex: number,
     chordIndex: number
   ) => {
     setDraggedChordIndex(chordIndex);
@@ -281,9 +280,9 @@ export function BarOverlay({
    */
   const handleDragOver = useCallback((
     e: React.DragEvent,
-    barIndex: number,
-    beat: number,
-    subdivision: number
+    _barIndex: number,
+    _beat: number,
+    _subdivision: number
   ) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -453,7 +452,7 @@ interface EditModeProps {
 function EditMode({
   chordSequence,
   barLines,
-  timeSignature,
+  timeSignature: _timeSignature,
   onToggleBarLine,
   selectedChordIndex,
   onSelectChord,
@@ -861,7 +860,7 @@ function ValidationPanel({ barGroups }: ValidationPanelProps) {
     });
 
     // Check for invalid beat positions (beat > beatsPerBar)
-    group.chords.forEach((chord, chordIdx) => {
+    group.chords.forEach((chord) => {
       if (chord.beatPosition.beat > beatsPerBar) {
         errors.push(
           `Bar ${barIndex + 1}, Chord "${chord.symbol}": Beat ${chord.beatPosition.beat} exceeds time signature (${beatsPerBar} beats per bar)`

@@ -64,7 +64,7 @@ export function extractMetadata(result: AnalysisResult): SongAnalysisMetadata {
   let hasDeceptiveResolution = false;
   let hasDiminished = false;
 
-  for (const section of result.sections) {
+  for (const section of result.sections ?? []) {
     sectionNames.push(section.name);
     const sectionChords: string[] = [];
 
