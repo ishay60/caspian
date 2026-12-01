@@ -63,6 +63,10 @@ def parse_chord(symbol: str) -> Chord:
     root_name, root_pitch = parse_note_name(main)
     suffix = main[len(root_name):]
 
+    # Step 2.5: Strip parenthesized extensions — e.g. "7(b9)" → "7", "m7(b5,b9)" → "m7"
+    import re
+    suffix = re.sub(r"\([^)]*\)", "", suffix)
+
     # Step 3: Match quality from priority-ordered suffix list
     quality = ChordQuality.MAJOR  # default
     for sfx, q in _SUFFIX_PRIORITY:

@@ -6,6 +6,7 @@
  * Supports inline editing: add/remove chords, add/delete bars, drag durations.
  * Supports bar structure editing via BarOverlay: merge/split bars, move chords between bars.
  * Supports bar-aware playback with visual cursor via PlaybackEngine.
+ * Keyboard-driven: arrow keys navigate, S splits, M merges, Cmd+D duplicates.
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -14,6 +15,7 @@ import type { Section, BarAnalysis, ChordAnalysis, Bar } from '../types';
 import { BarDisplay } from './BarDisplay';
 import { BarOverlay } from './BarOverlay';
 import { PlaybackEngine, type PlaybackCursor } from '../lib/playbackEngine';
+import { useBarKeyboardNavigation } from '../hooks/useBarKeyboardNavigation';
 import './ChordSheetView.css';
 
 interface ChordSheetViewProps {
@@ -36,6 +38,10 @@ export function ChordSheetView({
   const hasBarData = section.bars && section.bars.length > 0;
   const timeSignature: [number, number] = [4, 4];
 
+  // Selection state
+  const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
+  const [selectedChordInBar, setSelectedChordInBar] = useState<number | null>(null);
+
   // Playback state
   const [playing, setPlaying] = useState(false);
   const [cursor, setCursor] = useState<PlaybackCursor | null>(null);
@@ -52,6 +58,14 @@ export function ChordSheetView({
     if (playing) stopPlayback();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section]);
+
+  // Clear selection when exiting edit mode
+  useEffect(() => {
+    if (!editable) {
+      setSelectedBarIndex(null);
+      setSelectedChordInBar(null);
+    }
+  }, [editable]);
 
   const stopPlayback = useCallback(() => {
     engineRef.current?.stop();
@@ -166,6 +180,62 @@ export function ChordSheetView({
     onSectionUpdate({ ...section, bars });
   }
 
+  /** Split a bar at a chord index: chords [0..splitAt-1] stay, [splitAt..end] go to new bar */
+  function handleSplitBar(barIndex: number, splitAtChordIndex: number) {
+    if (!section.bars || !onSectionUpdate) return;
+    const bar = section.bars[barIndex];
+    if (!bar) return;
+    const leftChords = bar.chord_analyses.slice(0, splitAtChordIndex);
+    const rightChords = bar.chord_analyses.slice(splitAtChordIndex);
+    if (leftChords.length === 0 || rightChords.length === 0) return;
+
+    const newBars = [...section.bars];
+    newBars.splice(barIndex, 1,
+      { ...bar, chord_analyses: leftChords, harmonic_rhythm: harmonicRhythm(leftChords.length) },
+      { ...bar, chord_analyses: rightChords, harmonic_rhythm: harmonicRhythm(rightChords.length) },
+    );
+    const reindexed = newBars.map((b, i) => ({ ...b, bar_index: i }));
+    resetDurations();
+    onSectionUpdate({ ...section, bars: reindexed });
+  }
+
+  /** Merge bar at barIndex with bar at barIndex+1 */
+  function handleMergeBars(barIndex: number) {
+    if (!section.bars || !onSectionUpdate) return;
+    if (barIndex >= section.bars.length - 1) return;
+    const left = section.bars[barIndex];
+    const right = section.bars[barIndex + 1];
+    const mergedChords = [...left.chord_analyses, ...right.chord_analyses];
+
+    const newBars = [...section.bars];
+    newBars.splice(barIndex, 2, {
+      ...left,
+      chord_analyses: mergedChords,
+      harmonic_rhythm: harmonicRhythm(mergedChords.length),
+      has_riff: left.has_riff || right.has_riff,
+    });
+    const reindexed = newBars.map((b, i) => ({ ...b, bar_index: i }));
+    resetDurations();
+    onSectionUpdate({ ...section, bars: reindexed });
+  }
+
+  /** Duplicate a bar, inserting the copy after the original */
+  function handleDuplicateBar(barIndex: number) {
+    if (!section.bars || !onSectionUpdate) return;
+    const bar = section.bars[barIndex];
+    if (!bar) return;
+    const clone = {
+      ...bar,
+      chord_analyses: bar.chord_analyses.map((c) => ({ ...c })),
+    };
+
+    const newBars = [...section.bars];
+    newBars.splice(barIndex + 1, 0, clone);
+    const reindexed = newBars.map((b, i) => ({ ...b, bar_index: i }));
+    resetDurations();
+    onSectionUpdate({ ...section, bars: reindexed });
+  }
+
   /** Auto-create bars from flat chord list (one chord per bar) */
   function handleAutoCreateBars() {
     if (!section.chords.length || !onSectionUpdate) return;
@@ -241,6 +311,21 @@ export function ChordSheetView({
     onSectionUpdate({ ...section, bars: newBarAnalyses });
     setShowBarOverlay(false);
   }
+
+  // Keyboard navigation
+  useBarKeyboardNavigation({
+    bars: section.bars || [],
+    selectedBarIndex,
+    selectedChordInBar,
+    onSelectBar: setSelectedBarIndex,
+    onSelectChord: setSelectedChordInBar,
+    onSplitBar: handleSplitBar,
+    onMergeBars: handleMergeBars,
+    onDuplicateBar: handleDuplicateBar,
+    onDeleteBar: handleDeleteBar,
+    onRemoveChord: handleRemoveChord,
+    editable,
+  });
 
   // --- NO BAR DATA ---
   if (!hasBarData) {
@@ -351,6 +436,18 @@ export function ChordSheetView({
         </div>
       </div>
 
+      {/* Keyboard hints (edit mode) */}
+      {editable && !showBarOverlay && (
+        <div className="keyboard-hints">
+          <span className="hint"><kbd>←</kbd><kbd>→</kbd> Navigate</span>
+          <span className="hint"><kbd>S</kbd> Split</span>
+          <span className="hint"><kbd>M</kbd> Merge</span>
+          <span className="hint"><kbd>⌘D</kbd> Duplicate</span>
+          <span className="hint"><kbd>⌫</kbd> Delete</span>
+          <span className="hint"><kbd>Esc</kbd> Done</span>
+        </div>
+      )}
+
       {/* Collapsed: show chord summary */}
       {collapsed ? (
         <div className="collapsed-summary">{chordSummary}</div>
@@ -368,7 +465,7 @@ export function ChordSheetView({
         <div className="bars-container">
           {section.bars!.map((bar, index) => (
             <BarDisplay
-              key={index}
+              key={`bar-${index}-${bar.chord_analyses.length}`}
               bar={bar}
               barIndex={index}
               timeSignature={timeSignature}
@@ -380,6 +477,19 @@ export function ChordSheetView({
               onAddChord={handleAddChord}
               onRemoveChord={handleRemoveChord}
               onDeleteBar={handleDeleteBar}
+              onSplitBar={handleSplitBar}
+              onMergeBars={handleMergeBars}
+              onDuplicateBar={handleDuplicateBar}
+              isSelected={selectedBarIndex === index}
+              selectedChordIndex={selectedBarIndex === index ? selectedChordInBar : null}
+              onSelect={(bi) => {
+                setSelectedBarIndex(bi);
+                setSelectedChordInBar(null);
+              }}
+              onSelectChord={(ci) => {
+                setSelectedBarIndex(index);
+                setSelectedChordInBar(ci);
+              }}
               isPlaying={cursor?.barIndex === index}
               playingBeat={cursor?.barIndex === index ? cursor.beat : undefined}
             />

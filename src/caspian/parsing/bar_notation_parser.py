@@ -59,9 +59,10 @@ class BarNotationParser:
     # extensions (7, 9, 11, 13), alterations (b5, #5, b9, #9), slash chords (/E)
     CHORD_PATTERN = re.compile(
         r'^[A-G][#b]?'  # Root note with optional accidental
-        r'(?:m|maj|min|dim|aug|sus|add)?'  # Optional quality
+        r'(?:m|maj|min|dim|aug|sus|add|\+)?'  # Optional quality
         r'(?:[0-9]+)?'  # Optional extension (7, 9, 11, 13)
-        r'(?:[b#][0-9]+)?'  # Optional alteration (b5, #9, etc)
+        r'(?:[b#][0-9]+)*'  # Optional alterations (b5, #9, etc) — repeatable
+        r'(?:\([^)]*\))?'  # Optional parenthesized extensions — e.g. (b9), (#11)
         r'(?:/[A-G][#b]?)?'  # Optional slash chord
         r'$'
     )
@@ -268,13 +269,24 @@ class BarNotationParser:
     def _is_valid_chord_symbol(self, symbol: str) -> bool:
         """Check if a string is a valid chord symbol.
 
+        First tries the regex pattern, then falls back to the actual chord parser
+        to accept any symbol the parser can handle (e.g. parenthesized extensions).
+
         Args:
             symbol: String to validate
 
         Returns:
-            True if symbol matches chord pattern
+            True if symbol matches chord pattern or can be parsed
         """
-        return bool(self.CHORD_PATTERN.match(symbol))
+        if self.CHORD_PATTERN.match(symbol):
+            return True
+        # Fallback: try the actual parser
+        from caspian.parsing.chord_parser import parse_chord
+        try:
+            parse_chord(symbol)
+            return True
+        except ValueError:
+            return False
 
     def _map_chords_to_beats(
         self, chord_symbols: List[str], time_signature: tuple[int, int] = (4, 4)
