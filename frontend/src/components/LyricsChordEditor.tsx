@@ -304,7 +304,7 @@ interface InputModeProps {
   lyrics: string;
   setLyrics: (lyrics: string) => void;
   onSubmit: () => void;
-  textareaRef: React.RefObject<HTMLTextAreaElement>;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 function InputMode({ lyrics, setLyrics, onSubmit, textareaRef }: InputModeProps) {
@@ -353,7 +353,7 @@ interface EditModeProps {
   setChordInput: (input: string) => void;
   completions: string[];
   setCompletions: (completions: string[]) => void;
-  chordInputRef: React.RefObject<HTMLInputElement>;
+  chordInputRef: React.RefObject<HTMLInputElement | null>;
   keyRootName: string;
   keyMode: string;
   barMode: boolean;
@@ -388,7 +388,7 @@ function EditMode({
   onAutoSuggestBars,
   onBack,
   onPreview,
-  onComplete,
+  onComplete: _onComplete,
 }: EditModeProps) {
   const [pendingSectionLine, setPendingSectionLine] = useState<number | null>(null);
   const [customSectionName, setCustomSectionName] = useState('');
@@ -715,7 +715,7 @@ function LyricsLineEditable({
   lineText,
   placedChords,
   barMode,
-  barLines,
+  barLines: _barLines,
   onCharClick,
   onRemoveChord,
   getChordAt,
@@ -832,7 +832,7 @@ interface ChordInputPopupProps {
   setChordInput: (input: string) => void;
   completions: string[];
   setCompletions: (completions: string[]) => void;
-  chordInputRef: React.RefObject<HTMLInputElement>;
+  chordInputRef: React.RefObject<HTMLInputElement | null>;
   keyRootName: string;
   keyMode: string;
   placedChords: PlacedChord[];
@@ -851,7 +851,7 @@ function ChordInputPopup({
   keyRootName,
   keyMode,
   placedChords,
-  lyricsLines,
+  lyricsLines: _lyricsLines,
   onPlaceChord,
   onCancel,
 }: ChordInputPopupProps) {
@@ -1000,7 +1000,7 @@ interface PreviewModeProps {
   onComplete: () => void;
 }
 
-function PreviewMode({ lines, sectionMarkers, barLines, placedChords, lyricsLines, onBack, onComplete }: PreviewModeProps) {
+function PreviewMode({ lines, sectionMarkers: _sectionMarkers, barLines, placedChords: _placedChords, lyricsLines: _lyricsLines, onBack, onComplete }: PreviewModeProps) {
   const hasBars = barLines.length > 0;
 
   return (

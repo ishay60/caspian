@@ -28,7 +28,7 @@
  */
 
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
-import type { Bar, BarChord, BarNote, TabNote, BeatPosition, BarContent } from '../types';
+import type { Bar, BarChord, BarNote, TabNote, BeatPosition } from '../types';
 import './BeatGrid.css';
 
 /**
@@ -247,17 +247,17 @@ export function BeatGrid({
     e.stopPropagation();
 
     if (element.type === 'chord') {
-      const chord = bar.content.chords.find((c, i) => `chord-${i}` === element.id);
+      const chord = bar.content.chords.find((_c, i) => `chord-${i}` === element.id);
       if (chord) {
         onChordClick?.(chord, element.beat_position);
       }
     } else if (element.type === 'note') {
-      const note = bar.content.notes.find((n, i) => `note-${i}` === element.id);
+      const note = bar.content.notes.find((_n, i) => `note-${i}` === element.id);
       if (note) {
         onNoteClick?.(note, element.beat_position);
       }
     } else if (element.type === 'tab') {
-      const tabNote = bar.content.tab.find((t, i) => `tab-${i}` === element.id);
+      const tabNote = bar.content.tab.find((_t, i) => `tab-${i}` === element.id);
       if (tabNote) {
         onNoteClick?.(tabNote, element.beat_position);
       }

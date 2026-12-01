@@ -203,14 +203,15 @@ class CorrectionManager {
       const imported = JSON.parse(json) as SongCorrection | CorrectionsStorage;
 
       // Check if it's a single song correction or multiple
-      if ('url' in imported && 'corrections' in imported) {
+      if ('url' in imported && 'corrections' in imported && typeof imported.url === 'string') {
         // Single song correction
+        const song = imported as SongCorrection;
         const all = this.getAllCorrections();
-        all[imported.url] = imported;
+        all[song.url] = song;
         this.saveAllCorrections(all);
         return {
           success: true,
-          message: `Imported ${imported.corrections.length} corrections for 1 song`,
+          message: `Imported ${song.corrections.length} corrections for 1 song`,
           imported: 1
         };
       } else {
@@ -329,7 +330,7 @@ export const correctionManager = new CorrectionManager();
  */
 export function applyCorrectionsToSheet(
   originalSheet: string,
-  corrections: Correction[]
+  _corrections: Correction[]
 ): string {
   // TODO: Implement in Phase 2 when integrating with analysis pipeline
   // For now, return original
@@ -355,5 +356,5 @@ export function createCorrection<T extends Omit<Correction, 'timestamp'>>(
   return {
     ...correction,
     timestamp: new Date().toISOString()
-  } as Correction;
+  } as unknown as Correction;
 }

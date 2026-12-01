@@ -130,11 +130,6 @@ export function PracticeMode({ chords, bars, sectionName, onCursorChange }: Prop
   const loopLength = loopEnd - loopStart + 1;
   const noChords = itemCount === 0;
 
-  // Flat chord list for display
-  const displayChords = hasBars
-    ? bars!.flatMap((b) => b.chord_analyses)
-    : chords;
-
   // Map cursor to display item index
   const activeItemIndex = cursor?.barIndex ?? null;
 
