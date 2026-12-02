@@ -117,8 +117,9 @@ def _analyze_section_legacy(section: SectionInput, key: Key) -> SectionAnalysis:
     for i, chord in enumerate(chords):
         prev = chords[i - 1] if i > 0 else None
         next_c = chords[i + 1] if i < len(chords) - 1 else None
+        moves_to = next((c for c in chords[i + 1:] if c.symbol != chord.symbol), None)
 
-        analysis = _analyze_chord(chord, prev, next_c, key)
+        analysis = _analyze_chord(chord, prev, next_c, key, moves_to)
         chord_analyses.append(analysis)
 
     # Bass line analysis
@@ -219,8 +220,9 @@ def _analyze_bar(bar: Bar, bar_index: int, key: Key, all_chords: list[Chord], ch
         # Get prev/next from global context
         prev = all_chords[global_idx - 1] if global_idx > 0 else None
         next_c = all_chords[global_idx + 1] if global_idx < len(all_chords) - 1 else None
+        moves_to = next((c for c in all_chords[global_idx + 1:] if c.symbol != chord.symbol), None)
 
-        analysis = _analyze_chord(chord, prev, next_c, key)
+        analysis = _analyze_chord(chord, prev, next_c, key, moves_to)
         chord_analyses.append(analysis)
 
     # Detect harmonic rhythm for this bar
@@ -296,6 +298,7 @@ def _analyze_chord(
     prev: Chord | None,
     next_c: Chord | None,
     key: Key,
+    moves_to: Chord | None = None,
 ) -> ChordAnalysis:
     """Analyze a single chord in context."""
     analysis = ChordAnalysis(chord=chord)
@@ -338,7 +341,7 @@ def _analyze_chord(
         analysis.common_tones_with_next = sorted(ct)
 
     # Secondary dominant
-    sec_dom = None if minor_dominant else detect_secondary_dominant(chord, next_c, key)
+    sec_dom = None if minor_dominant else detect_secondary_dominant(chord, moves_to, key)
     if sec_dom:
         analysis.secondary_dominant = sec_dom
         analysis.interpretations.append(AnalysisInterpretation(
