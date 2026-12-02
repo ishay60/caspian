@@ -5,10 +5,12 @@
  * Chord width = duration. Drag dividers between chords to adjust timing.
  * Supports dotted/syncopated durations via 0.5-beat snap granularity.
  * Shows riff/instrumental indicators when bar.has_riff is true.
+ * Split zones between chords allow splitting a bar into two.
+ * Selection state and overcrowded detection for Ableton-style editing.
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Plus, X, Scissors, Merge } from 'lucide-react';
 import type { BarAnalysis, ChordAnalysis } from '../types';
 import { getChordColor } from '../lib/chordColor';
 
@@ -24,6 +26,12 @@ interface BarDisplayProps {
   onAddChord?: (barIndex: number, symbol: string) => void;
   onRemoveChord?: (barIndex: number, chordIndex: number) => void;
   onDeleteBar?: (barIndex: number) => void;
+  onSplitBar?: (barIndex: number, splitAtChordIndex: number) => void;
+  onMergeBars?: (barIndex: number) => void;
+  isSelected?: boolean;
+  selectedChordIndex?: number | null;
+  onSelect?: (barIndex: number) => void;
+  onSelectChord?: (chordIndex: number) => void;
   isPlaying?: boolean;
   playingBeat?: number;
 }
@@ -40,6 +48,12 @@ export function BarDisplay({
   onAddChord,
   onRemoveChord,
   onDeleteBar,
+  onSplitBar,
+  onMergeBars,
+  isSelected = false,
+  selectedChordIndex,
+  onSelect,
+  onSelectChord,
   isPlaying = false,
   playingBeat,
 }: BarDisplayProps) {
@@ -51,6 +65,8 @@ export function BarDisplay({
   const [expanded, setExpanded] = useState(false);
   const [dragDurations, setDragDurations] = useState<number[] | null>(null);
   const latestDrag = useRef<number[] | null>(null);
+
+  const isOvercrowded = chords.length > beatsPerBar;
 
   // Priority: drag state > prop > equal distribution
   const effectiveDurations = (() => {
@@ -100,13 +116,48 @@ export function BarDisplay({
     return beats.toFixed(1);
   }
 
+  function handleBarClick() {
+    // Only select if clicking the bar background, not a chord segment
+    if (editable && onSelect) {
+      onSelect(barIndex);
+    }
+  }
+
+  const barClasses = [
+    'bar-display',
+    editable && 'bar-display--editable',
+    bar.has_riff && 'bar-display--has-riff',
+    expanded && 'bar-display--expanded',
+    isPlaying && 'bar-display--playing',
+    isSelected && 'bar-display--selected',
+    isOvercrowded && 'bar-display--overcrowded',
+  ].filter(Boolean).join(' ');
+
   return (
     <div
-      className={`bar-display ${editable ? 'bar-display--editable' : ''} ${bar.has_riff ? 'bar-display--has-riff' : ''} ${expanded ? 'bar-display--expanded' : ''} ${isPlaying ? 'bar-display--playing' : ''}`}
+      className={barClasses}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onClick={handleBarClick}
     >
-      <div className="bar-number">{barIndex + 1}</div>
+      <div className="bar-header">
+        <span className="bar-number">{barIndex + 1}</span>
+        {/* Auto-split button for overcrowded bars */}
+        {isOvercrowded && editable && (
+          <button
+            className="auto-split-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              const mid = Math.ceil(chords.length / 2);
+              onSplitBar?.(barIndex, mid);
+            }}
+            title="Auto-split this overcrowded bar"
+          >
+            <Scissors size={10} />
+            Split
+          </button>
+        )}
+      </div>
 
       {/* Chord timeline: proportional segments */}
       <div className="bar-timeline" ref={timelineRef}>
@@ -114,14 +165,37 @@ export function BarDisplay({
           chords.map((chord, idx) => (
             <div
               key={idx}
-              className={`chord-segment ${selectedChord?.symbol === chord.symbol ? 'chord-segment--selected' : ''}`}
+              className={[
+                'chord-segment',
+                selectedChord?.symbol === chord.symbol && 'chord-segment--selected',
+                selectedChordIndex === idx && 'chord-segment--focused',
+              ].filter(Boolean).join(' ')}
               style={{
                 flex: effectiveDurations[idx],
                 '--chord-color': getChordColor(chord),
               } as Record<string, string | number>}
-              onClick={() => onChordSelect?.(chord)}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (editable && onSelectChord) {
+                  onSelectChord(idx);
+                }
+                onChordSelect?.(chord);
+              }}
               title={chord.symbol}
             >
+              {/* Split zone at left edge (between this and previous chord) */}
+              {editable && idx > 0 && (
+                <div
+                  className="split-zone"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSplitBar?.(barIndex, idx);
+                  }}
+                  title="Split bar here (S)"
+                >
+                  <div className="split-line" />
+                </div>
+              )}
               {/* Drag handle at left edge (between this and previous chord) */}
               {editable && idx > 0 && (
                 <div
@@ -183,7 +257,10 @@ export function BarDisplay({
           ) : (
             <button
               className="chord-add-segment"
-              onClick={() => setShowInput(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowInput(true);
+              }}
               title="Add chord"
             >
               <Plus size={14} />
@@ -223,10 +300,27 @@ export function BarDisplay({
       {editable && isHovered && onDeleteBar && (
         <button
           className="bar-delete"
-          onClick={() => onDeleteBar(barIndex)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDeleteBar(barIndex);
+          }}
           title="Remove bar"
         >
           <X size={12} />
+        </button>
+      )}
+
+      {/* Merge with next bar button (hover, edit mode) */}
+      {editable && isHovered && onMergeBars && (
+        <button
+          className="bar-merge-right"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMergeBars(barIndex);
+          }}
+          title="Merge with next bar (M)"
+        >
+          <Merge size={10} />
         </button>
       )}
     </div>
