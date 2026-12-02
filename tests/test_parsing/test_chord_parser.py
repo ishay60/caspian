@@ -88,3 +88,23 @@ def test_empty_chord_raises():
 def test_invalid_chord_raises():
     with pytest.raises(ValueError):
         parse_chord("XYZ")
+
+
+@pytest.mark.parametrize("symbol,quality", [
+    ("Am7(b9)", ChordQuality.MINOR7),
+    ("E7(#9,b13)", ChordQuality.DOMINANT7),
+    ("C9", ChordQuality.DOMINANT7),
+    ("Am9", ChordQuality.MINOR7),
+    ("Cmaj9", ChordQuality.MAJOR7),
+    ("Cadd9", ChordQuality.MAJOR),
+    ("A7b9", ChordQuality.DOMINANT7),
+    ("Csus", ChordQuality.SUSPENDED4),
+])
+def test_extensions_keep_base_quality(symbol, quality):
+    assert parse_chord(symbol).quality == quality
+
+
+@pytest.mark.parametrize("symbol", ["Be", "Do", "Gx", "Cadd"])
+def test_unknown_suffix_rejected(symbol):
+    with pytest.raises(ValueError):
+        parse_chord(symbol)

@@ -54,17 +54,6 @@ class BarNotationParser:
         r'^\s*\[?([a-z]+)\]?:\s*(\|.+)$', re.IGNORECASE
     )
 
-    # Pattern to validate chord symbols
-    # Supports: root (A-G), accidentals (#, b), qualities (m, maj, dim, aug, sus),
-    # extensions (7, 9, 11, 13), alterations (b5, #5, b9, #9), slash chords (/E)
-    CHORD_PATTERN = re.compile(
-        r'^[A-G][#b]?'  # Root note with optional accidental
-        r'(?:m|maj|min|dim|aug|sus|add)?'  # Optional quality
-        r'(?:[0-9]+)?'  # Optional extension (7, 9, 11, 13)
-        r'(?:[b#][0-9]+)?'  # Optional alteration (b5, #9, etc)
-        r'(?:/[A-G][#b]?)?'  # Optional slash chord
-        r'$'
-    )
 
     def parse(self, text: str) -> SongInput:
         """Parse bar notation text into a SongInput model.
@@ -196,7 +185,7 @@ class BarNotationParser:
             # Check if segment contains chord-like content
             tokens = segment.split()
             for token in tokens:
-                if self.CHORD_PATTERN.match(token):
+                if self._is_valid_chord_symbol(token):
                     has_valid_chord = True
                     break
 
@@ -272,9 +261,13 @@ class BarNotationParser:
             symbol: String to validate
 
         Returns:
-            True if symbol matches chord pattern
+            True if the chord parser accepts it
         """
-        return bool(self.CHORD_PATTERN.match(symbol))
+        try:
+            parse_chord(symbol)
+        except ValueError:
+            return False
+        return True
 
     def _map_chords_to_beats(
         self, chord_symbols: List[str], time_signature: tuple[int, int] = (4, 4)
