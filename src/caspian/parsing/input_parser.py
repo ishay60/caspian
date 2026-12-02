@@ -78,7 +78,7 @@ def parse_format_a(text: str) -> SongInput:
     title = ""
     artist = ""
     key = ""
-    key_mode = "natural_minor"
+    key_mode = ""
     sections: list[SectionInput] = []
     current_section: SectionInput | None = None
 

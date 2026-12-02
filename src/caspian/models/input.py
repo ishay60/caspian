@@ -226,5 +226,5 @@ class SongInput(BaseModel):
     title: str = ""
     artist: str = ""
     key: str = ""  # e.g. "Am"
-    key_mode: str = "natural_minor"
+    key_mode: str = ""  # empty: taken from the key ("Am" → minor, "C" → major)
     sections: list[SectionInput] = Field(default_factory=list)

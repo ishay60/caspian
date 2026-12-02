@@ -1,21 +1,19 @@
 """Key detection from chord progressions.
 
 Uses user-provided key as override, with auto-detect as fallback.
-Auto-detect heuristics:
-1. First and last chord
-2. Chord frequency
-3. Cadence detection (V→I)
-4. Scale coverage
+Auto-detect scores each key on: share of diatonic chords, share of tonic
+chords, first/last chord on the tonic, and V→I cadences (see _auto_detect_key).
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from itertools import pairwise
 
 from caspian.models.chord import Chord, ChordQuality
-from caspian.models.key import Key, SCALES
-from caspian.theory.scales import is_diatonic, build_diatonic_triads
-from caspian.theory.pitch import NOTE_TO_PITCH, note_name
+from caspian.models.key import Key
+from caspian.theory.pitch import note_name
+from caspian.theory.scales import is_diatonic
 
 
 def detect_key(
@@ -62,63 +60,55 @@ def _preferred_name(pitch: int, chords: list[Chord]) -> str:
     return note_name(pitch)
 
 
-def _auto_detect_key(chords: list[Chord]) -> Key:
-    """Auto-detect key using multiple heuristics.
+_MINOR_QUALITIES = {ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6}
+_MAJOR_QUALITIES = {
+    ChordQuality.MAJOR, ChordQuality.MAJOR7, ChordQuality.MAJOR6,
+    ChordQuality.SUSPENDED2, ChordQuality.SUSPENDED4,
+}
 
-    Uses (pitch_class, mode) tuples internally to avoid vote-splitting
-    between enharmonic spellings (e.g. Bb vs A#).
+
+def _is_tonic(chord: Chord, pitch: int, mode: str) -> bool:
+    qualities = _MINOR_QUALITIES if mode == "natural_minor" else _MAJOR_QUALITIES
+    return chord.root % 12 == pitch and chord.quality in qualities
+
+
+def _auto_detect_key(chords: list[Chord]) -> Key:
+    """Score every major and natural-minor key; the best wins.
+
+    Every term is a share of the song (0..1) or a capped count, so a 300-chord
+    song weighs the evidence the same way as a 16-chord one. (Counting one
+    point per diatonic chord let length swamp the tonic: יום שישי חזר, Am,
+    came out E minor because its many Dorian D chords also fit E minor.)
+
+    Uses (pitch_class, mode) internally to avoid Bb/A# vote-splitting.
     """
     if not chords:
         return Key.from_name("C", "major")
 
-    candidates: Counter[tuple[int, str]] = Counter()
-
-    # Heuristic 1: First and last chord (weight: 3)
-    first = chords[0]
-    last = chords[-1]
-    for chord in (first, last):
-        mode = "minor" if chord.quality in (
-            ChordQuality.MINOR, ChordQuality.MINOR7
-        ) else "major"
-        mode_key = "natural_minor" if mode == "minor" else "major"
-        candidates[(chord.root % 12, mode_key)] += 3
-
-    # Heuristic 2: Most common root (weight: 2)
-    root_counts = Counter(c.root % 12 for c in chords)
-    most_common_root_pitch, _ = root_counts.most_common(1)[0]
-    # Check if most common appears as minor or major
-    minor_count = sum(1 for c in chords if c.root % 12 == most_common_root_pitch
-                      and c.quality in (ChordQuality.MINOR, ChordQuality.MINOR7))
-    major_count = sum(1 for c in chords if c.root % 12 == most_common_root_pitch
-                      and c.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7, ChordQuality.MAJOR7))
-    mode_key = "natural_minor" if minor_count >= major_count else "major"
-    candidates[(most_common_root_pitch, mode_key)] += 2
-
-    # Heuristic 3: V→I cadence detection (weight: 5)
-    for i in range(len(chords) - 1):
-        if chords[i].quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7):
-            expected_tonic = (chords[i].root + 5) % 12  # down a 5th
-            if chords[i + 1].root == expected_tonic:
-                tonic_pitch = chords[i + 1].root % 12
-                mode = "natural_minor" if chords[i + 1].quality in (
-                    ChordQuality.MINOR, ChordQuality.MINOR7
-                ) else "major"
-                candidates[(tonic_pitch, mode)] += 5
-
-    # Heuristic 4: Scale coverage (weight: 1 per diatonic chord)
-    for root_pitch in range(12):
-        rname = note_name(root_pitch)
-        for mode_name in ("natural_minor", "major"):
+    n = len(chords)
+    scores: dict[tuple[int, str], float] = {}
+    for pitch in range(12):
+        for mode in ("major", "natural_minor"):
             try:
-                test_key = Key.from_name(rname, mode_name)
+                key = Key.from_name(note_name(pitch), mode)
             except ValueError:
                 continue
-            coverage = sum(1 for c in chords if is_diatonic(c, test_key))
-            candidates[(root_pitch, mode_name)] += coverage
+            fit = sum(1 for c in chords if is_diatonic(c, key)) / n
+            tonic = sum(1 for c in chords if _is_tonic(c, pitch, mode)) / n
+            # V(7) → I resolutions into this tonic
+            cadences = sum(
+                1 for a, b in pairwise(chords)
+                if a.root % 12 == (pitch + 7) % 12
+                and a.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
+                and _is_tonic(b, pitch, mode)
+            )
+            scores[(pitch, mode)] = (
+                4 * fit
+                + 6 * tonic
+                + 1.5 * _is_tonic(chords[0], pitch, mode)
+                + 1.5 * _is_tonic(chords[-1], pitch, mode)
+                + 2 * min(cadences, 3) / 3
+            )
 
-    if not candidates:
-        return Key.from_name("C", "major")
-
-    best_pitch, best_mode = candidates.most_common(1)[0][0]
-    best_name = _preferred_name(best_pitch, chords)
-    return Key.from_name(best_name, best_mode)
+    best_pitch, best_mode = max(scores, key=scores.__getitem__)
+    return Key.from_name(_preferred_name(best_pitch, chords), best_mode)
