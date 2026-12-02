@@ -32,3 +32,10 @@ def test_paste_box_endpoints(name, text):
     resp = client.post("/api/analyze", json={"text": text})
     assert resp.status_code == 200, f"{name}: analyze {resp.status_code} {resp.text[:300]}"
     assert any(s["chords"] for s in resp.json()["sections"]), f"{name}: no chords analysed"
+
+
+def test_slash_chord_keeps_sharp_bass():
+    # A/C# was analysed as A/C: the chord regex dropped '#' after the slash.
+    resp = client.post("/api/analyze", json={"text": "key: Am\n\n[verse]\nDm A/C# | נחמד דבר שיקרה עד\n"})
+    symbols = [c["symbol"] for s in resp.json()["sections"] for c in s["chords"]]
+    assert "A/C#" in symbols, symbols
