@@ -104,6 +104,8 @@ export interface Pattern {
 export interface ChordLyricsLine {
   chords: [number, string][];  // [column_position, chord_symbol]
   lyrics: string;
+  /** false: the source didn't say which word each chord is on ("chords | lyrics"). */
+  aligned?: boolean;
 }
 
 export interface Section {

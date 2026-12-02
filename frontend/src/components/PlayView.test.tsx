@@ -36,3 +36,17 @@ test('transposing moves the chords over the lyrics too', () => {
   const up = transposeSection(verse, 2);
   expect(up.lines![0].chords.map(([, s]) => s)).toEqual(['Am', 'Em']);
 });
+
+// Live bug (2026-12-03): a song pasted as "chords | lyrics" showed no words.
+test('a "chords | lyrics" line shows its chords in playing order over the whole line', () => {
+  const pasted: Section = {
+    name: 'פזמון',
+    chords: [chord('Am'), chord('D'), chord('G')],
+    lines: [{ chords: [[0, 'Am'], [3, 'D'], [5, 'G']], lyrics: 'יום שישי חזר', aligned: false }],
+  };
+  render(<PlayView sections={[pasted]} />);
+  const words = screen.getByText('יום שישי חזר'); // not cut into pieces by guessed positions
+  const line = words.closest('[dir]')!;
+  expect(line.getAttribute('dir')).toBe('rtl');
+  expect(within(line as HTMLElement).getAllByTestId('play-chord').map(e => e.textContent)).toEqual(['Am', 'D', 'G']);
+});

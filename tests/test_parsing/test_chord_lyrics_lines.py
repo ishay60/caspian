@@ -42,8 +42,8 @@ class TestChordAboveLyrics:
         text = "[intro]\nAm Dm G\nC F G"
         result = parse_format_a(text)
         section = result.sections[0]
-        # Both are chord lines, no pairing
-        assert len(section.lines) == 0
+        # Both are chord lines, no pairing (each stays its own unaligned line)
+        assert [l.aligned for l in section.lines] == [False, False]
         assert len(section.chords) == 6
 
     def test_chord_line_with_no_next_line(self):
@@ -52,7 +52,7 @@ class TestChordAboveLyrics:
         result = parse_format_a(text)
         section = result.sections[0]
         assert len(section.chords) == 3
-        assert len(section.lines) == 0
+        assert not any(l.aligned for l in section.lines)
 
     def test_lyrics_attached_to_chords(self):
         """Each chord in a pair should have lyrics set."""
@@ -69,4 +69,5 @@ class TestChordAboveLyrics:
         section = result.sections[0]
         # 2 from tab pair (reversed) + 2 from pipe (reversed)
         assert len(section.chords) == 4
-        assert len(section.lines) == 1
+        # the tab pair is aligned; the pipe line keeps its words, unaligned
+        assert [(l.aligned, l.lyrics) for l in section.lines] == [(True, "שלום עולם"), (False, "לילה טוב")]

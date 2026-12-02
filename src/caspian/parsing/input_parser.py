@@ -62,6 +62,20 @@ def _is_pure_chord_line(line: str) -> bool:
     return all(c in " \t|" for c in remaining)
 
 
+def _add_line(section: SectionInput, chords: list[str], lyrics: str = "") -> None:
+    """Add one sheet line (chords in playing order, with its words if any).
+
+    The line keeps the sheet's line breaks for the Play view; it isn't
+    aligned, since these formats don't say which word each chord is on.
+    """
+    cols, col = [], 0
+    for sym in chords:
+        cols.append((col, sym))
+        col += len(sym) + 1
+    section.chords.extend(ChordInput(symbol=sym, lyrics=lyrics or None) for sym in chords)
+    section.lines.append(ChordLyricsLine(chords=cols, lyrics=lyrics, aligned=False))
+
+
 def parse_format_a(text: str) -> SongInput:
     """Parse Format A text into a SongInput model.
 
@@ -156,7 +170,7 @@ def parse_format_a(text: str) -> SongInput:
                     bars = bar_parser.parse_bar_line(line)
                     # Add all bars to the section
                     current_section.bars.extend(bars)
-                except ValueError as e:
+                except ValueError:
                     # If bar parsing fails, fall back to chord extraction for backward compatibility
                     all_chords_in_line = _extract_chords(line)
                     if current_section.section_type == "instrumental":
@@ -165,8 +179,7 @@ def parse_format_a(text: str) -> SongInput:
                         chords = list(reversed(all_chords_in_line))  # RTL
                     else:
                         chords = all_chords_in_line  # LTR
-                    for chord_sym in chords:
-                        current_section.chords.append(ChordInput(symbol=chord_sym))
+                    _add_line(current_section, chords)
             else:
                 # Not bar notation - check for "chords | lyrics" format
                 parts = line.split("|", 1)
@@ -176,7 +189,10 @@ def parse_format_a(text: str) -> SongInput:
                 # Could still be bar notation without proper delimiters
                 # If no chord part before first pipe and no Hebrew after, treat as chords
                 all_chords_in_line = _extract_chords(line)
-                if not chord_part or (not has_hebrew(lyrics_part) and all_chords_in_line):
+                # Bar lines without a leading pipe ("C | G | Am"): everything after
+                # the first pipe is chords too. Words after the pipe are lyrics.
+                after = lyrics_part.replace("|", " ").strip()
+                if not chord_part or not after or _is_pure_chord_line(after):
                     # Ambiguous case - extract chords for backward compatibility
                     if current_section.section_type == "instrumental":
                         chords = all_chords_in_line  # LTR
@@ -184,8 +200,7 @@ def parse_format_a(text: str) -> SongInput:
                         chords = list(reversed(all_chords_in_line))  # RTL
                     else:
                         chords = all_chords_in_line  # LTR
-                    for chord_sym in chords:
-                        current_section.chords.append(ChordInput(symbol=chord_sym))
+                    _add_line(current_section, chords)
                 else:
                     # True "chords | lyrics" format
                     visual_chords = _extract_chords(chord_part)
@@ -194,10 +209,7 @@ def parse_format_a(text: str) -> SongInput:
                     chords = normalize_chord_order(visual_chords, lyrics_part)
 
                     # Associate lyrics with the section's chords
-                    for chord_sym in chords:
-                        current_section.chords.append(
-                            ChordInput(symbol=chord_sym, lyrics=lyrics_part)
-                        )
+                    _add_line(current_section, chords, lyrics_part)
         else:
             # No pipe separator — pure chord line or chord+Hebrew line
             visual_chords = _extract_chords(line)
@@ -240,8 +252,7 @@ def parse_format_a(text: str) -> SongInput:
             else:
                 chords = visual_chords  # LTR
 
-            for chord_sym in chords:
-                current_section.chords.append(ChordInput(symbol=chord_sym))
+            _add_line(current_section, chords)
 
         i += 1
 

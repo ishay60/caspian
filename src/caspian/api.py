@@ -139,6 +139,7 @@ class PatternResponse(BaseModel):
 class ChordLyricsLineResponse(BaseModel):
     chords: list[tuple[int, str]]  # (column_position, chord_symbol)
     lyrics: str
+    aligned: bool = True
 
 
 class BarAnalysisResponse(BaseModel):
@@ -295,7 +296,7 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
         chromatic_runs=[_serialize_chromatic_run(cr, key) for cr in section.chromatic_runs],
         patterns=[PatternResponse(type=p.type, detail=p.detail, positions=p.positions)
                   for p in section.patterns],
-        lines=[ChordLyricsLineResponse(chords=cl.chords, lyrics=cl.lyrics)
+        lines=[ChordLyricsLineResponse(chords=cl.chords, lyrics=cl.lyrics, aligned=cl.aligned)
                for cl in section.lines],
         bars=[_serialize_bar(bar, key) for bar in section.bars],
     )

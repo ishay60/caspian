@@ -198,6 +198,9 @@ class ChordLyricsLine(BaseModel):
     """A paired chord-line + lyrics-line from tab format."""
     chords: list[tuple[int, str]]  # (column_position, chord_symbol)
     lyrics: str = ""
+    # False when the source doesn't say which word each chord is on
+    # ("chords | lyrics" lines): chords are a spaced row in playing order.
+    aligned: bool = True
 
 
 class SectionInput(BaseModel):
