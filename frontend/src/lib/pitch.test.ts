@@ -44,6 +44,24 @@ describe('detectPitch (YIN)', () => {
     });
   }
 
+  it('reads A1 (55 Hz) for bass and drop tunings', () => {
+    const got = detectPitch(tone(55, TIMBRES.guitar), SR);
+    expect(Math.abs(cents(got!, 55))).toBeLessThan(3);
+  });
+
+  it('never returns a value outside the range', () => {
+    for (const f of [1210, 1300, 2400, 3000]) {
+      const got = detectPitch(tone(f, [1]), SR);
+      if (got !== null) expect(got, `${f} Hz -> ${got}`).toBeLessThanOrEqual(1200);
+    }
+  });
+
+  it('returns null for loud noise', () => {
+    const rand = rng(7);
+    const b = new Float32Array(N).map(() => 0.3 * (rand() * 2 - 1));
+    expect(detectPitch(b, SR)).toBeNull();
+  });
+
   it('returns null for silence', () => {
     expect(detectPitch(new Float32Array(N), SR)).toBeNull();
   });

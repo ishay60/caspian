@@ -90,11 +90,7 @@ export function Tuner() {
     const sampleRate = audioCtxRef.current?.sampleRate ?? 44100;
     const detected = detectPitch(buffer, sampleRate);
 
-    if (detected === null) {
-      // Silence between notes: forget the last note so the next one isn't
-      // smoothed against it.
-      historyRef.current = [];
-    } else {
+    if (detected !== null) {
       historyRef.current.push(detected);
       if (historyRef.current.length > HISTORY_SIZE) {
         historyRef.current.shift();
