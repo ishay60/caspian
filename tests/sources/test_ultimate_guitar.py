@@ -112,4 +112,4 @@ def test_markup_header_with_inline_chords_and_tab_staff():
         "Bridge Ends Here And Below Are Words\n"
     )
     sections = parse_ug_content(content)
-    assert [(s.name, s.lines) for s in sections] == [("Intro", ["Am G |", "C G/B |"])]
+    assert [(s.name, s.lines) for s in sections] == [("Intro", [" Am G", "C   G/B"])]

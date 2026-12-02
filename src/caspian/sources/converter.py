@@ -208,9 +208,9 @@ def _parse_legacy_chords(
             for symbol in chord_symbols:
                 chords.append(ChordInput(symbol=symbol, lyrics=lyrics_part))
         else:
-            # tab4u rows are plain text: a lyrics line ("And in my hour...")
-            # must not contribute chord-shaped words
-            if is_tab4u and not _is_chord_line(line):
+            # Rows are plain text: a lyrics line ("And in my hour...") must
+            # not contribute chord-shaped words
+            if not _is_chord_line(line):
                 i += 1
                 continue
             chord_symbols = _CHORD_PATTERN.findall(line)
@@ -222,10 +222,11 @@ def _parse_legacy_chords(
 
             if i + 1 < len(lines):
                 next_line = lines[i + 1].strip()
-                if next_line and (
-                    has_hebrew(next_line)
-                    or (is_tab4u and not _is_chord_line(next_line))
-                ):
+                if next_line and not _is_chord_line(next_line):
+                    # Hebrew rows are right-aligned (trim); LTR rows keep their
+                    # indent so chord columns still line up with the words.
+                    if not has_hebrew(next_line):
+                        next_line = lines[i + 1].rstrip()
                     chords_with_pos = [
                         (m.start(), m.group())
                         for m in _CHORD_PATTERN.finditer(lines[i])

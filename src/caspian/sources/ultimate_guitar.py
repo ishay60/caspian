@@ -75,12 +75,32 @@ def parse_tab_page(html: str, url: str) -> RawChordSheet:
     )
 
 
+def _chord_row(line: str) -> str:
+    """The line as UG shows it, keeping only the chords, each at its column.
+
+    Bar marks, "%", "x2" and other text become spaces, so the row is pure
+    chords and the converter can put each one over the right lyric word.
+    """
+    row = ""
+    col = 0  # column on screen (tags take no space)
+    pos = 0
+    for m in _CH_RE.finditer(line):
+        col += m.start() - pos
+        chord = m.group(1).strip()
+        if chord[:1] in "ABCDEFG":
+            gap = col - len(row)
+            row += (" " * gap if gap > 0 else " " if row else "") + chord
+        col += len(m.group(1))
+        pos = m.end()
+    return row
+
+
 def parse_ug_content(content: str) -> list[RawSection]:
-    """Split UG wiki_tab markup into sections of "chords | lyrics" lines.
+    """Split UG wiki_tab markup into sections of chord rows and lyric lines.
 
     Only text inside [ch]...[/ch] is a chord, so lyrics, chord-diagram legends and
-    tablature can never be mistaken for chords. Every emitted line contains "|" so the
-    converter reads the left side as chords and the right side as lyrics.
+    tablature can never be mistaken for chords. A chord row keeps each chord at
+    its column; the lyric line under it (if any) follows as-is.
     """
     sections: list[RawSection] = []
     current: RawSection | None = None
@@ -96,20 +116,19 @@ def parse_ug_content(content: str) -> list[RawSection]:
             sections.append(current)
             line = header.group(2)
 
-        chords = [c.strip() for c in _CH_RE.findall(line) if c.strip()]
-        if not chords:
+        row = _chord_row(line)
+        if not row.strip():
             continue  # free text, lyrics without chords, legends, tablature
-
-        lyrics = ""
-        nxt = lines[i].strip() if i < len(lines) else ""
-        if nxt and "[ch]" not in nxt and not _HEADER_RE.fullmatch(nxt) and not _TAB_STAFF_RE.match(nxt):
-            lyrics = nxt.replace("|", " ")
-            i += 1
 
         if current is None:
             current = RawSection(name="Tab")
             sections.append(current)
-        current.lines.append(f"{' '.join(chords)} | {lyrics}".rstrip())
+        current.lines.append(row)
+
+        nxt = lines[i] if i < len(lines) else ""
+        if nxt.strip() and "[ch]" not in nxt and not _HEADER_RE.fullmatch(nxt.strip()) and not _TAB_STAFF_RE.match(nxt.strip()):
+            current.lines.append(nxt.replace("|", " ").rstrip())
+            i += 1
 
     return sections
 
