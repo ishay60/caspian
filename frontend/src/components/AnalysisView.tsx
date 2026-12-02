@@ -271,40 +271,40 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     <div>
       {/* ── Cover: title, key, and the whole song as a stripe band ── */}
       <section className="cover" aria-labelledby="song-title">
-        <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-6 sm:pt-8 pb-8">
-          <div className="flex items-end justify-between gap-x-10 gap-y-5 flex-wrap">
-            <div className="min-w-0">
+        <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-4 sm:pt-8 pb-4 sm:pb-8">
+          <div className="flex items-end justify-between gap-x-10 gap-y-2 sm:gap-y-5 flex-wrap">
+            <div className="min-w-0 w-full sm:w-auto">
               <h1
                 id="song-title"
-                className="display text-[3.75rem] sm:text-[5.5rem] lg:text-[6rem] break-words"
+                className="display text-[2.4rem] sm:text-[4rem] lg:text-[4.5rem] break-words"
                 dir="auto"
                 lang={isHebrewTitle ? 'he' : undefined}
               >
                 {result.title || t.untitled}
               </h1>
               {result.artist && (
-                <p className="mt-2 text-lg" dir="auto" style={{ color: 'var(--color-on-cover-muted)' }}>{result.artist}</p>
+                <p className="mt-1 sm:mt-2 text-base sm:text-lg" dir="auto" style={{ color: 'var(--color-on-cover-muted)' }}>{result.artist}</p>
               )}
             </div>
             <dl className="shrink-0 m-0">
               <dt className="sr-only">{t.key}</dt>
-              <dd className="display text-[2.75rem] sm:text-[3.25rem] m-0 whitespace-nowrap">
+              <dd className="display text-[1.75rem] sm:text-[2.75rem] m-0 whitespace-nowrap">
                 {currentKey ? `${currentKey.root_name} ${modeLabel}` : 'Unknown'}
               </dd>
             </dl>
           </div>
 
-          <div ref={coverBandRef} className="mt-7 h-12 sm:h-14 ribbon-in">
+          <div ref={coverBandRef} className="mt-3 sm:mt-7 h-7 sm:h-14 ribbon-in">
             <HarmonyBand sections={displaySections} onJump={jumpTo} label={t.harmonyMap} />
           </div>
 
-          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm" aria-label={t.harmonyCol}>
+          <ul className="mt-2.5 sm:mt-4 flex flex-wrap gap-x-3 sm:gap-x-5 gap-y-1 sm:gap-y-1.5 text-xs sm:text-sm" aria-label={t.harmonyCol}>
             {functions.map(f => (
               <li key={f.id} className="inline-flex items-center gap-2">
                 <span aria-hidden className="inline-block h-2.5 w-5" style={{ backgroundColor: `var(--stripe-${f.id === 'secondary_dominant' ? 'secondary-dom' : f.id})` }} />
                 <FunctionMark fn={f.id} size={10} />
                 <span>{f.name}</span>
-                <span className="tabular" style={{ color: 'var(--color-on-cover-muted)' }}>{counts[f.id]}</span>
+                <span className="tabular hidden sm:inline" style={{ color: 'var(--color-on-cover-muted)' }}>{counts[f.id]}</span>
               </li>
             ))}
             {counts.other > 0 && (
@@ -312,7 +312,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                 <span aria-hidden className="inline-block h-2.5 w-5" style={{ backgroundColor: 'var(--stripe-other)' }} />
                 <FunctionMark fn="other" size={10} />
                 <span>{t.otherNonDiatonic}</span>
-                <span className="tabular" style={{ color: 'var(--color-on-cover-muted)' }}>{counts.other}</span>
+                <span className="tabular hidden sm:inline" style={{ color: 'var(--color-on-cover-muted)' }}>{counts.other}</span>
               </li>
             )}
           </ul>
