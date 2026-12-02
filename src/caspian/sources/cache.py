@@ -179,7 +179,7 @@ class DiskCache:
         """Get file path for cached entry."""
         cache_key = hashlib.sha256(url.encode()).hexdigest()
         source_dir = self.cache_dir / source
-        source_dir.mkdir(exist_ok=True)
+        source_dir.mkdir(parents=True, exist_ok=True)
         return source_dir / f"{cache_key}.json"
 
     def get(self, url: str, source: str) -> Optional[RawChordSheet]:
