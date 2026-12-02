@@ -1,4 +1,4 @@
-import { useState, useRef, lazy, Suspense } from 'react';
+import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import type { AnalysisResult } from './types';
 import { analyzeChords } from './api';
 import { SettingsProvider, useSettings } from './lib/settingsContext';
@@ -127,6 +127,13 @@ function AppContent() {
   const [scannedText, setScannedText] = useState<string | undefined>(undefined);
   const [inputOpen, setInputOpen] = useState(false);
   const currentInputRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!showTuner) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowTuner(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showTuner]);
 
   async function handleAnalyze(text: string) {
     currentInputRef.current = text;
@@ -293,8 +300,13 @@ function AppContent() {
         )}
 
         {showTuner && (
-          <div className="mx-auto max-w-[76rem] px-4 sm:px-6 pt-6">
-            <Suspense fallback={<p className="label py-6">{t.loadingTuner}</p>}>
+          <div
+            role="dialog"
+            aria-label={t.tuner}
+            className="fixed z-50 top-16 inset-x-2 sm:inset-x-auto sm:end-4 sm:w-[420px] max-h-[calc(100svh-5rem)] overflow-y-auto rounded-[18px]"
+            style={{ boxShadow: 'var(--shadow-lg, 0 12px 40px rgb(0 0 0 / .45))' }}
+          >
+            <Suspense fallback={<p className="label p-6" style={{ backgroundColor: 'var(--color-surface)' }}>{t.loadingTuner}</p>}>
               <Tuner />
             </Suspense>
           </div>
