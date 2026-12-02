@@ -66,7 +66,7 @@ def test_strawberry_fields_chorus_keeps_its_unchorded_line():
     # The unchorded line adds no chords.
     assert [c.symbol for c in chorus.chords] == ["A", "Em7", "F#7", "D", "F#7", "Dmaj7", "A"]
     for name in ("Chorus 2", "Chorus 3", "Chorus 4"):
-        assert "Strawberry fields" in [l.lyrics.strip() for l in _section(song, name).lines]
+        assert "Strawberry fields" in [ln.lyrics.strip() for ln in _section(song, name).lines]
 
 
 def test_strawberry_fields_has_no_legend_section_or_meter_lyric():
@@ -91,5 +91,5 @@ def test_notes_between_chord_lines_are_not_lyrics():
     # America's "|   = LINK   |" and Hallelujah's "You can also arpeggiate the
     # chords:" (before tablature) sit between chord lines but aren't sung.
     for name in ("america-chords-1830320.html", "hallelujah-chords-64977.html"):
-        lyrics = [l.lyrics for s in _song(name).sections for l in s.lines if not l.chords]
+        lyrics = [ln.lyrics for s in _song(name).sections for ln in s.lines if not ln.chords]
         assert lyrics == [], name
