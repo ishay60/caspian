@@ -507,7 +507,17 @@ def detect_format(req: DetectFormatRequest):
 def analyze(req: AnalyzeRequest):
     # Use registry for auto-detection and parsing
     registry = get_global_registry()
-    song_input = registry.parse(req.text)
+    no_chords = HTTPException(
+        status_code=400,
+        detail="We couldn't find any chords in this text. Paste a chord sheet: "
+        "chords over lyrics, \"chords | lyrics\", ChordPro, or bar lines.",
+    )
+    try:
+        song_input = registry.parse(req.text)
+    except ValueError:
+        raise no_chords
+    if not any(s.chords or s.bars for s in song_input.sections):
+        raise no_chords
 
     analysis = analyze_song(song_input)
     resp = _serialize_analysis(analysis)

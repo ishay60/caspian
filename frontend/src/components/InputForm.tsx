@@ -9,7 +9,9 @@ import { ParsePreview } from './ParsePreview';
 interface Props {
   onAnalyze: (text: string) => void;
   loading: boolean;
-  externalText?: string;
+  /** The pasted text; owned by the app so it survives tabs and Edit input. */
+  text: string;
+  onTextChange: (text: string) => void;
   /** Extra controls above the textarea (e.g. "Scan a photo"). */
   extraActions?: React.ReactNode;
 }
@@ -25,9 +27,8 @@ Am C | עוד שורה
 [chorus]
 D#dim Am/E | מילות הפזמון`;
 
-export function InputForm({ onAnalyze, loading, externalText, extraActions }: Props) {
+export function InputForm({ onAnalyze, loading, text, onTextChange: setText, extraActions }: Props) {
   const { t } = useSettings();
-  const [text, setText] = useState('');
   const [detectedFormat, setDetectedFormat] = useState<DetectFormatResponse | null>(null);
   const [selectedFormat, setSelectedFormat] = useState<string>('auto');
   const [showFormatSelector, setShowFormatSelector] = useState(false);
@@ -37,12 +38,6 @@ export function InputForm({ onAnalyze, loading, externalText, extraActions }: Pr
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debounceTimerRef = useRef<number | null>(null);
 
-  // Sync external text (e.g. from a sheet scan) into the textarea
-  useEffect(() => {
-    if (externalText !== undefined && externalText !== '') {
-      setText(externalText);
-    }
-  }, [externalText]);
 
   // Debounced format detection
   useEffect(() => {

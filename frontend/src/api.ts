@@ -7,8 +7,8 @@ export async function analyzeChords(text: string): Promise<AnalysisResult> {
     body: JSON.stringify({ text }),
   });
   if (!resp.ok) {
-    const msg = await resp.text();
-    throw new Error(`Analysis failed: ${msg}`);
+    const body = await resp.json().catch(() => null);
+    throw new Error(typeof body?.detail === 'string' ? body.detail : "Couldn't analyse this song. Try again in a moment.");
   }
   return resp.json();
 }
