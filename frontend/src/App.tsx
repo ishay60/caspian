@@ -12,7 +12,6 @@ import { UserMenu } from './components/UserMenu';
 import { harmonicFunctions } from './lib/chordColor';
 import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
-import { LyricsChordEditor } from './components/LyricsChordEditor';
 import { SheetUpload } from './components/SheetUpload';
 
 const Tuner = lazy(() => import('./components/Tuner').then(m => ({ default: m.Tuner })));
@@ -24,7 +23,7 @@ function AppContent() {
   const [error, setError] = useState<string | null>(null);
   const [showSplitter, setShowSplitter] = useState(false);
   const [showTuner, setShowTuner] = useState(false);
-  const [inputMode, setInputMode] = useState<'paste' | 'lyrics' | 'search'>('search');
+  const [inputMode, setInputMode] = useState<'paste' | 'search'>('search');
   const [showSheetUpload, setShowSheetUpload] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [inputOpen, setInputOpen] = useState(false);
@@ -109,36 +108,6 @@ function AppContent() {
     setShowSheetUpload(false);
   }
 
-  async function handleLyricsComplete(sections: { name: string; lines: { chords: [number, string][]; lyrics: string }[] }[]) {
-    // Convert lyrics editor format to text format for analysis
-    // For now, use a simple text representation
-    // TODO: Use /api/convert-lyrics endpoint for better integration
-    const textLines: string[] = [];
-
-    sections.forEach(section => {
-      textLines.push(`[${section.name}]`);
-      section.lines.forEach(line => {
-        if (line.chords.length > 0) {
-          // Build chord line
-          let chordLine = '';
-          let lastPos = 0;
-          line.chords.forEach(([pos, chord]) => {
-            chordLine += ' '.repeat(Math.max(0, pos - lastPos)) + chord;
-            lastPos = pos + chord.length;
-          });
-          textLines.push(chordLine);
-        }
-        if (line.lyrics) {
-          textLines.push(line.lyrics);
-        }
-      });
-      textLines.push(''); // Empty line between sections
-    });
-
-    const text = textLines.join('\n');
-    await handleAnalyze(text);
-  }
-
   const functions = harmonicFunctions(t);
   const hasResult = Boolean(result);
   const legend = functions.map(f => (
@@ -153,7 +122,6 @@ function AppContent() {
   const tabs = [
     { id: 'search' as const, label: t.searchOnline },
     { id: 'paste' as const, label: t.pasteText },
-    { id: 'lyrics' as const, label: t.lyricsFirst },
   ];
 
   return (
@@ -316,12 +284,6 @@ function AppContent() {
                 </button>
               }
             />
-          )}
-          {inputMode === 'lyrics' && (
-            <div>
-              <p className="text-sm mb-4" style={{ color: 'var(--color-neutral)' }}>{t.lyricsFirstDesc}</p>
-              <LyricsChordEditor onComplete={handleLyricsComplete} />
-            </div>
           )}
           {inputMode === 'search' && <SongSearch onSongSelected={handleSongSelected} />}
         </div>
