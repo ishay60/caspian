@@ -61,6 +61,7 @@ export function Tuner() {
   const [octave, setOctave] = useState<number | null>(null);
   const [cents, setCents] = useState(0);
   const [activeString, setActiveString] = useState(-1);
+  const [micError, setMicError] = useState<string | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -111,7 +112,9 @@ export function Tuner() {
 
   /** Start listening to the microphone. */
   const startListening = useCallback(async () => {
+    setMicError(null);
     try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('no mic', 'NotSupportedError');
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
@@ -121,6 +124,7 @@ export function Tuner() {
       });
 
       const audioCtx = new AudioContext();
+      await audioCtx.resume(); // Safari starts it suspended after an await
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 4096;
       analyser.smoothingTimeConstant = 0;
@@ -141,9 +145,12 @@ export function Tuner() {
 
       // Start the detection loop
       rafRef.current = requestAnimationFrame(detect);
-    } catch {
-      // Microphone access denied or unavailable
-      console.warn('Tuner: Could not access microphone.');
+    } catch (err) {
+      setMicError(
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Microphone access is blocked. Allow the microphone for this site in your browser settings, then press Start again.'
+          : 'Could not use the microphone on this device.',
+      );
     }
   }, [detect]);
 
@@ -691,6 +698,12 @@ export function Tuner() {
           </>
         )}
       </button>
+
+      {micError && (
+        <p role="alert" style={{ marginTop: 12, fontSize: 13, color: 'var(--color-diminished)', textAlign: 'center' }}>
+          {micError}
+        </p>
+      )}
 
       {/* ── Reference info ─────────────────────────────────────────── */}
       <div
