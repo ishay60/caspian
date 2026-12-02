@@ -15,7 +15,12 @@ from caspian.auth.repository import UserRepository
 # Password hashing
 # ---------------------------------------------------------------------------
 
-JWT_SECRET = os.getenv("CASPIAN_JWT_SECRET", "caspian-dev-secret-change-in-prod")
+JWT_SECRET = os.getenv("CASPIAN_JWT_SECRET", "")
+if not JWT_SECRET:
+    # On Fly (FLY_APP_NAME is set) a missing secret would mean forgeable tokens.
+    if os.getenv("FLY_APP_NAME"):
+        raise RuntimeError("CASPIAN_JWT_SECRET must be set in production")
+    JWT_SECRET = "caspian-dev-secret"
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRY_DAYS = 7
 
