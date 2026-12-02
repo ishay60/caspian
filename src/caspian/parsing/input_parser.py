@@ -26,7 +26,8 @@ from caspian.parsing.section_detector import detect_section
 from caspian.parsing.bar_notation_parser import BarNotationParser
 
 # Supports G6, Dm7/9, F7+, Bbdim, Am/G (suffix may include / and digits)
-_CHORD_PATTERN = re.compile(r"[A-G][#b]?[a-zA-Z0-9+/]*")
+# Root, then suffix chars incl. "#" after a slash (A/C#) and (b9)-style extensions.
+_CHORD_PATTERN = re.compile(r"[A-G][#b]?(?:[a-zA-Z0-9+#/ø°]|\([^()\s]*\))*")
 
 # Invisible Unicode characters that break chord parsing (bidi marks, zero-width chars)
 _BIDI_MARKS = re.compile(
@@ -35,7 +36,7 @@ _BIDI_MARKS = re.compile(
 _SECTION_HEADER = re.compile(r"^\[(.+?)\]\s*$")
 _METADATA_PATTERN = re.compile(r"^(\w+)\s*:\s*(.+)$")
 # Match chords with their positions in a line
-_CHORD_WITH_POS = re.compile(r"[A-G][#b]?[a-zA-Z0-9+/]*")
+_CHORD_WITH_POS = _CHORD_PATTERN
 
 
 def _extract_chords(text: str) -> list[str]:

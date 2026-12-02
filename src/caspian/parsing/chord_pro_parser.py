@@ -20,6 +20,7 @@ import re
 from typing import List, Tuple
 
 from caspian.models.input import (
+    ChordInput,
     ChordLyricsLine,
     SectionInput,
     SongInput,
@@ -208,6 +209,12 @@ class ChordProParser:
             if self._contains_chords(line):
                 chord_lyrics_line = self._parse_chord_lyrics_line(line)
                 current_section.lines.append(chord_lyrics_line)
+                # Inline [chords] are already in reading order, so they are
+                # chronological as-is (also for Hebrew): feed them to analysis.
+                current_section.chords.extend(
+                    ChordInput(symbol=sym, lyrics=chord_lyrics_line.lyrics.strip())
+                    for _, sym in chord_lyrics_line.chords
+                )
 
         # Add final section if not already added by end marker
         if current_section is not None:
