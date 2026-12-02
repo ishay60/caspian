@@ -6,11 +6,11 @@ import { analyzeSectionChords } from '../api';
 import { ChordBadge } from './ChordBadge';
 import { EditableChordBadge } from './EditableChordBadge';
 import { BassLine } from './BassLine';
-import { getChordColor } from '../lib/chordColor';
 import { InterpretationPanel } from './InterpretationPanel';
 import { StaffNotation } from './StaffNotation';
 import { ChordPlayer } from './ChordPlayer';
 import { PracticeMode } from './PracticeMode';
+import { LeadSheetLine } from './PlayView';
 
 interface Props {
   section: Section;
@@ -246,43 +246,13 @@ export function SectionView({
           )}
 
           {/* Chord-over-lyrics (lead sheet) */}
-          {section.lines && section.lines.length > 0 && (() => {
-            const chordLookup = new Map<string, ChordAnalysis>();
-            for (const ca of section.chords) chordLookup.set(ca.symbol, ca);
-            return (
-              <div
-                className="lead-sheet overflow-x-auto py-1"
-                style={{ display: 'flex', flexDirection: 'column', alignItems: dir === 'rtl' ? 'flex-end' : 'flex-start' }}
-              >
-                {section.lines.map((line, lineIdx) => {
-                  const chordSpans: React.ReactNode[] = [];
-                  let prevEnd = 0;
-                  for (let ci = 0; ci < line.chords.length; ci++) {
-                    const [col, sym] = line.chords[ci];
-                    const ca = chordLookup.get(sym);
-                    const color = ca ? getChordColor(ca) : 'var(--color-neutral)';
-                    if (col > prevEnd) chordSpans.push(' '.repeat(col - prevEnd));
-                    chordSpans.push(<span key={`ch-${ci}`} style={{ color, fontWeight: 700 }}>{sym}</span>);
-                    prevEnd = col + sym.length;
-                  }
-                  return (
-                    <div
-                      key={lineIdx}
-                      className="mb-2.5"
-                      style={{ direction: 'ltr', unicodeBidi: 'bidi-override', width: 'fit-content' }}
-                    >
-                      <div style={{ whiteSpace: 'pre', lineHeight: 1.5 }}>{chordSpans}</div>
-                      {line.lyrics.trim() && (
-                        <div style={{ whiteSpace: 'pre', lineHeight: 1.5, color: 'var(--color-text-secondary)' }}>
-                          {line.lyrics}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
+          {section.lines && section.lines.length > 0 && (
+            <div className="lead-sheet py-1 space-y-2.5">
+              {section.lines.map((line, lineIdx) => (
+                <LeadSheetLine key={lineIdx} line={line} chords={section.chords} size="compact" />
+              ))}
+            </div>
+          )}
 
           {section.bass_line && section.bass_line.length > 0 && (
             <BassLine bassLine={section.bass_line} chromaticRuns={section.chromatic_runs || []} />

@@ -64,9 +64,13 @@ def note_name_in_key(pitch: int, scale_pitches: tuple[int, ...], mode: str, key_
     """
     pitch = pitch % 12
 
-    # If we know the key root name, use it to decide flat vs sharp
+    # Spell a 7-note scale with one letter per degree (D minor: ... A Bb C),
+    # and chromatic notes with the accidental the key signature uses.
     if key_root_name:
-        prefer_flat = is_flat_key(key_root_name)
+        degrees = _spell_scale(key_root_name, scale_pitches)
+        if degrees and pitch in scale_pitches:
+            return degrees[scale_pitches.index(pitch)]
+        prefer_flat = any("b" in d for d in degrees) if degrees else is_flat_key(key_root_name)
         return note_name(pitch, prefer_sharp=not prefer_flat)
 
     # Legacy fallback: minor keys use flats for upper scale degrees
@@ -76,3 +80,22 @@ def note_name_in_key(pitch: int, scale_pitches: tuple[int, ...], mode: str, key_
     if mode in ("natural_minor", "harmonic_minor") and idx >= 5:
         return note_name(pitch, prefer_sharp=False)
     return note_name(pitch, prefer_sharp=True)
+
+
+_LETTERS = "CDEFGAB"
+
+
+def _spell_scale(root_name: str, scale_pitches: tuple[int, ...]) -> list[str] | None:
+    """Letter-per-degree spelling, or None if the scale isn't 7 notes or needs
+    double accidentals (then the caller falls back to plain flats/sharps)."""
+    if len(scale_pitches) != 7 or root_name[:1] not in _LETTERS:
+        return None
+    start = _LETTERS.index(root_name[0])
+    names = []
+    for i, p in enumerate(scale_pitches):
+        letter = _LETTERS[(start + i) % 7]
+        accidental = {0: "", 1: "#", 11: "b"}.get((p - NOTE_TO_PITCH[letter]) % 12)
+        if accidental is None:
+            return None
+        names.append(letter + accidental)
+    return names
