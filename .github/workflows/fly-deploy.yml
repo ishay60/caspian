@@ -23,15 +23,12 @@ jobs:
         working-directory: frontend
       - run: npm run build # tsc -b + vite build
         working-directory: frontend
-      # The four excluded files were already failing before this gate existed;
+      # The excluded file was already failing before this gate existed;
       # see the "Fix 20 failing frontend tests" card. Remove them from this list
       # as they are fixed.
       - run: >-
           npx vitest run
-          --exclude src/components/BarSuggestionPanel.test.tsx
-          --exclude src/components/BeatGrid.test.tsx
           --exclude src/components/LyricsChordEditor.test.tsx
-          --exclude src/components/RiffEditor.test.tsx
         working-directory: frontend
 
   deploy:
