@@ -139,3 +139,11 @@ def test_search_results(fixture, first):
     assert len(results) == 5
     assert (results[0].title, results[0].artist, results[0].url) == first
     assert all(r.source == "tab4u" for r in results)
+
+
+def test_duet_title_is_just_the_song_name():
+    """Live (2026-12-02): the title read 'לקחת את ידי בידך של מתי כספי ו יהודית רביץ'."""
+    html = (FIXTURES / "lakachta_et_yadi.html").read_text(encoding="utf-8")
+    sheet = parse_song_page(html, "https://www.tab4u.com/x")
+    assert sheet.title == "לקחת את ידי בידך"
+    assert sheet.artist == "מתי כספי ויהודית רביץ"

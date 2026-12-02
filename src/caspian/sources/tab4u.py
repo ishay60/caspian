@@ -126,11 +126,14 @@ def parse_song_page(html: str, url: str) -> RawChordSheet:
         raise ValueError(f"Failed to parse Tab4u page (no song content): {url}")
 
     # <h1>אקורדים לשיר {title} של <a class="artistTitle">{artist}</a></h1>
+    # Duets: ... של <a>{artist 1}</a> ו<a>{artist 2}</a>
     h1 = soup.select_one("h1")
-    artist_el = h1.select_one("a.artistTitle") if h1 else None
-    artist = artist_el.get_text(strip=True) if artist_el else "Unknown"
+    names = [a.get_text(strip=True) for a in h1.select("a.artistTitle")] if h1 else []
+    artist = " ו".join(names) or "Unknown"
     title = h1.get_text(" ", strip=True) if h1 else "Unknown"
-    title = title.removeprefix("אקורדים לשיר ").removesuffix(f" של {artist}").strip()
+    if names:
+        title = title.rpartition(f" של {names[0]}")[0] or title
+    title = title.removeprefix("אקורדים לשיר ").strip()
 
     sections = _parse_blocks(_blocks(content))
     return RawChordSheet(
