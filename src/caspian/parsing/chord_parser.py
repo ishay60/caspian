@@ -38,6 +38,9 @@ _SUFFIX_PRIORITY: list[tuple[str, ChordQuality]] = [
     ("m11", ChordQuality.MINOR7),
     ("m13", ChordQuality.MINOR7),
     ("m6", ChordQuality.MINOR6),
+    # Minor-major 7th read as minor (no MINOR_MAJOR7 quality yet), like add9 keeps the triad.
+    ("mmaj7", ChordQuality.MINOR),
+    ("mM7", ChordQuality.MINOR),
     ("m", ChordQuality.MINOR),
     ("7", ChordQuality.DOMINANT7),
     ("9", ChordQuality.DOMINANT7),

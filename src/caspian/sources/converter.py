@@ -18,7 +18,7 @@ from ..parsing.rtl_handler import detect_section_type, has_hebrew
 from ..parsing.tab4u_normalize import normalize_chord_symbol
 from .base import RawChordSheet, RawSection
 
-_CHORD_PATTERN = re.compile(r"[A-G][#b]?[a-zA-Z0-9+/]*")
+_CHORD_PATTERN = re.compile(r"[A-G][#b]?(?:[a-zA-Z0-9+#/ø°]|\([^()\s]*\))*")
 _BAR_LINE_PATTERN = re.compile(r"\|[\s\w#b/+\-]+\|")
 _BAR_SPLIT_PATTERN = re.compile(r"\|")
 
@@ -39,6 +39,7 @@ def convert_raw_to_song_input(raw: RawChordSheet) -> SongInput:
             title=raw.title,
             artist=raw.artist,
             key=raw.key or "",
+            key_mode="natural_minor" if (raw.key or "").endswith("m") else "major",
             sections=sections,
         )
     except Exception as e:
