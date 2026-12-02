@@ -126,10 +126,8 @@ const en = {
   noResults: 'No songs match your search.',
   library: 'Library',
   // Revamp (2026-12)
-  tagline: 'Paste a chord sheet. See what every chord is doing.',
+  tagline: 'Find a song. See what every chord is doing.',
   heroLead: 'Caspian finds the key, writes the roman numerals, and marks borrowed chords, secondary dominants, diminished passing chords and deceptive cadences on the song itself.',
-  trySample: 'Try it with',
-  sampleTitle: 'יום שישי חזר',
   settings: 'Settings',
   themeDay: 'Day',
   themeNight: 'Night',
@@ -298,10 +296,8 @@ const he: Translations = {
   noResults: 'לא נמצאו שירים תואמים.',
   library: 'ספרייה',
   // Revamp (2026-12)
-  tagline: 'הדביקו תרשים אקורדים. ראו מה כל אקורד עושה.',
+  tagline: 'מצאו שיר. ראו מה כל אקורד עושה.',
   heroLead: 'כספיאן מזהה את הסולם, כותב ספרות רומיות, ומסמן על השיר עצמו אקורדים שאולים, דומיננטות משניות, אקורדים מוקטנים וקדנצות מטעות.',
-  trySample: 'נסו עם',
-  sampleTitle: 'יום שישי חזר',
   settings: 'הגדרות',
   themeDay: 'יום',
   themeNight: 'לילה',
