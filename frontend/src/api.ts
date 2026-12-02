@@ -119,7 +119,7 @@ export async function fetchSheet(url: string): Promise<AnalysisResult> {
     throw new Error(`Fetch failed: ${msg}`);
   }
 
-  return resp.json();
+  return (await resp.json()).analysis;
 }
 
 export async function detectFormat(
