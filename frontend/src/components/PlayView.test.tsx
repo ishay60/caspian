@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
 import { PlayView } from './PlayView';
 import { transposeSection } from './AnalysisView';
 import type { Section } from '../types';
@@ -49,4 +49,29 @@ test('a "chords | lyrics" line shows its chords in playing order over the whole 
   const line = words.closest('[dir]')!;
   expect(line.getAttribute('dir')).toBe('rtl');
   expect(within(line as HTMLElement).getAllByTestId('play-chord').map(e => e.textContent)).toEqual(['Am', 'D', 'G']);
+});
+
+// Asked 2026-12-03: tapping a chord in the Play view should explain it.
+test('tapping a chord selects that chord of the song', () => {
+  const onSelect = vi.fn();
+  render(<PlayView sections={[intro, verse]} onSelect={onSelect} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Gm' }));
+  expect(onSelect).toHaveBeenCalledWith(1, 1); // verse, its 2nd chord in playing order
+  fireEvent.click(screen.getByRole('button', { name: 'D' }));
+  expect(onSelect).toHaveBeenCalledWith(0, 1); // a section shown as a chord row
+});
+
+test('a repeated chord selects the right occurrence', () => {
+  const onSelect = vi.fn();
+  const s: Section = {
+    name: 'v',
+    chords: [chord('Am'), chord('D'), chord('Am')],
+    lines: [{ chords: [[0, 'Am'], [3, 'D'], [5, 'Am']], lyrics: 'one two three', aligned: false }],
+  };
+  render(<PlayView sections={[s]} onSelect={onSelect} selected={{ s: 0, c: 2 }} />);
+  const [first, , last] = screen.getAllByRole('button');
+  expect(last.getAttribute('aria-pressed')).toBe('true');
+  expect(first.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(first);
+  expect(onSelect).toHaveBeenCalledWith(0, 0);
 });

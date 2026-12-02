@@ -1,12 +1,67 @@
+import type { CSSProperties } from 'react';
 import type { ChordAnalysis, ChordLyricsLine, Section } from '../types';
 import { getChordColor } from '../lib/chordColor';
 import { HEBREW, lineSegments } from '../lib/leadSheet';
 
+/** A line's chords in reading (playing) order, as LeadSheetLine shows them. */
+function readingChords(line: ChordLyricsLine): string[] {
+  return line.aligned === false
+    ? line.chords.map(([, sym]) => sym)
+    : lineSegments(line).flatMap(seg => (seg.chord ? [seg.chord] : []));
+}
+
+/** Where each shown chord sits in the section's chord list: the next chord
+ * with that name, so repeats map to the right occurrence. -1: not found. */
+function indexer(chords: ChordAnalysis[]) {
+  let next = 0;
+  return (sym: string) => {
+    const j = chords.findIndex((c, i) => i >= next && c.symbol === sym);
+    if (j >= 0) { next = j + 1; return j; }
+    return chords.findIndex(c => c.symbol === sym);
+  };
+}
+
+interface Pick {
+  /** Section chord index of each chord in the line, in reading order. */
+  indices: number[];
+  selected: number | null;
+  onSelect: (c: number) => void;
+}
+
+/** A chord name; a button when it can be tapped to see what it's doing. */
+function ChordName({ sym, k, pick, style }: { sym: string; k: number; pick?: Pick; style: CSSProperties }) {
+  const c = pick?.indices[k] ?? -1;
+  if (!pick || c < 0) return <span data-testid="play-chord" dir="ltr" style={style}>{sym}</span>;
+  const pressed = pick.selected === c;
+  return (
+    <button
+      type="button"
+      data-testid="play-chord"
+      dir="ltr"
+      aria-pressed={pressed}
+      onClick={() => pick.onSelect(c)}
+      className="font-bold cursor-pointer"
+      style={{
+        ...style,
+        background: 'none', border: 0, font: 'inherit', fontWeight: 700,
+        // a bigger tap target without moving the layout
+        padding: '0.2em 0.25em', margin: '-0.2em -0.25em',
+        textDecoration: pressed ? 'underline' : undefined,
+        textDecorationThickness: '2px',
+        textUnderlineOffset: '4px',
+      }}
+    >
+      {sym}
+    </button>
+  );
+}
+
 /** Chord over lyrics, one line; Hebrew lines run right to left. */
-export function LeadSheetLine({ line, chords, size = 'play' }: {
+export function LeadSheetLine({ line, chords, size = 'play', pick }: {
   line: ChordLyricsLine;
   chords: ChordAnalysis[];
   size?: 'play' | 'compact';
+  pick?: Pick;
 }) {
   const color = (sym: string) => {
     const ca = chords.find(c => c.symbol === sym);
@@ -19,13 +74,14 @@ export function LeadSheetLine({ line, chords, size = 'play' }: {
     lineHeight: 1.4,
     color: big ? 'var(--color-text)' : 'var(--color-text-secondary)',
   };
+  let k = 0; // reading-order position of the next chord on the line
   if (line.aligned === false) {
     // No word positions in the source: the chords in playing order, then the line.
     return (
       <div dir={HEBREW.test(line.lyrics) ? 'rtl' : 'ltr'}>
         <div className="flex flex-wrap gap-x-[1.2ch] font-bold">
           {line.chords.map(([, sym], i) => (
-            <span key={i} data-testid="play-chord" dir="ltr" style={{ ...chordStyle, color: color(sym) }}>{sym}</span>
+            <ChordName key={i} sym={sym} k={i} pick={pick} style={{ ...chordStyle, color: color(sym) }} />
           ))}
         </div>
         {line.lyrics && <div style={lyricStyle}>{line.lyrics}</div>}
@@ -41,18 +97,11 @@ export function LeadSheetLine({ line, chords, size = 'play' }: {
       {lineSegments(line).map((seg, i) => (
         <span key={i} className="inline-flex flex-col items-start" style={{ minWidth: seg.chord ? '2.2ch' : undefined }}>
           <span
-            data-testid={seg.chord ? 'play-chord' : undefined}
             dir="ltr"
             className="font-bold"
-            style={{
-              color: seg.chord ? color(seg.chord) : undefined,
-              fontSize: big ? '1.1rem' : '0.95rem',
-              lineHeight: 1.3,
-              minHeight: '1.3em',
-              paddingInlineEnd: '0.6ch',
-            }}
+            style={{ ...chordStyle, minHeight: '1.3em', paddingInlineEnd: '0.6ch' }}
           >
-            {seg.chord ?? ''}
+            {seg.chord && <ChordName sym={seg.chord} k={k++} pick={pick} style={{ color: color(seg.chord) }} />}
           </span>
           <span
             style={{
@@ -71,25 +120,37 @@ export function LeadSheetLine({ line, chords, size = 'play' }: {
   );
 }
 
-/** The whole song to read and play from: section names, chords over lyrics. */
-export function PlayView({ sections }: { sections: Section[] }) {
+/** The whole song to read and play from: section names, chords over lyrics.
+ * With onSelect, each chord can be tapped to see what it's doing. */
+export function PlayView({ sections, selected = null, onSelect }: {
+  sections: Section[];
+  selected?: { s: number; c: number } | null;
+  onSelect?: (s: number, c: number) => void;
+}) {
   return (
     <div className="py-6 space-y-8">
       {sections.map((section, i) => {
         if (section.chords.length === 0 && !section.lines?.length) return null;
+        const indexOf = indexer(section.chords);
+        const pick = (indices: number[]): Pick | undefined => onSelect && {
+          indices,
+          selected: selected?.s === i ? selected.c : null,
+          onSelect: c => onSelect(i, c),
+        };
+        const chordStyle = { fontSize: '1.1rem', lineHeight: 1.3 };
         return (
           <section key={i} className="space-y-3">
             {section.name.trim() && (
               <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{section.name}</h3>
             )}
             {section.lines?.length ? (
-              section.lines.map((line, j) => <LeadSheetLine key={j} line={line} chords={section.chords} />)
+              section.lines.map((line, j) => (
+                <LeadSheetLine key={j} line={line} chords={section.chords} pick={pick(readingChords(line).map(indexOf))} />
+              ))
             ) : (
-              <div dir="ltr" className="flex flex-wrap gap-x-4 gap-y-1">
+              <div dir="ltr" className="flex flex-wrap gap-x-4 gap-y-1 font-bold">
                 {section.chords.map((c, j) => (
-                  <span key={j} data-testid="play-chord" className="font-bold" style={{ color: getChordColor(c), fontSize: '1.1rem' }}>
-                    {c.symbol}
-                  </span>
+                  <ChordName key={j} sym={c.symbol} k={j} pick={pick(section.chords.map((_, n) => n))} style={{ ...chordStyle, color: getChordColor(c) }} />
                 ))}
               </div>
             )}

@@ -445,7 +445,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             )}
 
             {viewMode === 'play' ? (
-              <PlayView sections={displaySections} />
+              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} />
             ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
                 <SectionView
