@@ -142,6 +142,11 @@ class CacheStats:
         return stats
 
 
+# Cached sheets are stored already parsed. Bump this whenever a source parser
+# changes what it produces, so copies made by the old parser stop being served.
+PARSER_VERSION = 2  # 2: UG keeps lyrics and chord columns (2026-12-03)
+
+
 class DiskCache:
     """Disk-based cache with TTL, statistics, and management."""
 
@@ -177,7 +182,7 @@ class DiskCache:
 
     def _get_cache_path(self, url: str, source: str) -> Path:
         """Get file path for cached entry."""
-        cache_key = hashlib.sha256(url.encode()).hexdigest()
+        cache_key = hashlib.sha256(f"v{PARSER_VERSION}:{url}".encode()).hexdigest()
         source_dir = self.cache_dir / source
         source_dir.mkdir(parents=True, exist_ok=True)
         return source_dir / f"{cache_key}.json"

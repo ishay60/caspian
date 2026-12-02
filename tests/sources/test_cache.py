@@ -236,7 +236,8 @@ class TestDiskCache:
 
         cache.set(url, source, sample_chord_sheet)
 
-        expected_hash = hashlib.sha256(url.encode()).hexdigest()
+        from caspian.sources.cache import PARSER_VERSION
+        expected_hash = hashlib.sha256(f"v{PARSER_VERSION}:{url}".encode()).hexdigest()
         cache_file = cache.cache_dir / source / f"{expected_hash}.json"
 
         assert cache_file.exists()
@@ -430,3 +431,15 @@ class TestDiskCache:
 
         # Last accessed should be after cached_at
         assert last_accessed > cached_at
+
+
+def test_sheets_parsed_by_an_older_parser_are_not_served(temp_cache_dir, sample_chord_sheet, monkeypatch):
+    """Live (2026-12-03): after the UG lyrics fix, America still opened without
+    lyrics, because the server kept serving the copy the old parser made."""
+    import caspian.sources.cache as cache_mod
+
+    sheet = sample_chord_sheet
+    monkeypatch.setattr(cache_mod, "PARSER_VERSION", 1, raising=False)
+    DiskCache(temp_cache_dir).set("u", "ultimate_guitar", sheet)
+    monkeypatch.setattr(cache_mod, "PARSER_VERSION", 2, raising=False)
+    assert DiskCache(temp_cache_dir).get("u", "ultimate_guitar") is None
