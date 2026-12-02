@@ -12,8 +12,9 @@ likeliest first:
   (https://viva.pressbooks.pub/openmusictheory/chapter/modal-mixture/), and
   "The Aeolian mode (parallel natural minor) is by far the most common source
   for borrowed chords in popular music"
-  (https://www.fachords.com/borrowed-chords/). Mixolydian comes next, since
-  "bVII is from Mixolydian" (https://en.wikipedia.org/wiki/Borrowed_chord).
+  (https://www.fachords.com/borrowed-chords/). Mixolydian comes next, and
+  leads for the bVII chord itself, since "bVII is from Mixolydian"
+  (https://en.wikipedia.org/wiki/Borrowed_chord).
 - Minor keys: the raised 7th of harmonic minor first (V, vii°), then the major
   IV from Dorian ("borrowing the major IV from Dorian mode", fachords.com),
   then the parallel major, the source of the Picardy third
@@ -68,8 +69,15 @@ def _notes_changed(home: str, other: str) -> int:
     return sum(a != b for a, b in zip(SCALES[home], SCALES[other]))
 
 
-def _rank_key(home: str, mode: str) -> tuple[int, int, int]:
-    prefs = _PREFERENCE.get(home, [])
+def _preference(chord: Chord, key: Key) -> list[str]:
+    prefs = _PREFERENCE.get(key.mode, [])
+    # The bVII triad in a major key reads as Mixolydian before natural minor.
+    if key.mode == "major" and chord.root % 12 == (key.root + 10) % 12:
+        prefs = ["mixolydian"] + [m for m in prefs if m != "mixolydian"]
+    return prefs
+
+
+def _rank_key(home: str, prefs: list[str], mode: str) -> tuple[int, int, int]:
     listed = mode in prefs
     return (
         0 if listed else 1,
@@ -89,8 +97,9 @@ def rank_source_modes(chord: Chord, key: Key) -> list[str]:
         mode for mode in SCALES
         if mode != key.mode and is_diatonic(chord, Key.from_name(key.root_name, mode))
     ]
+    prefs = _preference(chord, key)
     # SCALES order is the final tie-break, since sorted() is stable.
-    return sorted(fits, key=lambda m: _rank_key(key.mode, m))
+    return sorted(fits, key=lambda m: _rank_key(key.mode, prefs, m))
 
 
 def source_confidence(rank: int) -> float:

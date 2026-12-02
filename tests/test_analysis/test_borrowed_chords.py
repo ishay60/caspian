@@ -51,7 +51,7 @@ class TestLikeliestSourceFirst:
         ("C", "major", "Fm", "Natural Minor"),
         ("C", "major", "Ab", "Natural Minor"),
         ("C", "major", "Eb", "Natural Minor"),
-        ("C", "major", "Bb", "Natural Minor"),
+        ("C", "major", "Bb", "Mixolydian"),
         ("C", "major", "Db", "Phrygian"),
     ])
     def test_first_source(self, key_name, mode, symbol, first):
@@ -59,10 +59,10 @@ class TestLikeliestSourceFirst:
         sources = detect_borrowed_chord(parse_chord(symbol), key)
         assert sources[0] == first
 
-    def test_bvii_in_major_lists_mixolydian_second(self):
+    def test_bvii_in_major_lists_mixolydian_then_natural_minor(self):
         key = Key.from_name("C", "major")
         assert detect_borrowed_chord(parse_chord("Bb"), key)[:2] == [
-            "Natural Minor", "Mixolydian",
+            "Mixolydian", "Natural Minor",
         ]
 
     def test_d_in_am_full_order(self):

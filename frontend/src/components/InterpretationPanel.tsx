@@ -1,9 +1,12 @@
-import type { ChordAnalysis } from '../types';
+import type { ChordAnalysis, Key } from '../types';
 import type { Translations } from '../lib/i18n';
 import { useSettings } from '../lib/settingsContext';
+import { orderByChoice, useBorrowedChoice } from '../lib/borrowedChoice';
 
 interface Props {
   chord: ChordAnalysis;
+  /** The song's key, so the user's pick of borrowing source is shown first. */
+  keyInfo?: Key | null;
 }
 
 function getTypeLabel(type: string, t: Translations): string {
@@ -26,15 +29,16 @@ function getTypeColor(type: string): string {
   return 'var(--color-neutral)';
 }
 
-export function InterpretationPanel({ chord }: Props) {
+export function InterpretationPanel({ chord, keyInfo = null }: Props) {
   const { t } = useSettings();
+  const choice = useBorrowedChoice(keyInfo, chord.symbol);
   if (chord.interpretations.length === 0) return null;
 
   return (
     <div className="grid grid-cols-[4rem_1fr] gap-x-3 py-2 border-t first:border-t-0" style={{ borderColor: 'var(--color-border)' }}>
       <div className="font-semibold" style={{ color: 'var(--color-text)' }}>{chord.symbol}</div>
       <ul className="space-y-1.5">
-        {chord.interpretations.map((interp, i) => (
+        {orderByChoice(chord.interpretations, choice).map((interp, i) => (
           <li key={i} className="text-sm">
             <span className="font-semibold" style={{ color: getTypeColor(interp.type) }}>{getTypeLabel(interp.type, t)}</span>
             <span className="tabular" style={{ color: 'var(--color-neutral)' }}> {Math.round(interp.confidence * 100)}%</span>
