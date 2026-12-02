@@ -9,9 +9,8 @@ import { ParsePreview } from './ParsePreview';
 interface Props {
   onAnalyze: (text: string) => void;
   loading: boolean;
-  sampleInput: string;
   externalText?: string;
-  /** Extra controls placed beside the sample button (e.g. "Scan a photo"). */
+  /** Extra controls above the textarea (e.g. "Scan a photo"). */
   extraActions?: React.ReactNode;
 }
 
@@ -26,7 +25,7 @@ Am C | עוד שורה
 [chorus]
 D#dim Am/E | מילות הפזמון`;
 
-export function InputForm({ onAnalyze, loading, sampleInput, externalText, extraActions }: Props) {
+export function InputForm({ onAnalyze, loading, externalText, extraActions }: Props) {
   const { t } = useSettings();
   const [text, setText] = useState('');
   const [detectedFormat, setDetectedFormat] = useState<DetectFormatResponse | null>(null);
@@ -38,7 +37,7 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debounceTimerRef = useRef<number | null>(null);
 
-  // Sync external text (e.g. from sheet scan or the sample link) into the textarea
+  // Sync external text (e.g. from a sheet scan) into the textarea
   useEffect(() => {
     if (externalText !== undefined && externalText !== '') {
       setText(externalText);
@@ -105,9 +104,6 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
         </div>
         <div className="flex items-center gap-1">
           {extraActions}
-          <button type="button" onClick={() => setText(sampleInput)} className="ui-btn ui-btn-quiet">
-            {t.trySample}&nbsp;<span lang="he" dir="rtl">{t.sampleTitle}</span>
-          </button>
         </div>
       </div>
 
@@ -162,7 +158,7 @@ export function InputForm({ onAnalyze, loading, sampleInput, externalText, extra
 
       {emptyHint && (
         <p role="alert" className="text-sm" style={{ color: 'var(--color-diminished)' }}>
-          Paste a chord sheet above first, or use the sample song.
+          Paste a chord sheet above first.
         </p>
       )}
 
