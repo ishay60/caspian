@@ -8,10 +8,10 @@ diatonic functional exchange, modal interchange, and secondary dominants.
 from __future__ import annotations
 
 from caspian.models.chord import Chord, ChordQuality, QUALITY_INTERVALS
-from caspian.models.key import Key, SCALES
+from caspian.models.key import Key
 from caspian.parsing.chord_parser import parse_chord
 from caspian.substitution.models import ChordSubstitution
-from caspian.theory.pitch import is_flat_key, note_name
+from caspian.theory.pitch import note_name, note_name_in_key
 from caspian.theory.scales import build_diatonic_triads, degree_of
 from caspian.theory.voice_leading import common_tones, voice_leading_distance
 
@@ -51,21 +51,27 @@ _DEGREE_LABELS: dict[int, dict[str, str]] = {
 }
 
 
-def _prefer_sharp(key_root_name: str) -> bool:
-    """Return True if the key prefers sharp spelling."""
-    return not is_flat_key(key_root_name)
+_LETTERS = "CDEFGAB"
+_NATURAL = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 
-def _spell_root(pitch: int, key_root_name: str) -> str:
-    """Spell a pitch class as a note name appropriate for the key."""
-    return note_name(pitch, prefer_sharp=_prefer_sharp(key_root_name))
+def _spell_root(pitch: int, key: Key) -> str:
+    """Spell a note of the key's scale (Bb in D minor, never A#)."""
+    return note_name_in_key(pitch, key.scale_pitches, key.mode, key_root_name=key.root_name)
 
 
-def _build_chord_symbol(root_pitch: int, quality: ChordQuality, key_root_name: str) -> str:
-    """Build a chord symbol string from root pitch and quality."""
-    root = _spell_root(root_pitch, key_root_name)
-    suffix = _QUALITY_TO_SUFFIX[quality]
-    return root + suffix
+def _spell_from(pitch: int, ref_name: str, letters_up: int) -> str:
+    """Spell pitch as the note `letters_up` letters above ref_name, so the
+    interval reads right: a tritone above A is Eb (4 letters up), not D#."""
+    letter = _LETTERS[(_LETTERS.index(ref_name[0]) + letters_up) % 7]
+    diff = (pitch - _NATURAL[letter] + 6) % 12 - 6
+    if abs(diff) > 1:  # would need a double accidental
+        return note_name(pitch, prefer_sharp=diff > 0)
+    return letter + ("#" if diff == 1 else "b" if diff == -1 else "")
+
+
+def _build_chord_symbol(root_name: str, quality: ChordQuality) -> str:
+    return root_name + _QUALITY_TO_SUFFIX[quality]
 
 
 def _build_chord(root_pitch: int, quality: ChordQuality) -> Chord:
@@ -122,13 +128,11 @@ def _tritone_substitutions(
     # Tritone sub root is 6 semitones away
     sub_root = (chord.root + 6) % 12
     sub_quality = ChordQuality.DOMINANT7
-    sub_symbol = _build_chord_symbol(sub_root, sub_quality, key_root_name)
+    orig_name = chord.root_name
+    sub_symbol = _build_chord_symbol(_spell_from(sub_root, orig_name, 4), sub_quality)
     sub_chord = _build_chord(sub_root, sub_quality)
 
     vld, ct_count = _compute_voice_leading(chord, sub_chord)
-
-    orig_name = _spell_root(chord.root, key_root_name)
-    sub_name = _spell_root(sub_root, key_root_name)
     reasoning = (
         f"Tritone substitution: {sub_symbol} replaces {orig_name}7 "
         f"(roots are a tritone apart, share the same tritone interval between 3rd and 7th)"
@@ -155,12 +159,10 @@ def _relative_substitutions(
         # Minor -> relative major (root + 3 semitones)
         sub_root = (chord.root + 3) % 12
         sub_quality = ChordQuality.MAJOR
-        sub_symbol = _build_chord_symbol(sub_root, sub_quality, key_root_name)
+        orig_name = chord.root_name
+        sub_symbol = _build_chord_symbol(_spell_from(sub_root, orig_name, 2), sub_quality)
         sub_chord = _build_chord(sub_root, sub_quality)
         vld, ct_count = _compute_voice_leading(chord, sub_chord)
-
-        orig_name = _spell_root(chord.root, key_root_name)
-        sub_name = _spell_root(sub_root, key_root_name)
         reasoning = (
             f"Relative major: {sub_symbol} is the relative major of {orig_name}m "
             f"(shares 2 of 3 tones)"
@@ -178,12 +180,10 @@ def _relative_substitutions(
         # Major -> relative minor (root - 3 semitones)
         sub_root = (chord.root - 3) % 12
         sub_quality = ChordQuality.MINOR
-        sub_symbol = _build_chord_symbol(sub_root, sub_quality, key_root_name)
+        orig_name = chord.root_name
+        sub_symbol = _build_chord_symbol(_spell_from(sub_root, orig_name, 5), sub_quality)
         sub_chord = _build_chord(sub_root, sub_quality)
         vld, ct_count = _compute_voice_leading(chord, sub_chord)
-
-        orig_name = _spell_root(chord.root, key_root_name)
-        sub_name = _spell_root(sub_root, key_root_name)
         reasoning = (
             f"Relative minor: {sub_symbol} is the relative minor of {orig_name} "
             f"(shares 2 of 3 tones)"
@@ -216,11 +216,10 @@ def _parallel_substitutions(
         return results
 
     sub_root = chord.root
-    sub_symbol = _build_chord_symbol(sub_root, sub_quality, key_root_name)
+    orig_name = chord.root_name
+    sub_symbol = _build_chord_symbol(orig_name, sub_quality)
     sub_chord = _build_chord(sub_root, sub_quality)
     vld, ct_count = _compute_voice_leading(chord, sub_chord)
-
-    orig_name = _spell_root(chord.root, key_root_name)
     reasoning = (
         f"Parallel {label}: {sub_symbol} shares the same root as "
         f"{orig_name}{_QUALITY_TO_SUFFIX[chord.quality]} but with {label} quality"
@@ -266,7 +265,7 @@ def _diatonic_exchange_substitutions(
         if other_degree == degree:
             continue
         sub_root, sub_quality = diatonic_triads[other_degree]
-        sub_symbol = _build_chord_symbol(sub_root, sub_quality, key_root_name)
+        sub_symbol = _build_chord_symbol(_spell_root(sub_root, key), sub_quality)
         sub_chord = _build_chord(sub_root, sub_quality)
         vld, ct_count = _compute_voice_leading(chord, sub_chord)
 
@@ -316,7 +315,7 @@ def _modal_interchange_substitutions(
         if (sub_root, sub_quality) in original_set:
             continue
 
-        sub_symbol = _build_chord_symbol(sub_root, sub_quality, key_root_name)
+        sub_symbol = _build_chord_symbol(_spell_root(sub_root, parallel_key), sub_quality)
         sub_chord = _build_chord(sub_root, sub_quality)
         vld, ct_count = _compute_voice_leading(chord, sub_chord)
 
@@ -354,7 +353,8 @@ def _dominant_chain_substitutions(
         # The dominant of this target: root is 7 semitones above target (= perfect 5th)
         dom_root = (target_root + 7) % 12
         dom_quality = ChordQuality.DOMINANT7
-        dom_symbol = _build_chord_symbol(dom_root, dom_quality, key_root_name)
+        target_name = _spell_root(target_root, key)
+        dom_symbol = _build_chord_symbol(_spell_from(dom_root, target_name, 4), dom_quality)
         dom_chord = _build_chord(dom_root, dom_quality)
 
         # Don't suggest if it's the same as the original chord
@@ -367,7 +367,7 @@ def _dominant_chain_substitutions(
 
         vld, ct_count = _compute_voice_leading(chord, dom_chord)
 
-        target_symbol = _build_chord_symbol(target_root, target_quality, key_root_name)
+        target_symbol = _build_chord_symbol(target_name, target_quality)
         deg_label = _degree_label(degree, key.mode)
         reasoning = (
             f"Secondary dominant: {dom_symbol} is V7/{deg_label} "
@@ -427,7 +427,7 @@ def suggest_substitutions(
     all_subs.extend(_dominant_chain_substitutions(chord, key, key_root_name))
 
     # Filter out the original chord itself
-    orig_symbol_normalized = _build_chord_symbol(chord.root, chord.quality, key_root_name)
+    orig_symbol_normalized = _build_chord_symbol(chord.root_name, chord.quality)
     filtered: list[ChordSubstitution] = []
     for sub in all_subs:
         # Check both the generated symbol and the original input symbol
