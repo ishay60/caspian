@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import type { AnalysisResult } from './types';
-import { analyzeChords } from './api';
+import { analyzeChords, fetchSheet } from './api';
 import { SettingsProvider, useSettings } from './lib/settingsContext';
 import { AuthProvider } from './lib/authContext';
 import { InputForm } from './components/InputForm';
@@ -29,6 +29,7 @@ function AppContent() {
   const [scannedText, setScannedText] = useState<string | undefined>(undefined);
   const [inputOpen, setInputOpen] = useState(false);
   const currentInputRef = useRef<string>('');
+  const currentSourceRef = useRef<string>(''); // set when the song came from search
 
   useEffect(() => {
     if (!showTuner) return;
@@ -39,6 +40,7 @@ function AppContent() {
 
   async function handleAnalyze(text: string) {
     currentInputRef.current = text;
+    currentSourceRef.current = '';
     setLoading(true);
     setError(null);
     setShowSplitter(false);
@@ -59,6 +61,7 @@ function AppContent() {
 
   async function handleSegmentedSubmit(formatAText: string) {
     currentInputRef.current = formatAText;
+    currentSourceRef.current = '';
     setLoading(true);
     setError(null);
     setShowSplitter(false);
@@ -76,11 +79,23 @@ function AppContent() {
     setShowSplitter(false);
   }
 
-  function handleLoadFromLibrary(inputText: string) {
-    handleAnalyze(inputText);
+  async function handleLoadFromLibrary(song: { inputText: string; sourceUrl?: string }) {
+    if (!song.sourceUrl) return handleAnalyze(song.inputText);
+    setLoading(true);
+    setError(null);
+    try {
+      handleSongSelected(await fetchSheet(song.sourceUrl), song.sourceUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setLoading(false);
+    }
   }
 
-  function handleSongSelected(analysis: AnalysisResult) {
+  function handleSongSelected(analysis: AnalysisResult, sourceUrl: string) {
+    // A searched song is its source, not the last pasted text.
+    currentInputRef.current = '';
+    currentSourceRef.current = sourceUrl;
     setResult(analysis);
     setInputOpen(false);
     setShowSplitter(false);
@@ -173,6 +188,7 @@ function AppContent() {
               currentTitle={result?.title}
               currentArtist={result?.artist}
               currentInputText={currentInputRef.current || undefined}
+              currentSourceUrl={currentSourceRef.current || undefined}
               currentAnalysis={result}
             />
             <UserMenu />

@@ -996,11 +996,12 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     )
 
 
-def _resolve_user_id(current_user: dict | None, header_user_id: str) -> str:
-    """Resolve the effective user_id: prefer auth token, fall back to header."""
-    if current_user is not None:
-        return current_user["user_id"]
-    return header_user_id
+def _resolve_user_id(current_user: dict | None) -> str:
+    """The signed-in user's id. Signed-out visitors keep songs in their browser;
+    the server never trusts a client-chosen id (everyone used to share 'local')."""
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="Sign in to keep songs in your cloud library.")
+    return current_user["user_id"]
 
 
 # --- Sheet Scanning ---
@@ -1108,13 +1109,12 @@ def _song_to_response(song: SongDocument) -> SongDocumentResponse:
 
 @app.get("/api/songs", response_model=list[SongDocumentResponse])
 async def list_songs(
-    user_id: str = Header(default="local", alias="x-user-id"),
     q: str | None = Query(default=None, description="Search query"),
     limit: int = Query(default=100, ge=1, le=500),
     current_user: dict | None = Depends(get_current_user),
 ):
     """List saved songs for a user."""
-    uid = _resolve_user_id(current_user, user_id)
+    uid = _resolve_user_id(current_user)
     songs = await song_repo.list(user_id=uid, query=q, limit=limit)
     return [_song_to_response(s) for s in songs]
 
@@ -1122,13 +1122,12 @@ async def list_songs(
 @app.post("/api/songs", response_model=SongDocumentResponse, status_code=201)
 async def create_song(
     req: SaveSongRequest,
-    user_id: str = Header(default="local", alias="x-user-id"),
     current_user: dict | None = Depends(get_current_user),
 ):
     """Save a new song."""
     from caspian.db.models import SongMetadata, AnalysisMetadata
 
-    uid = _resolve_user_id(current_user, user_id)
+    uid = _resolve_user_id(current_user)
     song = SongDocument(
         id=song_repo.generate_id(),
         user_id=uid,
@@ -1147,11 +1146,10 @@ async def create_song(
 @app.get("/api/songs/{song_id}", response_model=SongDocumentResponse)
 async def get_song(
     song_id: str,
-    user_id: str = Header(default="local", alias="x-user-id"),
     current_user: dict | None = Depends(get_current_user),
 ):
     """Get a single song by ID."""
-    uid = _resolve_user_id(current_user, user_id)
+    uid = _resolve_user_id(current_user)
     song = await song_repo.get(song_id, user_id=uid)
     if not song:
         raise HTTPException(status_code=404, detail="Song not found")
@@ -1162,13 +1160,12 @@ async def get_song(
 async def update_song(
     song_id: str,
     req: SaveSongRequest,
-    user_id: str = Header(default="local", alias="x-user-id"),
     current_user: dict | None = Depends(get_current_user),
 ):
     """Update an existing song (full replace)."""
     from caspian.db.models import SongMetadata, AnalysisMetadata
 
-    uid = _resolve_user_id(current_user, user_id)
+    uid = _resolve_user_id(current_user)
     existing = await song_repo.get(song_id, user_id=uid)
     if not existing:
         raise HTTPException(status_code=404, detail="Song not found")
@@ -1189,13 +1186,12 @@ async def update_song(
 @app.post("/api/songs/{song_id}/touch")
 async def touch_song(
     song_id: str,
-    user_id: str = Header(default="local", alias="x-user-id"),
     current_user: dict | None = Depends(get_current_user),
 ):
     """Update a song's last_opened_at timestamp."""
     from datetime import datetime, timezone
 
-    uid = _resolve_user_id(current_user, user_id)
+    uid = _resolve_user_id(current_user)
     song = await song_repo.get(song_id, user_id=uid)
     if not song:
         raise HTTPException(status_code=404, detail="Song not found")
@@ -1210,11 +1206,10 @@ async def touch_song(
 @app.delete("/api/songs/{song_id}")
 async def delete_song(
     song_id: str,
-    user_id: str = Header(default="local", alias="x-user-id"),
     current_user: dict | None = Depends(get_current_user),
 ):
     """Delete a song."""
-    uid = _resolve_user_id(current_user, user_id)
+    uid = _resolve_user_id(current_user)
     deleted = await song_repo.delete(song_id, user_id=uid)
     if not deleted:
         raise HTTPException(status_code=404, detail="Song not found")
