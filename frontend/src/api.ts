@@ -115,8 +115,8 @@ export async function fetchSheet(url: string): Promise<AnalysisResult> {
   const resp = await fetch(`/api/fetch-sheet?${params}`);
 
   if (!resp.ok) {
-    const msg = await resp.text();
-    throw new Error(`Fetch failed: ${msg}`);
+    const body = await resp.json().catch(() => null);
+    throw new Error(typeof body?.detail === 'string' ? body.detail : "Couldn't open this song. Try again in a moment.");
   }
 
   return (await resp.json()).analysis;
