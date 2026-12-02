@@ -3,12 +3,12 @@ import type { AnalysisResult, LlmAnalysisResult, Section, Key, ChordAnalysis } f
 import { requestLlmAnalysis } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
-import { ChordSheetView } from './ChordSheetView';
+import { PlayView } from './PlayView';
 import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName } from '../lib/transpose';
-import { Plus, X, Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
+import { X, Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
 import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
@@ -47,10 +47,11 @@ function useMediaQuery(query: string) {
 }
 
 /** Apply transposition to all chord data in a section */
-function transposeSection(section: Section, semitones: number): Section {
+export function transposeSection(section: Section, semitones: number): Section {
   return {
     ...section,
     chords: section.chords.map(c => transposeChord(c, semitones)),
+    lines: section.lines?.map(l => ({ ...l, chords: l.chords.map(([col, sym]) => [col, transposeChordSymbol(sym, semitones)] as [number, string]) })),
     bass_line: section.bass_line?.map(bn => ({
       ...bn,
       pitch: transposePitch(bn.pitch, semitones),
@@ -110,7 +111,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const [llmLoading, setLlmLoading] = useState(false);
   const [llmError, setLlmError] = useState<string | null>(null);
   const [showFretboard, setShowFretboard] = useState(false);
-  const [viewMode, setViewMode] = useState<'standard' | 'chord-sheet'>('standard');
+  const [viewMode, setViewMode] = useState<'play' | 'standard'>('play');
   const [selection, setSelection] = useState<Selection>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -151,8 +152,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     setSheetOpen(false);
     const first = newSections.findIndex(s => s.chords.length > 0);
     setSelection(first >= 0 ? { s: first, c: 0 } : null);
-    const hasAnyBars = newSections.some(s => s.bars && s.bars.length > 0);
-    setViewMode(hasAnyBars ? 'chord-sheet' : 'standard');
+    setViewMode('play');
   }, [result]);
 
   // Track which section is in view for the song map
@@ -202,12 +202,6 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     } finally {
       setApplying(false);
     }
-  }
-
-  function handleAddSection() {
-    const name = prompt('Section name:', 'Verse');
-    if (!name) return;
-    setSections(prev => [...prev, { name, chords: [], bars: [], bass_line: [], chromatic_runs: [], patterns: [], lines: [] }]);
   }
 
   const handleTranspose = useCallback((semitones: number) => {
@@ -330,8 +324,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
         <div className="mx-auto max-w-[76rem] px-4 sm:px-6 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap">
           {currentKey && <TransposeBar currentKey={currentKey} onTranspose={handleTranspose} />}
           <div className="seg order-2 sm:order-none" role="group" aria-label="View">
+            <button type="button" aria-pressed={viewMode === 'play'} onClick={() => setViewMode('play')}>{t.playView}</button>
             <button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}>{t.analysisViewLabel}</button>
-            <button type="button" aria-pressed={viewMode === 'chord-sheet'} onClick={() => setViewMode('chord-sheet')}>{t.sheetView}</button>
           </div>
           <div className="order-2 sm:order-none">
             <ShowMenu showFretboard={showFretboard} setShowFretboard={setShowFretboard} />
@@ -409,7 +403,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_24rem]">
           <div ref={sectionsRef} className="min-w-0">
             {/* Tracklist: every section at a glance */}
-            {displaySections.length > 1 && (
+            {viewMode === 'standard' && displaySections.length > 1 && (
               <section className="pt-8 pb-2" aria-labelledby="tracklist-title">
                 <h2 id="tracklist-title" className="text-base font-semibold mb-3">{t.songSections}</h2>
                 <table className="tracklist">
@@ -450,36 +444,21 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
               </section>
             )}
 
-            {displaySections.map((section, i) => (
+            {viewMode === 'play' ? (
+              <PlayView sections={displaySections} />
+            ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
-                {viewMode === 'chord-sheet' ? (
-                  <div id={sectionAnchor(i)} className="scroll-mt-20 py-8 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                    <ChordSheetView
-                      section={section}
-                      onChordSelect={(chord) => selectChord(i, section.chords.indexOf(chord) >= 0 ? section.chords.indexOf(chord) : section.chords.findIndex(c => c.symbol === chord.symbol))}
-                      selectedChord={selection?.s === i ? selectedChord : null}
-                      onSectionUpdate={(updated) => handleSectionUpdate(i, updated)}
-                    />
-                  </div>
-                ) : (
-                  <SectionView
-                    anchorId={sectionAnchor(i)}
-                    section={section}
-                    keyInfo={currentKey}
-                    isEdited={editedSections.has(i)}
-                    onSectionUpdate={(updated) => handleSectionUpdate(i, updated)}
-                    selectedIndex={selection?.s === i ? selection.c : null}
-                    onSelectChord={(c) => selectChord(i, c)}
-                  />
-                )}
+                <SectionView
+                  anchorId={sectionAnchor(i)}
+                  section={section}
+                  keyInfo={currentKey}
+                  isEdited={editedSections.has(i)}
+                  onSectionUpdate={(updated) => handleSectionUpdate(i, updated)}
+                  selectedIndex={selection?.s === i ? selection.c : null}
+                  onSelectChord={(c) => selectChord(i, c)}
+                />
               </div>
             ))}
-
-            {viewMode === 'chord-sheet' && (
-              <button type="button" className="ui-btn w-full my-6" style={{ borderStyle: 'dashed', minHeight: '3rem' }} onClick={handleAddSection}>
-                <Plus size={16} aria-hidden /> {t.addSection}
-              </button>
-            )}
           </div>
 
           {/* Inspector: one place for the selected chord (desktop) */}

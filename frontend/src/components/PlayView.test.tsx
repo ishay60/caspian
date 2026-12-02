@@ -1,0 +1,38 @@
+import { render, screen, within } from '@testing-library/react';
+import { expect, test } from 'vitest';
+import { PlayView } from './PlayView';
+import { transposeSection } from './AnalysisView';
+import type { Section } from '../types';
+
+const ROOT: Record<string, number> = { A: 9, D: 2, G: 7 };
+const chord = (symbol: string) => ({
+  symbol, root_name: symbol[0], root: ROOT[symbol[0]], quality: symbol.endsWith('m') ? 'minor' : 'major',
+  bass_name: symbol[0], bass: ROOT[symbol[0]], pitches: [], is_inverted: false, roman_numeral: '',
+  is_diatonic: true, diatonic_in_scales: [], interpretations: [], bass_motion_from_previous: null,
+  common_tones_with_previous: [], common_tones_with_next: [], deceptive_resolution: null, secondary_dominant: null,
+});
+
+const verse: Section = {
+  name: 'בית',
+  chords: [chord('Dm'), chord('Gm')],
+  lines: [{ chords: [[4, 'Gm'], [19, 'Dm']], lyrics: 'לקחת את ידי בידך ואמרת לי' }],
+};
+const intro: Section = { name: 'פתיחה', chords: [chord('Am'), chord('D')] };
+
+test('the Play view shows the song as chords over right-to-left lyrics', () => {
+  render(<PlayView sections={[intro, verse]} />);
+  expect(screen.getByRole('heading', { name: 'בית' })).toBeTruthy();
+  const line = screen.getByText('ואמרת לי').closest('[dir]')!;
+  expect(line.getAttribute('dir')).toBe('rtl');
+  // reading (playing) order
+  expect(within(line as HTMLElement).getAllByTestId('play-chord').map(e => e.textContent)).toEqual(['Dm', 'Gm']);
+  // a section without lyrics still shows its chords
+  expect(screen.getByText('Am')).toBeTruthy();
+});
+
+// Live bug (2026-12-02): transposing changed the badges but not the chords
+// written over the lyrics.
+test('transposing moves the chords over the lyrics too', () => {
+  const up = transposeSection(verse, 2);
+  expect(up.lines![0].chords.map(([, s]) => s)).toEqual(['Am', 'Em']);
+});
