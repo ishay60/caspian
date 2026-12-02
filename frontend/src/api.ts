@@ -145,11 +145,7 @@ export async function detectFormat(
 function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = localStorage.getItem('caspian-auth-token');
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  } else {
-    headers['x-user-id'] = 'local';
-  }
+  if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;
 }
 

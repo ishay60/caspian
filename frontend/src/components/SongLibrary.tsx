@@ -15,6 +15,7 @@ import { searchSongs, emptyFilters, type FeatureFilters } from '../lib/songSearc
 import {
   listCloudSongs,
   createCloudSong,
+  updateCloudSong,
   deleteCloudSong,
   touchCloudSong,
   type CloudSong,
@@ -22,10 +23,12 @@ import {
 } from '../api';
 
 interface Props {
-  onLoadSong: (inputText: string) => void;
+  onLoadSong: (song: { inputText: string; sourceUrl?: string }) => void;
   currentTitle?: string;
   currentArtist?: string;
   currentInputText?: string;
+  /** Set when the current song was opened from search. */
+  currentSourceUrl?: string;
   /** Current analysis result — used to save richer metadata. */
   currentAnalysis?: AnalysisResult | null;
 }
@@ -53,6 +56,7 @@ function cloudToSaved(cs: CloudSong): SavedSong {
     keyRoot: cs.key_root,
     keyMode: cs.key_mode,
     inputText: cs.input_text,
+    sourceUrl: (cs.metadata?.source_url as string | undefined) || undefined,
     savedAt: new Date(cs.created_at).getTime(),
     lastOpenedAt: new Date(cs.last_opened_at).getTime(),
     analysisMetadata,
@@ -73,6 +77,7 @@ export function SongLibrary({
   currentTitle,
   currentArtist,
   currentInputText,
+  currentSourceUrl,
   currentAnalysis,
 }: Props) {
   const { t } = useSettings();
@@ -82,12 +87,15 @@ export function SongLibrary({
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<FeatureFilters>(emptyFilters);
 
+  // Signed out, songs stay in this browser; the cloud library is per account.
+  const signedIn = () => Boolean(localStorage.getItem('caspian-auth-token'));
+
   const refresh = useCallback(async () => {
+    if (!signedIn()) { setSongs(getSongs()); return; }
     try {
       const cloud = await listCloudSongs();
       setSongs(cloud.map(cloudToSaved));
     } catch {
-      // Cloud unavailable — fall back to localStorage
       setSongs(getSongs());
     }
   }, []);
@@ -97,16 +105,17 @@ export function SongLibrary({
     if (open) refresh();
   }, [open, refresh]);
 
-  const hasCurrentSong =
-    currentTitle && currentArtist && currentInputText;
+  const hasCurrentSong = Boolean(currentTitle && (currentInputText || currentSourceUrl));
 
   async function handleSave() {
-    if (!currentTitle || !currentArtist || !currentInputText) return;
+    if (!currentTitle || !(currentInputText || currentSourceUrl)) return;
+    const artist = currentArtist ?? '';
+    const inputText = currentInputText ?? '';
 
     // Parse key from the input text (look for "key: Xm" or "key: X" line)
     let keyRoot = '';
     let keyMode = '';
-    const keyMatch = currentInputText.match(
+    const keyMatch = inputText.match(
       /^key:\s*([A-Ga-g][#b]?)\s*(.*)/m,
     );
     if (keyMatch) {
@@ -118,7 +127,7 @@ export function SongLibrary({
         modeRaw === 'natural_minor' ||
         modeRaw === ''
       ) {
-        const fullKeyMatch = currentInputText.match(
+        const fullKeyMatch = inputText.match(
           /^key:\s*([A-Ga-g][#b]?m?)/m,
         );
         if (fullKeyMatch && fullKeyMatch[1].endsWith('m')) {
@@ -140,10 +149,11 @@ export function SongLibrary({
 
     const payload: SaveSongPayload = {
       title: currentTitle,
-      artist: currentArtist,
+      artist,
       key_root: keyRoot,
       key_mode: keyMode,
-      input_text: currentInputText,
+      input_text: inputText,
+      metadata: currentSourceUrl ? { source_url: currentSourceUrl } : undefined,
       analysis_metadata: meta
         ? {
             chord_symbols: meta.chordSymbols,
@@ -158,39 +168,45 @@ export function SongLibrary({
         : undefined,
     };
 
-    try {
-      await createCloudSong(payload);
-    } catch {
-      // Cloud unavailable — save to localStorage as fallback
-      const existing = findExisting(currentTitle, currentArtist);
+    const saveLocally = () => {
+      const existing = findExisting(currentTitle, artist);
       if (existing) deleteSong(existing.id);
-      saveSong({
-        title: currentTitle,
-        artist: currentArtist,
-        keyRoot,
-        keyMode,
-        inputText: currentInputText,
-        analysisMetadata: meta,
-      });
+      saveSong({ title: currentTitle, artist, keyRoot, keyMode, inputText, sourceUrl: currentSourceUrl, analysisMetadata: meta });
+    };
+
+    if (!signedIn()) {
+      saveLocally();
+    } else {
+      try {
+        // Saving the same song again updates it instead of adding a copy.
+        const same = songs.find(s => s.title.trim().toLowerCase() === currentTitle.trim().toLowerCase()
+          && s.artist.trim().toLowerCase() === artist.trim().toLowerCase());
+        if (same) await updateCloudSong(same.id, payload);
+        else await createCloudSong(payload);
+      } catch {
+        saveLocally();
+      }
     }
 
     refresh();
   }
 
   function handleLoad(song: SavedSong) {
-    // Touch cloud (fire-and-forget), fall back to local
-    touchCloudSong(song.id).catch(() => touchSong(song.id));
-    onLoadSong(song.inputText);
+    if (signedIn()) touchCloudSong(song.id).catch(() => touchSong(song.id));
+    else touchSong(song.id);
+    onLoadSong({ inputText: song.inputText, sourceUrl: song.sourceUrl });
     setOpen(false);
   }
 
   async function handleDelete(id: string) {
     if (confirmDeleteId === id) {
-      try {
-        await deleteCloudSong(id);
-      } catch {
-        // Cloud unavailable — delete locally
-        deleteSong(id);
+      if (!signedIn()) deleteSong(id);
+      else {
+        try {
+          await deleteCloudSong(id);
+        } catch {
+          deleteSong(id);
+        }
       }
       setConfirmDeleteId(null);
       refresh();

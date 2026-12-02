@@ -179,14 +179,12 @@ class TestSongsWithAuth:
         assert song["user_id"] == user_id
         assert song["user_id"] != "local"
 
-    def test_songs_without_auth_uses_local(self, client):
-        """Create song without auth, verify it uses 'local' user_id."""
+    def test_songs_without_auth_are_refused(self, client):
+        """Signed-out requests get 401; their songs stay in the browser."""
         create_resp = client.post("/api/songs", json={
             "title": "Local Song",
             "artist": "Local Artist",
             "input_text": "C G Am F",
         })
 
-        assert create_resp.status_code == 201
-        song = create_resp.json()
-        assert song["user_id"] == "local"
+        assert create_resp.status_code == 401

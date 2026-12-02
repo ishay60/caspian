@@ -4,7 +4,7 @@ import { searchSongs, fetchSheet } from '../api';
 import './SongSearch.css';
 
 interface SongSearchProps {
-  onSongSelected?: (analysis: AnalysisResult) => void;
+  onSongSelected?: (analysis: AnalysisResult, sourceUrl: string) => void;
 }
 
 type Source = 'ug' | 'tab4u';
@@ -71,7 +71,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
       const analysis = await fetchSheet(result.url);
 
       if (onSongSelected) {
-        onSongSelected(analysis);
+        onSongSelected(analysis, result.url);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch chord sheet. Please try again.');

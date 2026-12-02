@@ -27,6 +27,8 @@ export interface SavedSong {
   keyRoot: string;
   keyMode: string;
   inputText: string;
+  /** Where a song found by search came from; it reopens from there. */
+  sourceUrl?: string;
   savedAt: number;
   lastOpenedAt: number;
   /** Analysis metadata for search/filter — absent on legacy entries. */
