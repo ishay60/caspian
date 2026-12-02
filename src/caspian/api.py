@@ -595,6 +595,12 @@ async def llm_analyze(
     elif x_openai_api_key:
         user_api_key = x_openai_api_key
         user_provider = "openai"
+    elif not (current_user and current_user.get("tier") == "pro"):
+        # The server's own key is for Pro accounts only.
+        raise HTTPException(
+            status_code=403,
+            detail="Song narratives need a Pro account or your own Anthropic or OpenAI key in Settings.",
+        )
 
     try:
         raw = await generate_llm_analysis(
@@ -1017,18 +1023,13 @@ async def scan_sheet(
     Accepts multipart/form-data with a 'file' field containing the image.
     Pro users can use the server's API key; others must provide their own.
     """
-    # Check for API key: pro users use server key, others need their own
-    api_key = None
-    if current_user and current_user.get("tier") == "pro":
-        api_key = None  # Will use server's ANTHROPIC_API_KEY env var
-    else:
-        api_key = request.headers.get("x-anthropic-api-key")
-        if not api_key:
-            if not os.getenv("ANTHROPIC_API_KEY"):
-                raise HTTPException(
-                    status_code=403,
-                    detail="Sheet scanning requires a Pro account or your own Anthropic API key.",
-                )
+    # Pro accounts use the server's key (api_key=None); everyone else brings their own.
+    api_key = request.headers.get("x-anthropic-api-key") or None
+    if not api_key and not (current_user and current_user.get("tier") == "pro"):
+        raise HTTPException(
+            status_code=403,
+            detail="Sheet scanning needs a Pro account or your own Anthropic key in Settings.",
+        )
 
     # Parse multipart form data
     form = await request.form()

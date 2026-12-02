@@ -22,6 +22,8 @@ from caspian.sources.sheet_scanner import (
 
 
 client = TestClient(app)
+# Signed out, scanning works with your own key (the server key is Pro-only).
+keyed = TestClient(app, headers={"x-anthropic-api-key": "user-key"})
 
 
 # ---------------------------------------------------------------------------
@@ -338,7 +340,7 @@ class TestScanSheetEndpoint:
             new_callable=AsyncMock,
             return_value=MOCK_SCAN_RESULT,
         ), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-server-key"}):
-            resp = client.post(
+            resp = keyed.post(
                 "/api/scan-sheet",
                 files=_make_upload(),
             )
@@ -356,7 +358,7 @@ class TestScanSheetEndpoint:
             "caspian.api.scan_sheet_image",
             new_callable=AsyncMock,
         ), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-server-key"}):
-            resp = client.post("/api/scan-sheet")
+            resp = keyed.post("/api/scan-sheet")
 
         assert resp.status_code == 400
         assert "No file uploaded" in resp.json()["detail"]
@@ -368,7 +370,7 @@ class TestScanSheetEndpoint:
             "caspian.api.scan_sheet_image",
             new_callable=AsyncMock,
         ), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-server-key"}):
-            resp = client.post(
+            resp = keyed.post(
                 "/api/scan-sheet",
                 files=_make_upload(content=large_content),
             )
@@ -382,7 +384,7 @@ class TestScanSheetEndpoint:
             "caspian.api.scan_sheet_image",
             new_callable=AsyncMock,
         ), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-server-key"}):
-            resp = client.post(
+            resp = keyed.post(
                 "/api/scan-sheet",
                 files=_make_upload(
                     filename="sheet.pdf",
@@ -400,7 +402,7 @@ class TestScanSheetEndpoint:
             new_callable=AsyncMock,
             side_effect=SheetScanError("Claude API error: 500"),
         ), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-server-key"}):
-            resp = client.post(
+            resp = keyed.post(
                 "/api/scan-sheet",
                 files=_make_upload(),
             )
@@ -416,7 +418,7 @@ class TestScanSheetEndpoint:
                 new_callable=AsyncMock,
                 return_value=MOCK_SCAN_RESULT,
             ), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-server-key"}):
-                resp = client.post(
+                resp = keyed.post(
                     "/api/scan-sheet",
                     files=_make_upload(content_type=mime),
                 )
@@ -480,7 +482,7 @@ class TestScanSheetEndpoint:
             new_callable=AsyncMock,
             return_value=result_with_metadata,
         ), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-server-key"}):
-            resp = client.post(
+            resp = keyed.post(
                 "/api/scan-sheet",
                 files=_make_upload(),
             )
