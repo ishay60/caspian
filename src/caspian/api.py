@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from fastapi import HTTPException
@@ -245,38 +245,35 @@ class RateLimiter:
         self.requests_per_minute = requests_per_minute
         self.requests: dict[str, list[datetime]] = {}
 
-    async def check_rate_limit(self, request: Request):
-        client_ip = request.client.host if request.client else "unknown"
+    def allow(self, request: Request) -> bool:
+        # Behind Fly's proxy request.client is the proxy; Fly passes the visitor's IP.
+        client_ip = request.headers.get("fly-client-ip") or (request.client.host if request.client else "unknown")
         now = datetime.now()
-
-        if client_ip not in self.requests:
-            self.requests[client_ip] = []
-
-        self.requests[client_ip] = [
-            ts for ts in self.requests[client_ip]
-            if now - ts < timedelta(minutes=1)
-        ]
-
-        if len(self.requests[client_ip]) >= self.requests_per_minute:
-            raise HTTPException(
-                status_code=429,
-                detail="Rate limit exceeded. Please try again later.",
-                headers={"Retry-After": "60"}
-            )
-
-        self.requests[client_ip].append(now)
+        recent = [ts for ts in self.requests.get(client_ip, []) if now - ts < timedelta(minutes=1)]
+        if len(recent) >= self.requests_per_minute:
+            self.requests[client_ip] = recent
+            return False
+        self.requests[client_ip] = [*recent, now]
+        return True
 
 
-_rate_limiter = RateLimiter(requests_per_minute=20)
+# Search-as-you-type asks each source separately, so a person typing makes a few
+# requests per pause. ponytail: in-memory, per machine; fine while Fly runs one.
+_rate_limiter = RateLimiter(requests_per_minute=60)
 
 
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
     """Apply rate limiting to search/fetch API endpoints."""
-    if request.url.path.startswith("/api/search") or request.url.path.startswith("/api/fetch"):
-        await _rate_limiter.check_rate_limit(request)
-    response = await call_next(request)
-    return response
+    path = request.url.path
+    if (path.startswith("/api/search") or path.startswith("/api/fetch")) and not _rate_limiter.allow(request):
+        # An HTTPException raised in middleware becomes a bare 500, so answer directly.
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Too many searches in a minute. Wait a moment and try again."},
+            headers={"Retry-After": "60"},
+        )
+    return await call_next(request)
 
 
 # --- Serialization ---
