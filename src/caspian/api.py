@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from fastapi import HTTPException
 
-from caspian.sources.base import SearchResult
+from caspian.sources.base import SearchResult, rank_results
 from caspian.sources.ultimate_guitar import UltimateGuitarSource
 from caspian.sources.tab4u import Tab4uSource
 from caspian.sources.converter import convert_raw_to_song_input
@@ -827,8 +827,7 @@ async def search_songs(
             except Exception as e:
                 logger.warning(f"Tab4u search failed: {e}")
 
-        results.sort(key=lambda r: r.quality_score(), reverse=True)
-        results = results[:limit]
+        results = rank_results(q, results, limit)
 
         return SearchSongsResponse(
             query=q,

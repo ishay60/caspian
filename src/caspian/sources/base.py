@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from abc import ABC, abstractmethod
 
 from pydantic import BaseModel, Field
@@ -96,3 +98,33 @@ class ChordSheetSource(ABC):
     async def fetch(self, url_or_id: str) -> RawChordSheet:
         """Fetch a specific chord sheet."""
         pass
+
+
+def _words(text: str) -> list[str]:
+    return re.sub(r"[^\w\s]", " ", text).casefold().split()
+
+
+def rank_results(query: str, results: list["SearchResult"], limit: int) -> list["SearchResult"]:
+    """Order search results by how well they match the query, then by rating.
+
+    Exact title match > every query word in title/artist > the rest, so a
+    well-rated loose match can never push the song the user typed off the list.
+    Keeps only the best version of each song per source.
+    """
+    q = _words(query)
+
+    def match(r: "SearchResult") -> int:
+        title = _words(r.title)
+        if title == q:
+            return 2
+        return 1 if all(w in title + _words(r.artist) for w in q) else 0
+
+    ranked = sorted(results, key=lambda r: (match(r), r.quality_score()), reverse=True)
+    seen: set[tuple] = set()
+    best = []
+    for r in ranked:
+        key = (r.source, tuple(_words(r.title)), tuple(_words(r.artist)))
+        if key not in seen:
+            seen.add(key)
+            best.append(r)
+    return best[:limit]

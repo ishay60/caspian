@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { SearchResult, AnalysisResult } from '../types';
 import { searchSongs, fetchSheet } from '../api';
 import './SongSearch.css';
@@ -14,7 +14,6 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const [loading, setLoading] = useState(false);
   const [fetchingSheet, setFetchingSheet] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<'quality' | 'recent'>('quality');
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleSearch = async () => {
@@ -71,20 +70,6 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
       setFetchingSheet(false);
     }
   };
-
-  const sortedResults = useMemo(() => {
-    const sorted = [...results];
-
-    if (sortBy === 'quality') {
-      sorted.sort((a, b) => {
-        const scoreA = a.rating * Math.log(a.rating_count + 1);
-        const scoreB = b.rating * Math.log(b.rating_count + 1);
-        return scoreB - scoreA;
-      });
-    }
-
-    return sorted;
-  }, [results, sortBy]);
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -144,23 +129,16 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
         </div>
       )}
 
-      {!loading && sortedResults.length > 0 && (
+      {!loading && results.length > 0 && (
         <>
           <div className="results-header">
             <p className="results-count">
-              Found {sortedResults.length} result{sortedResults.length !== 1 ? 's' : ''}
+              Found {results.length} result{results.length !== 1 ? 's' : ''}
             </p>
-            <div className="sort-controls">
-              <label>Sort by:</label>
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'quality' | 'recent')}>
-                <option value="quality">Quality Score</option>
-                <option value="recent">Recent</option>
-              </select>
-            </div>
           </div>
 
           <div className="search-results">
-            {sortedResults.map((result, index) => (
+            {results.map((result, index) => (
               <SearchResultItem
                 key={`${result.source}-${result.url}-${index}`}
                 result={result}
@@ -172,7 +150,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
         </>
       )}
 
-      {!loading && !error && query && sortedResults.length === 0 && (
+      {!loading && !error && query && results.length === 0 && (
         <div className="no-results">
           <p>No results found for "{query}"</p>
           <p className="no-results-hint">Try a different search term or source</p>
