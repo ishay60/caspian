@@ -99,6 +99,8 @@ def test_invalid_chord_raises():
     ("Cadd9", ChordQuality.MAJOR),
     ("A7b9", ChordQuality.DOMINANT7),
     ("Csus", ChordQuality.SUSPENDED4),
+    ("AmM7", ChordQuality.MINOR),
+    ("Am(maj7)", ChordQuality.MINOR),
 ])
 def test_extensions_keep_base_quality(symbol, quality):
     assert parse_chord(symbol).quality == quality

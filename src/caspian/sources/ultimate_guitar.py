@@ -3,34 +3,130 @@
 from __future__ import annotations
 
 import asyncio
+import html as html_module
 import json
 import re
 
 import httpx
 
+from ..theory.pitch import note_name, parse_note_name
 from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult
+
+_STORE_RE = re.compile(r'<div\s+class="js-store"\s+data-content="([^"]*)"')
+_CH_RE = re.compile(r"\[ch\](.*?)\[/ch\]")
+_HEADER_RE = re.compile(r"\[(?!/?(?:tab|ch)\])([^\[\]]+)\](.*)")
+_TAB_STAFF_RE = re.compile(r"^[A-Ga-g][#b]?\s*\|.*-")  # e|---0---| tablature
+
+
+def _extract_store(html: str) -> dict:
+    """Return the page data embedded in UG's js-store div."""
+    match = _STORE_RE.search(html)
+    if not match:
+        raise ValueError("Could not find js-store data in page")
+    return json.loads(html_module.unescape(match.group(1)))["store"]["page"]["data"]
+
+
+def parse_search_page(html: str, limit: int = 10) -> list[SearchResult]:
+    """Parse a UG search page, keeping only plain user "Chords" sheets."""
+    results: list[SearchResult] = []
+    for item in _extract_store(html).get("results", []):
+        # Official/Pro entries have type None or "Pro"; tabs/ukulele/etc. other types.
+        if item.get("type") != "Chords" or item.get("marketing_type"):
+            continue
+        results.append(
+            SearchResult(
+                source="ultimate_guitar",
+                title=item["song_name"],
+                artist=item["artist_name"],
+                url=item["tab_url"],
+                rating=float(item.get("rating") or 0.0),
+                rating_count=int(item.get("votes") or 0),
+            )
+        )
+        if len(results) >= limit:
+            break
+    return results
+
+
+def _shape_key(tonality: str, capo: int) -> str | None:
+    """UG's tonality is the sounding key; the chords are capo shapes. Return the shape key."""
+    if not tonality:
+        return None
+    if not capo:
+        return tonality
+    name, pitch = parse_note_name(tonality)
+    return note_name(pitch - capo, prefer_sharp=False) + tonality[len(name):]
+
+
+def parse_tab_page(html: str, url: str) -> RawChordSheet:
+    """Parse a UG tab page into a RawChordSheet."""
+    data = _extract_store(html)
+    tab = data["tab"]
+    tab_view = data["tab_view"]
+    content = tab_view["wiki_tab"]["content"]
+    meta = tab_view.get("meta") or {}
+    return RawChordSheet(
+        title=tab["song_name"],
+        artist=tab["artist_name"],
+        key=_shape_key(tab.get("tonality_name") or "", int(meta.get("capo") or 0)),
+        sections=parse_ug_content(content),
+        source_url=url,
+        raw_text=content,
+    )
+
+
+def parse_ug_content(content: str) -> list[RawSection]:
+    """Split UG wiki_tab markup into sections of "chords | lyrics" lines.
+
+    Only text inside [ch]...[/ch] is a chord, so lyrics, chord-diagram legends and
+    tablature can never be mistaken for chords. Every emitted line contains "|" so the
+    converter reads the left side as chords and the right side as lyrics.
+    """
+    sections: list[RawSection] = []
+    current: RawSection | None = None
+    lines = content.replace("\r\n", "\n").replace("[tab]", "").replace("[/tab]", "").split("\n")
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        header = _HEADER_RE.fullmatch(line.strip())
+        if header:
+            current = RawSection(name=header.group(1).strip())
+            sections.append(current)
+            line = header.group(2)
+
+        chords = [c.strip() for c in _CH_RE.findall(line) if c.strip()]
+        if not chords:
+            continue  # free text, lyrics without chords, legends, tablature
+
+        lyrics = ""
+        nxt = lines[i].strip() if i < len(lines) else ""
+        if nxt and "[ch]" not in nxt and not _HEADER_RE.fullmatch(nxt) and not _TAB_STAFF_RE.match(nxt):
+            lyrics = nxt.replace("|", " ")
+            i += 1
+
+        if current is None:
+            current = RawSection(name="Tab")
+            sections.append(current)
+        current.lines.append(f"{' '.join(chords)} | {lyrics}".rstrip())
+
+    return sections
 
 
 class UltimateGuitarSource(ChordSheetSource):
-    """Ultimate Guitar chord sheet source.
-
-    Fetches chord sheets from ultimate-guitar.com using HTML scraping.
-    """
+    """Ultimate Guitar chord sheet source (scrapes the js-store JSON embedded in pages)."""
 
     def __init__(self):
         self.base_url = "https://www.ultimate-guitar.com"
         self.client = httpx.AsyncClient(
             headers={
-                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
                 "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
                 "Accept-Language": "en-US,en;q=0.5",
-                "Accept-Encoding": "gzip, deflate, br",
-                "DNT": "1",
-                "Connection": "keep-alive",
-                "Upgrade-Insecure-Requests": "1",
-                "Sec-Fetch-Dest": "document",
-                "Sec-Fetch-Mode": "navigate",
-                "Sec-Fetch-Site": "none",
+                # No "br": UG serves brotli when offered, and httpx can't decode it
+                # without the optional brotli package, which silently broke parsing.
+                "Accept-Encoding": "gzip, deflate",
             },
             timeout=30.0,
             follow_redirects=True,
@@ -50,135 +146,29 @@ class UltimateGuitarSource(ChordSheetSource):
             raise ValueError("Search query cannot be empty")
 
         await self._rate_limit()
-
-        search_url = f"{self.base_url}/search.php"
-        params = {
-            "search_type": "title",
-            "value": query.strip(),
-            "type": "300",  # chords
-        }
-
-        try:
-            response = await self.client.get(search_url, params=params)
-            response.raise_for_status()
-
-            results: list[SearchResult] = []
-            html = response.text
-
-            store_match = re.search(
-                r'<div\s+class="js-store"\s+data-content="([^"]+)"', html
-            )
-            if store_match:
-                import html as html_module
-
-                data_content = html_module.unescape(store_match.group(1))
-                try:
-                    data = json.loads(data_content)
-                    if "store" in data and "page" in data["store"]:
-                        page_data = data["store"]["page"]
-                        if "data" in page_data and "results" in page_data["data"]:
-                            for item in page_data["data"]["results"][:limit]:
-                                tab_url = item.get("tab_url", "")
-                                if not tab_url:
-                                    continue
-
-                                results.append(
-                                    SearchResult(
-                                        source="ultimate_guitar",
-                                        title=item.get("song_name", "Unknown"),
-                                        artist=item.get("artist_name", "Unknown"),
-                                        url=tab_url,
-                                        rating=float(item.get("rating", 0.0)),
-                                        rating_count=int(item.get("votes", 0)),
-                                        has_bars=True,
-                                    )
-                                )
-                except json.JSONDecodeError:
-                    pass
-
-            return results
-
-        except httpx.HTTPError as e:
-            raise httpx.HTTPError(f"UG search failed: {e}") from e
+        response = await self.client.get(
+            f"{self.base_url}/search.php",
+            params={"search_type": "title", "value": query.strip(), "type": "300"},
+        )
+        response.raise_for_status()
+        return parse_search_page(response.text, limit)
 
     async def fetch(self, url_or_id: str) -> RawChordSheet:
-        await self._rate_limit()
-
-        url = url_or_id
-        if not url:
+        if not url_or_id:
             raise ValueError("Invalid URL or tab ID")
 
+        await self._rate_limit()
         try:
-            response = await self.client.get(url)
+            response = await self.client.get(url_or_id)
             response.raise_for_status()
-
-            html = response.text
-
-            store_match = re.search(
-                r'<div\s+class="js-store"\s+data-content="([^"]+)"', html
-            )
-            if not store_match:
-                raise ValueError("Could not find tab data in page")
-
-            import html as html_module
-
-            data_content = html_module.unescape(store_match.group(1))
-            data = json.loads(data_content)
-
-            if "store" not in data or "page" not in data["store"]:
-                raise ValueError("Invalid tab data structure")
-
-            page_data = data["store"]["page"]
-            if "data" not in page_data or "tab_view" not in page_data["data"]:
-                raise ValueError("Tab view data not found")
-
-            tab_data = page_data["data"]["tab_view"]
-            title = tab_data.get("song_name", "Unknown")
-            artist = tab_data.get("artist_name", "Unknown")
-            key = tab_data.get("tonality_name")
-            content = tab_data.get("wiki_tab", {}).get("content", "")
-
-            sections = self._parse_ug_content(content)
-
-            return RawChordSheet(
-                title=title,
-                artist=artist,
-                key=key,
-                sections=sections,
-                source_url=url,
-                raw_text=content,
-            )
-
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 404:
-                raise ValueError(f"Tab not found: {url}") from e
+                raise ValueError(f"Tab not found: {url_or_id}") from e
             raise
-        except (json.JSONDecodeError, KeyError) as e:
+        try:
+            return parse_tab_page(response.text, url_or_id)
+        except (json.JSONDecodeError, KeyError, TypeError) as e:
             raise ValueError(f"Failed to parse tab data: {e}") from e
-
-    def _parse_ug_content(self, content: str) -> list[RawSection]:
-        sections: list[RawSection] = []
-        current_section: RawSection | None = None
-
-        for line in content.split("\n"):
-            section_match = re.match(r"^\[([^\]]+)\]", line.strip())
-            if section_match:
-                if current_section:
-                    sections.append(current_section)
-                current_section = RawSection(name=section_match.group(1))
-            elif current_section is not None:
-                if line.strip():
-                    current_section.lines.append(line.rstrip())
-            else:
-                if line.strip():
-                    if not current_section:
-                        current_section = RawSection(name="Tab")
-                    current_section.lines.append(line.rstrip())
-
-        if current_section:
-            sections.append(current_section)
-
-        return sections
 
     async def close(self):
         await self.client.aclose()
