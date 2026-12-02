@@ -11,7 +11,6 @@ from __future__ import annotations
 from caspian.models.chord import Chord, ChordQuality
 from caspian.models.key import Key
 from caspian.theory.pitch import note_name
-from caspian.theory.scales import degree_of
 
 _DOMINANT_QUALITIES = frozenset({
     ChordQuality.MAJOR,
@@ -28,12 +27,15 @@ def detect_deceptive_resolution(
 
     Only checks chords that function as dominants:
     - V or V7 of the key
-    - Secondary dominants (major/dom7 whose root is a 5th above a diatonic chord)
-    - Chords with dominant 7th quality
+    - Chords with dominant 7th quality (incl. secondary dominants V7/x)
 
     Returns a description string or None.
     """
     if next_chord is None:
+        return None
+
+    # A repeated chord hasn't resolved anywhere yet.
+    if next_chord.root == chord.root and next_chord.quality == chord.quality:
         return None
 
     if chord.quality not in _DOMINANT_QUALITIES:
@@ -67,9 +69,7 @@ def _is_dominant_function(chord: Chord, key: Key) -> bool:
     if chord.root == v_root and chord.quality == ChordQuality.MAJOR:
         return True
 
-    # Secondary dominant: major chord whose root is 5th above some diatonic root
-    target_root = (chord.root + 5) % 12
-    if degree_of(target_root, key) is not None and chord.quality == ChordQuality.MAJOR:
-        return True
-
+    # A plain major triad elsewhere (I/IV in major, III/VI/VII in minor, a
+    # Dorian IV, a chromatic triad) is not heard as a dominant unless it
+    # actually resolves down a 5th, so it can't resolve "deceptively".
     return False
