@@ -11,6 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from caspian.api import app
+from caspian.auth.middleware import get_current_user
 from caspian.db.repository import JsonFileSongRepository
 
 
@@ -18,8 +19,12 @@ from caspian.db.repository import JsonFileSongRepository
 def client(tmp_path):
     """Create a test client with a temp-dir-backed song repository."""
     temp_repo = JsonFileSongRepository(base_dir=tmp_path / "songs")
-    with patch("caspian.api.song_repo", temp_repo):
-        yield TestClient(app)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "u1", "email": "u1@test", "tier": "free"}
+    try:
+        with patch("caspian.api.song_repo", temp_repo):
+            yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
 
 
 class TestListSongs:
@@ -92,7 +97,7 @@ class TestCreateSong:
         assert data["key_root"] == "Am"
         assert data["key_mode"] == "natural_minor"
         assert data["input_text"] == "Am Dm E Am"
-        assert data["user_id"] == "local"
+        assert data["user_id"] == "u1"
         assert data["created_at"]
         assert data["updated_at"]
         assert data["last_opened_at"]
