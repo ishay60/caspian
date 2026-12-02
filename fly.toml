@@ -24,3 +24,8 @@ primary_region = 'fra'
   memory = '256mb'
   cpus = 1
   memory_mb = 256
+
+# Users and saved songs live in /app/.data (JSON files); keep them across deploys.
+[mounts]
+  source = 'caspian_data'
+  destination = '/app/.data'
