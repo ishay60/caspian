@@ -13,6 +13,25 @@ export function LeadSheetLine({ line, chords, size = 'play' }: {
     return ca ? getChordColor(ca) : 'var(--color-text)';
   };
   const big = size === 'play';
+  const chordStyle = { fontSize: big ? '1.1rem' : '0.95rem', lineHeight: 1.3 };
+  const lyricStyle = {
+    fontSize: big ? '1.35rem' : '1rem',
+    lineHeight: 1.4,
+    color: big ? 'var(--color-text)' : 'var(--color-text-secondary)',
+  };
+  if (line.aligned === false) {
+    // No word positions in the source: the chords in playing order, then the line.
+    return (
+      <div dir={HEBREW.test(line.lyrics) ? 'rtl' : 'ltr'}>
+        <div className="flex flex-wrap gap-x-[1.2ch] font-bold">
+          {line.chords.map(([, sym], i) => (
+            <span key={i} data-testid="play-chord" dir="ltr" style={{ ...chordStyle, color: color(sym) }}>{sym}</span>
+          ))}
+        </div>
+        {line.lyrics && <div style={lyricStyle}>{line.lyrics}</div>}
+      </div>
+    );
+  }
   return (
     <div
       dir={HEBREW.test(line.lyrics) ? 'rtl' : 'ltr'}
