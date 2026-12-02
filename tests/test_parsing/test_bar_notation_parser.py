@@ -342,3 +342,10 @@ class TestRepeatMarkers:
         """Test detection of bar line with repeat end marker."""
         parser = BarNotationParser()
         assert parser.is_bar_notation_line("| Am | F | C | G :|")
+
+
+def test_bar_with_parenthesized_extension_is_parsed():
+    from caspian.parsing.bar_notation_parser import BarNotationParser
+    song = BarNotationParser().parse("| G9/B | C7(b9) | F |")
+    symbols = [c.symbol for s in song.sections for b in s.bars for c in b.content.chords]
+    assert symbols == ["G9/B", "C7(b9)", "F"]

@@ -6,29 +6,51 @@ Uses a priority-ordered suffix list to resolve ambiguity (e.g. Am7 = minor7, not
 
 from __future__ import annotations
 
+import re
+
 from caspian.models.chord import Chord, ChordQuality, QUALITY_INTERVALS
 from caspian.parsing.tab4u_normalize import normalize_chord_symbol
 from caspian.theory.pitch import parse_note_name
 
 # Priority-ordered suffix → ChordQuality mapping.
 # Longer/more specific patterns first to avoid ambiguous matches.
+# Matched as a prefix of the suffix; whatever follows must match _EXTENSIONS.
 _SUFFIX_PRIORITY: list[tuple[str, ChordQuality]] = [
     ("m7b5", ChordQuality.HALF_DIMINISHED),
+    ("ø", ChordQuality.HALF_DIMINISHED),
     ("maj7", ChordQuality.MAJOR7),
+    ("maj9", ChordQuality.MAJOR7),
+    ("maj13", ChordQuality.MAJOR7),
+    ("maj", ChordQuality.MAJOR),
+    ("min7", ChordQuality.MINOR7),
+    ("min", ChordQuality.MINOR),
     ("dim7", ChordQuality.DIMINISHED7),
     ("dim", ChordQuality.DIMINISHED),
     ("aug", ChordQuality.AUGMENTED),
     ("7sus4", ChordQuality.DOMINANT7SUS4),
     ("sus4", ChordQuality.SUSPENDED4),
+    ("7sus", ChordQuality.DOMINANT7SUS4),
     ("sus2", ChordQuality.SUSPENDED2),
+    ("sus", ChordQuality.SUSPENDED4),
+    ("°", ChordQuality.DIMINISHED),
     ("m7", ChordQuality.MINOR7),
+    ("m9", ChordQuality.MINOR7),
+    ("m11", ChordQuality.MINOR7),
+    ("m13", ChordQuality.MINOR7),
     ("m6", ChordQuality.MINOR6),
     ("m", ChordQuality.MINOR),
     ("7", ChordQuality.DOMINANT7),
+    ("9", ChordQuality.DOMINANT7),
+    ("11", ChordQuality.DOMINANT7),
+    ("13", ChordQuality.DOMINANT7),
     ("6", ChordQuality.MAJOR6),
     ("+", ChordQuality.AUGMENTED),
     ("M7", ChordQuality.MAJOR7),
+    ("", ChordQuality.MAJOR),
 ]
+
+# Extensions/alterations allowed after the quality: add9, b9, #11, 5, alt.
+_EXTENSIONS = re.compile(r"(?:add\d+|[b#]\d+|\d+|alt)*")
 
 
 def parse_chord(symbol: str) -> Chord:
@@ -63,12 +85,15 @@ def parse_chord(symbol: str) -> Chord:
     root_name, root_pitch = parse_note_name(main)
     suffix = main[len(root_name):]
 
-    # Step 3: Match quality from priority-ordered suffix list
-    quality = ChordQuality.MAJOR  # default
+    # Step 3: Match quality prefix; the rest must be extensions.
+    # Parenthesized extensions read the same as bare ones: "7(b9,#11)" == "7b9#11".
+    flat = re.sub(r"[(),]", "", suffix)
     for sfx, q in _SUFFIX_PRIORITY:
-        if suffix == sfx:
+        if flat.startswith(sfx) and _EXTENSIONS.fullmatch(flat[len(sfx):]):
             quality = q
             break
+    else:
+        raise ValueError(f"Unrecognized chord suffix {suffix!r} in {original!r}")
 
     # Step 4: Compute pitches
     intervals = QUALITY_INTERVALS[quality]
