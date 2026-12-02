@@ -15,9 +15,12 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const [fetchingSheet, setFetchingSheet] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestSearchRef = useRef(0);
 
-  const handleSearch = async () => {
-    if (!query.trim()) {
+  // Takes the text explicitly: the debounced call would otherwise read `query`
+  // from the previous render, one keystroke behind.
+  const handleSearch = async (text: string = query) => {
+    if (!text.trim()) {
       setResults([]);
       return;
     }
@@ -25,14 +28,17 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
     setLoading(true);
     setError(null);
 
+    const searchId = ++latestSearchRef.current;
     try {
-      const response = await searchSongs(query, source);
+      const response = await searchSongs(text, source);
+      if (searchId !== latestSearchRef.current) return; // a newer search owns the results
       setResults(response.results);
     } catch (err) {
+      if (searchId !== latestSearchRef.current) return;
       setError(err instanceof Error ? err.message : 'Search failed. Please try again.');
       setResults([]);
     } finally {
-      setLoading(false);
+      if (searchId === latestSearchRef.current) setLoading(false);
     }
   };
 
@@ -47,7 +53,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
     // Set new timeout for debounced search
     if (value.trim()) {
       searchTimeoutRef.current = setTimeout(() => {
-        handleSearch();
+        handleSearch(value);
       }, 500);
     } else {
       setResults([]);
@@ -88,7 +94,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
           placeholder="Search for songs..."
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
-          onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+          onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           disabled={fetchingSheet}
         />
 
@@ -102,7 +108,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
           <option value="tab4u">Tab4u (Hebrew)</option>
         </select>
 
-        <button onClick={handleSearch} disabled={loading || fetchingSheet || !query.trim()}>
+        <button onClick={() => handleSearch()} disabled={loading || fetchingSheet || !query.trim()}>
           {loading ? 'Searching...' : 'Search'}
         </button>
       </div>
