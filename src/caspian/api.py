@@ -459,7 +459,7 @@ def detect_format(req: DetectFormatRequest):
             for section in song_input.sections:
                 first_chords = []
                 if section.chords:
-                    first_chords = section.chords[:5]  # First 5 chords
+                    first_chords = [c.symbol for c in section.chords[:5]]
                 elif section.bars:
                     # Extract chords from bars
                     for bar in section.bars[:3]:  # First 3 bars
@@ -482,7 +482,7 @@ def detect_format(req: DetectFormatRequest):
                 ))
 
             preview = FormatPreview(
-                key=f"{song_input.key.root_name}{song_input.key.mode}" if song_input.key else None,
+                key=song_input.key or None,
                 title=song_input.title or None,
                 artist=song_input.artist or None,
                 sections=sections,
