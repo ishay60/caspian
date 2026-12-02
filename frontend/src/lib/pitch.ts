@@ -9,7 +9,7 @@
 export function detectPitch(
   buf: Float32Array,
   sampleRate: number,
-  minHz = 60,
+  minHz = 50,
   maxHz = 1200,
   threshold = 0.15,
 ): number | null {
@@ -40,8 +40,11 @@ export function detectPitch(
       while (tau + 1 <= tauMax && d[tau + 1] < d[tau]) tau++; // bottom of the dip
       const a = d[tau - 1], b = d[tau], c = d[tau + 1];
       const denom = a - 2 * b + c;
-      const shift = denom !== 0 ? (a - c) / (2 * denom) : 0;
-      return sampleRate / (tau + shift);
+      // Clamp: at the edge of the search range the dip may not be a true
+      // minimum, and an unbounded shift can even make the lag negative.
+      const shift = denom !== 0 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * denom))) : 0;
+      const hz = sampleRate / (tau + shift);
+      return hz >= minHz && hz <= maxHz ? hz : null;
     }
   }
   return null;
