@@ -1,36 +1,48 @@
-"""Tab4u chord sheet source adapter."""
+"""Tab4u chord sheet source adapter.
+
+Song page layout (2026): ``#songContentTPL`` holds ``<table>`` blocks separated
+by ``<br>``. Each row is one ``<td>``:
+
+- ``td.chords``    chord row over Hebrew lyrics (rendered LTR, right-aligned)
+- ``td.chords_en`` chord row over English lyrics (LTR, left-aligned)
+- ``td.song``      a lyrics row, a section header ("פזמון:", "Chorus:"),
+                   or a fingering legend ("C9: x32030")
+- ``td.tabs``      tablature
+
+Chord rows are emitted verbatim (``&nbsp;`` → space) so chord columns match the
+page; the converter applies the RTL rule for rows paired with Hebrew lyrics.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import re
+from urllib.parse import urljoin
 
 import httpx
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
-from ..parsing.tab4u_normalize import normalize_chord_symbol
+from ..parsing.section_detector import detect_section
 from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult
 
+BASE_URL = "https://www.tab4u.com"
 
-# Hebrew section markers
-_SECTION_MARKERS = {
-    "פזמון": "Chorus",
-    "בית": "Verse",
-    "גשר": "Bridge",
-    "אינטרו": "Intro",
-    "סולו": "Solo",
-    "אאוטרו": "Outro",
-}
+# Fingering legend shown above some songs, e.g. "F6: 131231", "C9: x32030"
+_CHORD_DEF = re.compile(r"^[A-G]\S*:\s*[0-9xX]{4,}$")
 
 
 class Tab4uSource(ChordSheetSource):
     """Tab4u.com chord sheet source."""
 
     def __init__(self):
-        self.base_url = "https://www.tab4u.com"
+        self.base_url = BASE_URL
         self.client = httpx.AsyncClient(
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; Caspian/1.0)",
+                "User-Agent": (
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/131.0.0.0 Safari/537.36"
+                ),
             },
             timeout=30.0,
             follow_redirects=True,
@@ -51,51 +63,16 @@ class Tab4uSource(ChordSheetSource):
 
         await self._rate_limit()
 
-        search_url = f"{self.base_url}/tabs/search"
-        params = {"q": query.strip()}
-
         try:
-            response = await self.client.get(search_url, params=params)
+            response = await self.client.get(
+                f"{self.base_url}/resultsSimple",
+                params={"tab": "songs", "q": query.strip()},
+            )
             response.raise_for_status()
-
-            soup = BeautifulSoup(response.text, "lxml")
-            results: list[SearchResult] = []
-
-            result_items = soup.select(".search-result, .song-item, .result-item")
-
-            for item in result_items[:limit]:
-                title_elem = item.select_one(".title, .song-title, h3, a")
-                artist_elem = item.select_one(".artist, .artist-name, .subtitle")
-                link_elem = item.select_one("a")
-
-                if not title_elem or not link_elem:
-                    continue
-
-                title = title_elem.get_text(strip=True)
-                artist = artist_elem.get_text(strip=True) if artist_elem else "Unknown"
-                href = link_elem.get("href", "")
-
-                if href.startswith("/"):
-                    url = self.base_url + href
-                else:
-                    url = href
-
-                results.append(
-                    SearchResult(
-                        source="tab4u",
-                        title=title,
-                        artist=artist,
-                        url=url,
-                        rating=0.0,
-                        rating_count=0,
-                        has_bars=True,
-                    )
-                )
-
-            return results
-
         except httpx.HTTPError as e:
             raise httpx.HTTPError(f"Tab4u search failed: {e}") from e
+
+        return parse_search_results(response.text, str(response.url), limit)
 
     async def fetch(self, url: str) -> RawChordSheet:
         if not url or not url.strip():
@@ -106,133 +83,123 @@ class Tab4uSource(ChordSheetSource):
         try:
             response = await self.client.get(url)
             response.raise_for_status()
-
-            soup = BeautifulSoup(response.text, "lxml")
-            title = _extract_title(soup)
-            artist = _extract_artist(soup)
-            key = _extract_key(soup)
-            content = _extract_content(soup)
-            sections = _parse_content(content)
-
-            return RawChordSheet(
-                title=title,
-                artist=artist,
-                key=key,
-                sections=sections,
-                source_url=url,
-                raw_text=content,
-            )
-
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 404:
                 raise ValueError(f"Song not found: {url}") from e
             raise
-        except Exception as e:
-            raise ValueError(f"Failed to parse Tab4u page: {e}") from e
+
+        return parse_song_page(response.text, url)
 
     async def close(self):
         await self.client.aclose()
 
 
-def _extract_title(soup: BeautifulSoup) -> str:
-    for selector in ["h1.song-title", "h1.title", ".song-header h1", "h1",
-                     'meta[property="og:title"]']:
-        elem = soup.select_one(selector)
-        if elem:
-            if elem.name == "meta":
-                return elem.get("content", "Unknown")
-            text = elem.get_text(strip=True)
-            if text:
-                return text
-    return "Unknown"
-
-
-def _extract_artist(soup: BeautifulSoup) -> str:
-    for selector in [".artist-name", ".artist", "h2.artist",
-                     ".song-header .artist", 'meta[property="music:musician"]']:
-        elem = soup.select_one(selector)
-        if elem:
-            if elem.name == "meta":
-                return elem.get("content", "Unknown")
-            text = elem.get_text(strip=True)
-            if text:
-                return text
-    return "Unknown"
-
-
-def _extract_key(soup: BeautifulSoup) -> str | None:
-    for selector in [".song-key", ".key", ".tonality", ".song-info"]:
-        elem = soup.select_one(selector)
-        if elem:
-            text = elem.get_text(strip=True)
-            key_match = re.search(
-                r"(?:Key:?|סולם:?)\s*([A-G][#b]?m?)", text, re.IGNORECASE
+def parse_search_results(html: str, page_url: str, limit: int = 10) -> list[SearchResult]:
+    """Parse a ``/resultsSimple?tab=songs`` page."""
+    soup = BeautifulSoup(html, "lxml")
+    results: list[SearchResult] = []
+    for link in soup.select("a.ruSongLink"):
+        title = link.select_one(".sNameI19")
+        artist = link.select_one(".aNameI19")
+        if not title or not link.get("href"):
+            continue
+        results.append(
+            SearchResult(
+                source="tab4u",
+                # Tab4u renders "Title /" before the artist name
+                title=title.get_text(strip=True).removesuffix("/").strip(),
+                artist=artist.get_text(strip=True) if artist else "Unknown",
+                url=urljoin(page_url, link["href"]),
+                has_bars=False,
             )
-            if key_match:
-                return key_match.group(1)
-    return None
+        )
+        if len(results) >= limit:
+            break
+    return results
 
 
-def _extract_content(soup: BeautifulSoup) -> str:
-    for selector in [".song-content", ".tab-content", ".chord-sheet",
-                     "pre.tab", "#song-content"]:
-        elem = soup.select_one(selector)
-        if elem:
-            return elem.get_text("\n", strip=False)
+def parse_song_page(html: str, url: str) -> RawChordSheet:
+    """Parse a Tab4u song page into a RawChordSheet."""
+    soup = BeautifulSoup(html, "lxml")
+    content = soup.select_one("#songContentTPL")
+    if content is None:
+        raise ValueError(f"Failed to parse Tab4u page (no song content): {url}")
 
-    pre_tags = soup.find_all("pre")
-    if pre_tags:
-        return "\n\n".join(pre.get_text(strip=False) for pre in pre_tags)
-    return ""
+    # <h1>אקורדים לשיר {title} של <a class="artistTitle">{artist}</a></h1>
+    h1 = soup.select_one("h1")
+    artist_el = h1.select_one("a.artistTitle") if h1 else None
+    artist = artist_el.get_text(strip=True) if artist_el else "Unknown"
+    title = h1.get_text(" ", strip=True) if h1 else "Unknown"
+    title = title.removeprefix("אקורדים לשיר ").removesuffix(f" של {artist}").strip()
 
-
-def _detect_section_marker(line: str) -> str | None:
-    line = line.strip()
-
-    english_match = re.match(r"^\[([^\]]+)\]$", line)
-    if english_match:
-        return english_match.group(1)
-
-    for hebrew, english in _SECTION_MARKERS.items():
-        if line.startswith(hebrew):
-            number_match = re.search(r"\d+", line)
-            if number_match:
-                return f"{english} {number_match.group()}"
-            return english
-    return None
+    sections = _parse_blocks(_blocks(content))
+    return RawChordSheet(
+        title=title,
+        artist=artist,
+        key=None,  # Tab4u does not state the key
+        sections=sections,
+        source_url=url,
+        raw_text="\n".join(line for s in sections for line in s.lines),
+    )
 
 
-def _normalize_line(line: str) -> str:
-    chord_pattern = r"\b[A-G][#b]?(?:m|maj|min|dim|aug|sus)?(?:\d+|add\d+)*(?:/[A-G][#b]?)?\b"
+def _blocks(content: Tag) -> list[list[tuple[str, str]]]:
+    """Group rows into visual blocks (tables between <br> tags)."""
+    blocks: list[list[tuple[str, str]]] = [[]]
+    for child in content.children:
+        if not isinstance(child, Tag):
+            continue
+        if child.name == "br":
+            blocks.append([])
+        elif child.name == "table":
+            blocks[-1].extend(r for td in child.select("td") if (r := _row(td)))
+    return [b for b in blocks if b]
 
-    def normalize_match(match):
-        return normalize_chord_symbol(match.group(0))
 
-    return re.sub(chord_pattern, normalize_match, line)
+def _row(td: Tag) -> tuple[str, str] | None:
+    """Classify a row as ("chords" | "lyrics" | "header", text), or None to skip."""
+    classes = td.get("class") or []
+    # Collapsible HTML whitespace goes; &nbsp; padding is layout, keep it as spaces
+    text = td.get_text().strip(" \t\r\n").replace("\xa0", " ")
+    stripped = text.strip()
+    if not stripped:
+        return None
+    if "chords" in classes or "chords_en" in classes:
+        return ("chords", text)
+    if "song" not in classes or _CHORD_DEF.match(stripped):
+        return None  # tablature, fingering legend
+    # ponytail: a short lyric line ending in ":" reads as a header; Tab4u has no header markup
+    if detect_section(stripped) or (stripped.endswith(":") and len(stripped.split()) <= 3):
+        return ("header", stripped.rstrip(":").strip())
+    return ("lyrics", text)
 
 
-def _parse_content(content: str) -> list[RawSection]:
+def _parse_blocks(blocks: list[list[tuple[str, str]]]) -> list[RawSection]:
+    """Split blocks into sections.
+
+    A header opens a section named exactly as on the page. A block without a
+    header continues the current section if that section is still empty (header
+    in its own block, e.g. "Chorus:") or if both are instrumental (e.g. a solo
+    spread over several blocks); otherwise it opens an unnamed section, because
+    Tab4u does not label it.
+    """
     sections: list[RawSection] = []
-    current_section: RawSection | None = None
-    current_lines: list[str] = []
+    current: RawSection | None = None
+    has_lyrics = False
 
-    for line in content.split("\n"):
-        section_name = _detect_section_marker(line)
-        if section_name:
-            if current_section and current_lines:
-                current_section.lines.extend(current_lines)
-                sections.append(current_section)
-                current_lines = []
-            current_section = RawSection(name=section_name)
-        else:
-            if line.strip():
-                current_lines.append(_normalize_line(line))
-
-    if current_section and current_lines:
-        current_section.lines.extend(current_lines)
-        sections.append(current_section)
-
-    if not sections and current_lines:
-        sections.append(RawSection(name="Song", lines=current_lines))
+    for rows in blocks:
+        block_has_lyrics = any(kind == "lyrics" for kind, _ in rows)
+        if rows[0][0] != "header" and (
+            current is None or (current.lines and (has_lyrics or block_has_lyrics))
+        ):
+            current, has_lyrics = RawSection(name=""), False
+            sections.append(current)
+        for kind, text in rows:
+            if kind == "header":
+                current, has_lyrics = RawSection(name=text), False
+                sections.append(current)
+            else:
+                current.lines.append(text)
+                has_lyrics = has_lyrics or kind == "lyrics"
 
     return sections

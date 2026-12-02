@@ -19,12 +19,21 @@ from ..parsing.tab4u_normalize import normalize_chord_symbol
 from .base import RawChordSheet, RawSection
 
 _CHORD_PATTERN = re.compile(r"[A-G][#b]?(?:[a-zA-Z0-9+#/ø°]|\([^()\s]*\))*")
+_REPEAT_PATTERN = re.compile(r"\(?[xX]\d+\)?")  # "x4" after a chord row
 _BAR_LINE_PATTERN = re.compile(r"\|[\s\w#b/+\-]+\|")
 _BAR_SPLIT_PATTERN = re.compile(r"\|")
 
 
 class ConversionError(Exception):
     pass
+
+
+def _is_chord_line(line: str) -> bool:
+    """True if every token is a chord symbol or a repeat marker (not lyrics)."""
+    tokens = line.split()
+    return bool(tokens) and all(
+        _CHORD_PATTERN.fullmatch(t) or _REPEAT_PATTERN.fullmatch(t) for t in tokens
+    )
 
 
 def convert_raw_to_song_input(raw: RawChordSheet) -> SongInput:
@@ -199,14 +208,24 @@ def _parse_legacy_chords(
             for symbol in chord_symbols:
                 chords.append(ChordInput(symbol=symbol, lyrics=lyrics_part))
         else:
+            # tab4u rows are plain text: a lyrics line ("And in my hour...")
+            # must not contribute chord-shaped words
+            if is_tab4u and not _is_chord_line(line):
+                i += 1
+                continue
             chord_symbols = _CHORD_PATTERN.findall(line)
             if not chord_symbols:
                 i += 1
                 continue
+            if is_tab4u:
+                chord_symbols = [normalize_chord_symbol(sym) for sym in chord_symbols]
 
             if i + 1 < len(lines):
                 next_line = lines[i + 1].strip()
-                if next_line and has_hebrew(next_line):
+                if next_line and (
+                    has_hebrew(next_line)
+                    or (is_tab4u and not _is_chord_line(next_line))
+                ):
                     chords_with_pos = [
                         (m.start(), m.group())
                         for m in _CHORD_PATTERN.finditer(lines[i])
@@ -221,21 +240,14 @@ def _parse_legacy_chords(
                         ChordLyricsLine(chords=chords_with_pos, lyrics=next_line)
                     )
 
-                    if section_type != "instrumental":
+                    if section_type != "instrumental" and has_hebrew(next_line):
                         chord_symbols = list(reversed(chord_symbols))
-                    elif is_tab4u:
-                        chord_symbols = [
-                            normalize_chord_symbol(sym) for sym in chord_symbols
-                        ]
 
                     for symbol in chord_symbols:
                         chords.append(ChordInput(symbol=symbol, lyrics=next_line))
 
                     i += 2
                     continue
-
-            if is_tab4u:
-                chord_symbols = [normalize_chord_symbol(sym) for sym in chord_symbols]
 
             if section_type != "instrumental" and has_hebrew(line):
                 chord_symbols = list(reversed(chord_symbols))
