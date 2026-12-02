@@ -283,6 +283,14 @@ def _detect_harmonic_rhythm(bar: Bar) -> str:
     return "static"
 
 
+def _is_minor_key_dominant(chord: Chord, key: Key) -> bool:
+    return (
+        key.mode == "natural_minor"
+        and chord.root == (key.root + 7) % 12
+        and chord.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
+    )
+
+
 def _analyze_chord(
     chord: Chord,
     prev: Chord | None,
@@ -295,8 +303,16 @@ def _analyze_chord(
     # Roman numeral
     analysis.roman_numeral = assign_roman_numeral(chord, key)
 
-    # Diatonic check
-    analysis.is_diatonic = is_diatonic(chord, key)
+    # Diatonic check. The major V (V7) of a minor key is its own dominant: the
+    # raised 7th of harmonic minor, not a secondary dominant or a borrowing.
+    minor_dominant = _is_minor_key_dominant(chord, key)
+    analysis.is_diatonic = is_diatonic(chord, key) or minor_dominant
+    if minor_dominant:
+        analysis.interpretations.append(AnalysisInterpretation(
+            type="dominant",
+            detail="The key's dominant, with the raised 7th of harmonic minor",
+            confidence=0.95,
+        ))
 
     # If not diatonic, check which parallel scales it belongs to
     if not analysis.is_diatonic:
@@ -322,7 +338,7 @@ def _analyze_chord(
         analysis.common_tones_with_next = sorted(ct)
 
     # Secondary dominant
-    sec_dom = detect_secondary_dominant(chord, next_c, key)
+    sec_dom = None if minor_dominant else detect_secondary_dominant(chord, next_c, key)
     if sec_dom:
         analysis.secondary_dominant = sec_dom
         analysis.interpretations.append(AnalysisInterpretation(
