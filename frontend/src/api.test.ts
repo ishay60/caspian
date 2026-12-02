@@ -13,3 +13,11 @@ test('fetchSheet returns the analysis, not the response wrapper', async () => {
   }))));
   expect(await fetchSheet('https://www.tab4u.com/x')).toEqual(analysis);
 });
+
+// Live bug (2026-12-02): the user saw 'Fetch failed: {"detail":"Failed to fetch: HTTP 522"}'.
+test('a failed fetch shows the server message as plain text', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    detail: "Ultimate Guitar isn't letting us open this song right now.",
+  }), { status: 502 })));
+  await expect(fetchSheet('https://tabs.ultimate-guitar.com/x')).rejects.toThrow(/^Ultimate Guitar isn't letting us/);
+});

@@ -61,8 +61,8 @@ from caspian.auth.service import register as auth_register, login as auth_login
 
 app = FastAPI(title="Caspian", description="Hebrew harmonic analysis API")
 
-# Initialize cache
-cache = DiskCache()
+# Fetched chord sheets, on the Fly volume (/app/.data) so they survive deploys.
+cache = DiskCache(".data/chord_sheets")
 
 # Initialize song repository
 song_repo = JsonFileSongRepository()
@@ -845,32 +845,39 @@ async def fetch_sheet(
     try:
         url_lower = url.lower()
         if "ultimate-guitar" in url_lower or "tabs.ultimate-guitar" in url_lower:
-            source = UltimateGuitarSource()
+            source, source_key, site = UltimateGuitarSource(), "ultimate_guitar", "Ultimate Guitar"
         elif "tab4u" in url_lower:
-            source = Tab4uSource()
+            source, source_key, site = Tab4uSource(), "tab4u", "Tab4u"
         else:
             raise HTTPException(
                 status_code=400,
                 detail="Unsupported source. Only Ultimate Guitar and Tab4u are supported.",
             )
 
-        try:
-            raw = await source.fetch(url)
-        except httpx.HTTPStatusError as e:
-            if e.response.status_code == 404:
-                raise HTTPException(status_code=404, detail="Chord sheet not found")
-            raise HTTPException(
-                status_code=500, detail=f"Failed to fetch: HTTP {e.response.status_code}"
-            )
-        except Exception as e:
-            logger.error(f"Fetch failed for URL {url}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to fetch: {str(e)}")
+        # A song that opened once keeps opening, even when the site blocks us later.
+        raw = cache.get(url, source_key)
+        if raw is None:
+            try:
+                raw = await source.fetch(url)
+            except ValueError as e:  # the sources raise ValueError for 404 / unreadable pages
+                logger.warning(f"Fetch failed for URL {url}: {e}")
+                raise HTTPException(status_code=404, detail=f"{site} no longer has this song page.")
+            except Exception as e:
+                logger.warning(f"Fetch failed for URL {url}: {e}")
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"{site} isn't letting us open this song right now. "
+                    "Try another version from the list, or paste the chords.",
+                )
+            finally:
+                await source.client.aclose()
+            cache.set(url, source_key, raw, ttl_hours=24 * 30)
 
         try:
             song_input = convert_raw_to_song_input(raw)
         except Exception as e:
             logger.error(f"Conversion failed for URL {url}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to convert: {str(e)}")
+            raise HTTPException(status_code=422, detail="We couldn't read the chords on this page. Try another version from the list.")
 
         try:
             analysis = analyze_song(song_input)
