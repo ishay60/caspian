@@ -27,6 +27,11 @@ def detect_secondary_dominant(
 
     Returns a string like "V/v" or "V7/ii" if detected, None otherwise.
     Only considers chords that are NOT diatonic in the primary key.
+
+    next_chord is the next *different* chord. A dominant 7th points to its
+    target even when it doesn't go there (a deceptive move), but a plain
+    major triad is a secondary dominant only if it actually resolves; D in
+    A minor going to Am or C is the IV borrowed from Dorian, not V/VII.
     """
     if chord.quality not in _DOMINANT_QUALITIES:
         return None
@@ -40,6 +45,8 @@ def detect_secondary_dominant(
 
     target_degree = degree_of(target_root, key)
     if target_degree is None:
+        return None
+    if chord.quality == ChordQuality.MAJOR and (next_chord is None or next_chord.root != target_root):
         return None
 
     # Build the V/x label
