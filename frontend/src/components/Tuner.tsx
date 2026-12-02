@@ -1,11 +1,12 @@
 /**
  * Built-in Chromatic Guitar Tuner using Web Audio API.
- * Uses autocorrelation-based pitch detection to identify the fundamental frequency
+ * Uses YIN pitch detection (lib/pitch.ts) to identify the fundamental frequency
  * from microphone input and displays note name, octave, cents offset, and a
  * visual gauge with color-coded tuning accuracy.
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { detectPitch } from '../lib/pitch';
 
 /* ── Constants ──────────────────────────────────────────────────────── */
 
@@ -22,88 +23,6 @@ const GUITAR_STRINGS = [
   { label: 'B3', freq: 246.94 },
   { label: 'E4', freq: 329.63 },
 ] as const;
-
-/* ── Pitch Detection (Autocorrelation) ──────────────────────────────── */
-
-/**
- * Autocorrelation-based pitch detection.
- * Returns the detected frequency in Hz, or null if no clear pitch is found.
- *
- * This implements a simplified YIN-like autocorrelation approach:
- * 1. Compute the autocorrelation function over the time-domain buffer.
- * 2. Find the first significant dip (period) in the ACF.
- * 3. Use parabolic interpolation to refine the period estimate.
- * 4. Convert period (in samples) to frequency (Hz).
- */
-function detectPitch(buffer: Float32Array<ArrayBuffer>, sampleRate: number): number | null {
-  const SIZE = buffer.length;
-
-  // Check if there is enough signal energy (RMS threshold)
-  let rms = 0;
-  for (let i = 0; i < SIZE; i++) {
-    rms += buffer[i] * buffer[i];
-  }
-  rms = Math.sqrt(rms / SIZE);
-  if (rms < 0.01) return null; // too quiet
-
-  // Autocorrelation: find the period of the fundamental frequency.
-  // We search between ~50 Hz and ~1200 Hz.
-  const minPeriod = Math.floor(sampleRate / 1200);
-  const maxPeriod = Math.floor(sampleRate / 50);
-  const correlations = new Float32Array(maxPeriod + 1);
-
-  // Compute normalized autocorrelation
-  for (let lag = minPeriod; lag <= maxPeriod; lag++) {
-    let corr = 0;
-    let norm1 = 0;
-    let norm2 = 0;
-    for (let i = 0; i < SIZE - lag; i++) {
-      corr += buffer[i] * buffer[i + lag];
-      norm1 += buffer[i] * buffer[i];
-      norm2 += buffer[i + lag] * buffer[i + lag];
-    }
-    const norm = Math.sqrt(norm1 * norm2);
-    correlations[lag] = norm > 0 ? corr / norm : 0;
-  }
-
-  // Find the best (highest) correlation peak after the first dip.
-  // First, find the first point where correlation dips below a threshold.
-  let foundDip = false;
-  let bestLag = -1;
-  let bestCorr = -1;
-
-  for (let lag = minPeriod; lag <= maxPeriod; lag++) {
-    if (!foundDip && correlations[lag] < 0.5) {
-      foundDip = true;
-    }
-    if (foundDip && correlations[lag] > bestCorr) {
-      bestCorr = correlations[lag];
-      bestLag = lag;
-    }
-  }
-
-  // If we never found a good dip-then-peak pattern, try finding just the best correlation
-  if (bestLag === -1 || bestCorr < 0.8) {
-    // Fallback: find the highest peak overall
-    for (let lag = minPeriod; lag <= maxPeriod; lag++) {
-      if (correlations[lag] > bestCorr) {
-        bestCorr = correlations[lag];
-        bestLag = lag;
-      }
-    }
-  }
-
-  if (bestLag === -1 || bestCorr < 0.8) return null; // no clear pitch
-
-  // Parabolic interpolation around the peak for sub-sample accuracy
-  const prev = correlations[bestLag - 1] ?? bestCorr;
-  const next = correlations[bestLag + 1] ?? bestCorr;
-  const shift = (prev - next) / (2 * (prev - 2 * bestCorr + next));
-  const refinedLag = bestLag + (isFinite(shift) ? shift : 0);
-
-  const frequency = sampleRate / refinedLag;
-  return frequency;
-}
 
 /* ── Note Math ──────────────────────────────────────────────────────── */
 
@@ -171,7 +90,11 @@ export function Tuner() {
     const sampleRate = audioCtxRef.current?.sampleRate ?? 44100;
     const detected = detectPitch(buffer, sampleRate);
 
-    if (detected !== null && detected > 50 && detected < 1200) {
+    if (detected === null) {
+      // Silence between notes: forget the last note so the next one isn't
+      // smoothed against it.
+      historyRef.current = [];
+    } else {
       historyRef.current.push(detected);
       if (historyRef.current.length > HISTORY_SIZE) {
         historyRef.current.shift();
@@ -784,7 +707,7 @@ export function Tuner() {
           opacity: 0.6,
         }}
       >
-        A4 = 440 Hz | Autocorrelation pitch detection
+        A4 = 440 Hz | YIN pitch detection
       </div>
     </div>
   );
