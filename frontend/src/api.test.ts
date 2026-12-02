@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { fetchSheet } from './api';
+import { analyzeChords, fetchSheet } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,4 +20,10 @@ test('a failed fetch shows the server message as plain text', async () => {
     detail: "Ultimate Guitar isn't letting us open this song right now.",
   }), { status: 502 })));
   await expect(fetchSheet('https://tabs.ultimate-guitar.com/x')).rejects.toThrow(/^Ultimate Guitar isn't letting us/);
+});
+
+// Live bug (2026-12-02): pasting text with no chords showed a raw 'Internal Server Error'.
+test('analyzeChords shows the server message, not JSON', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: "We couldn't find any chords in this text." }), { status: 400 })));
+  await expect(analyzeChords('hello')).rejects.toThrow(/^We couldn't find any chords in this text\.$/);
 });

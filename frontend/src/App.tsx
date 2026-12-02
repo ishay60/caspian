@@ -26,7 +26,7 @@ function AppContent() {
   const [showTuner, setShowTuner] = useState(false);
   const [inputMode, setInputMode] = useState<'paste' | 'lyrics' | 'search'>('search');
   const [showSheetUpload, setShowSheetUpload] = useState(false);
-  const [scannedText, setScannedText] = useState<string | undefined>(undefined);
+  const [pasteText, setPasteText] = useState('');
   const [inputOpen, setInputOpen] = useState(false);
   const currentInputRef = useRef<string>('');
   const currentSourceRef = useRef<string>(''); // set when the song came from search
@@ -40,6 +40,7 @@ function AppContent() {
 
   async function handleAnalyze(text: string) {
     currentInputRef.current = text;
+    setPasteText(text); // what "Edit input" shows
     currentSourceRef.current = '';
     setLoading(true);
     setError(null);
@@ -103,7 +104,7 @@ function AppContent() {
   }
 
   function handleScanComplete(inputText: string) {
-    setScannedText(inputText);
+    setPasteText(inputText);
     setInputMode('paste');
     setShowSheetUpload(false);
   }
@@ -304,7 +305,8 @@ function AppContent() {
             <InputForm
               onAnalyze={handleAnalyze}
               loading={loading}
-              externalText={scannedText}
+              text={pasteText}
+              onTextChange={setPasteText}
               extraActions={
                 <button type="button" onClick={() => setShowSheetUpload(true)} className="ui-btn ui-btn-quiet">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
