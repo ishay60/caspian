@@ -280,7 +280,7 @@ export function SectionView({
                     <div>
                       <h3 className="text-sm font-semibold mb-2">{t.nonDiatonicEvents}</h3>
                       <div className="space-y-2">
-                        {nonDiatonic.map((chord, i) => <InterpretationPanel key={i} chord={chord} />)}
+                        {nonDiatonic.map((chord, i) => <InterpretationPanel key={i} chord={chord} keyInfo={keyInfo} />)}
                       </div>
                     </div>
                   )}

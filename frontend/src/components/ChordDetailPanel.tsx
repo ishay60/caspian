@@ -5,6 +5,7 @@ import { PianoKeyboard } from './PianoKeyboard';
 import { GuitarDiagram } from './GuitarDiagram';
 import { ChordSubstitutionPanel } from './ChordSubstitutionPanel';
 import { FunctionMark } from './FunctionMark';
+import { choiceKey, orderByChoice, setBorrowedChoice, useBorrowedChoice } from '../lib/borrowedChoice';
 
 interface Props {
   chord: ChordAnalysis;
@@ -23,6 +24,11 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
   const fn = getChordFunction(chord);
   const fnInfo = harmonicFunctions(t).find(f => f.id === fn);
   const fnName = fnInfo?.name ?? t.otherNonDiatonic;
+  const choice = useBorrowedChoice(keyInfo, chord.symbol);
+  const interps = orderByChoice(chord.interpretations, choice);
+  // Only offer a pick when the analysis gives more than one source.
+  const canPick = chord.interpretations.filter(i => i.type === 'borrowed').length > 1;
+  const pickKey = choiceKey(keyInfo, chord.symbol);
 
   const facts: [string, React.ReactNode][] = [];
   if (chord.bass_motion_from_previous) {
@@ -96,14 +102,30 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
         <section aria-labelledby="interp-heading" className="space-y-1.5">
           <h3 id="interp-heading" className="text-sm font-semibold">{t.interpretations}</h3>
           <ul className="space-y-1.5">
-            {chord.interpretations.map((interp, i) => (
-              <li key={i} className="grid grid-cols-[2.75rem_1fr] gap-x-2 text-sm">
-                <span className="tabular text-end" style={{ color: 'var(--color-neutral)' }}>
-                  {Math.round(interp.confidence * 100)}%
-                </span>
-                <span style={{ color: 'var(--color-text-secondary)' }}>{interp.detail}</span>
-              </li>
-            ))}
+            {interps.map((interp, i) => {
+              const picked = interp.type === 'borrowed' && interp.detail === choice;
+              return (
+                <li key={i} className="grid grid-cols-[2.75rem_1fr] gap-x-2 text-sm">
+                  <span className="tabular text-end" style={{ color: 'var(--color-neutral)' }}>
+                    {Math.round(interp.confidence * 100)}%
+                  </span>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span style={{ color: picked ? 'var(--color-text)' : 'var(--color-text-secondary)' }}>{interp.detail}</span>
+                    {canPick && interp.type === 'borrowed' && (picked ? (
+                      <>
+                        <span className="font-semibold" style={{ color: 'var(--color-borrowed)' }}>{t.yourPick}</span>
+                        <button type="button" className="underline" style={{ color: 'var(--color-neutral)' }}
+                          onClick={() => setBorrowedChoice(pickKey, null)}>{t.resetPick}</button>
+                      </>
+                    ) : (
+                      <button type="button" className="underline" style={{ color: 'var(--color-neutral)' }}
+                        aria-label={`${t.useThisSource}: ${interp.detail}`}
+                        onClick={() => setBorrowedChoice(pickKey, interp.detail)}>{t.useThisSource}</button>
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

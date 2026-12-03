@@ -15,7 +15,11 @@ from caspian.parsing.chord_parser import parse_chord
 from caspian.analysis.key_detector import detect_key
 from caspian.analysis.roman_numerals import assign_roman_numeral
 from caspian.analysis.secondary_dominants import detect_secondary_dominant
-from caspian.analysis.borrowed_chords import detect_borrowed_chord
+from caspian.analysis.borrowed_chords import (
+    detect_borrowed_chord,
+    rank_source_modes,
+    source_confidence,
+)
 from caspian.analysis.augmented import analyze_augmented
 from caspian.analysis.diminished import analyze_diminished
 from caspian.analysis.deceptive import detect_deceptive_resolution
@@ -318,14 +322,9 @@ def _analyze_chord(
         ))
 
     # If not diatonic, check which parallel scales it belongs to
+    # (likeliest borrowing source first).
     if not analysis.is_diatonic:
-        from caspian.models.key import SCALES
-        for mode_name in SCALES:
-            if mode_name == key.mode:
-                continue
-            parallel = Key.from_name(key.root_name, mode_name)
-            if is_diatonic(chord, parallel):
-                analysis.diatonic_in_scales.append(mode_name)
+        analysis.diatonic_in_scales = rank_source_modes(chord, key)
 
     # Bass motion from previous chord
     if prev is not None:
@@ -352,14 +351,13 @@ def _analyze_chord(
 
     # Borrowed chord
     if not analysis.is_diatonic:
-        borrowed = detect_borrowed_chord(chord, key)
-        if borrowed:
-            for source in borrowed:
-                analysis.interpretations.append(AnalysisInterpretation(
-                    type="borrowed",
-                    detail=f"Borrowed from {key.root_name} {source}",
-                    confidence=0.95,
-                ))
+        # Likeliest source mode first, with the alternatives at lower confidence.
+        for rank, source in enumerate(detect_borrowed_chord(chord, key)):
+            analysis.interpretations.append(AnalysisInterpretation(
+                type="borrowed",
+                detail=f"Borrowed from {key.root_name} {source}",
+                confidence=source_confidence(rank),
+            ))
 
     # Diminished analysis
     if chord.quality in (ChordQuality.DIMINISHED, ChordQuality.DIMINISHED7):
