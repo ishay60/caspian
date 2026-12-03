@@ -79,10 +79,10 @@ class TestBuildUserPrompt:
         assert "יום שישי חזר" in prompt
         assert "מתי כספי" in prompt
 
-    def test_contains_json(self):
-        analysis = {"title": "Test", "artist": "Artist", "key": {"root_name": "A"}}
+    def test_contains_key(self):
+        analysis = {"title": "Test", "artist": "Artist", "key": {"root_name": "A", "mode": "major"}}
         prompt = build_user_prompt(analysis)
-        assert '"root_name": "A"' in prompt
+        assert '"key":"A major"' in prompt
 
     def test_unknown_defaults(self):
         prompt = build_user_prompt({})

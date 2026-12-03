@@ -30,6 +30,7 @@ import logging
 from caspian.analysis.llm_analysis import (
     LLMNotConfiguredError,
     generate_llm_analysis,
+    get_free_llm_providers,
 )
 from caspian.completion.chord_completion import chord_completions
 from caspian.substitution.engine import suggest_substitutions
@@ -583,9 +584,53 @@ def chord_substitutions_endpoint(
 logger = logging.getLogger(__name__)
 
 
+class FreeNarrativeQuota:
+    """Narratives per visitor per day on the free models.
+
+    Groq's free gpt-oss-120b allows 1,000 requests a day for the whole app, so
+    one visitor shouldn't spend it all. ponytail: in-memory, per machine.
+    """
+
+    def __init__(self, per_day: int):
+        self.per_day = per_day
+        self.used: dict[str, list[datetime]] = {}
+
+    def take(self, who: str) -> bool:
+        now = datetime.now()
+        recent = [t for t in self.used.get(who, []) if now - t < timedelta(days=1)]
+        if len(recent) >= self.per_day:
+            self.used[who] = recent
+            return False
+        self.used[who] = [*recent, now]
+        return True
+
+    def give_back(self, who: str) -> None:
+        """Undo a take() whose narrative failed, so errors don't eat the day's quota."""
+        if self.used.get(who):
+            self.used[who].pop()
+
+
+_free_narratives = FreeNarrativeQuota(int(os.environ.get("CASPIAN_FREE_LLM_DAILY", "5")))
+
+
+class LlmStatusResponse(BaseModel):
+    free_available: bool
+    free_per_day: int
+
+
+@app.get("/api/llm-status", response_model=LlmStatusResponse)
+def llm_status():
+    """Whether the AI narrative works without the visitor's own key."""
+    return LlmStatusResponse(
+        free_available=bool(get_free_llm_providers()),
+        free_per_day=_free_narratives.per_day,
+    )
+
+
 @app.post("/api/llm-analyze", response_model=LlmAnalyzeResponse)
 async def llm_analyze(
     req: AnalyzeResponse,
+    request: Request,
     x_anthropic_api_key: str | None = Header(default=None),
     x_openai_api_key: str | None = Header(default=None),
     current_user: dict | None = Depends(get_current_user),
@@ -593,6 +638,8 @@ async def llm_analyze(
     # Resolve user-supplied key; Anthropic takes priority over OpenAI
     user_api_key: str | None = None
     user_provider: str | None = None
+    use_free = False
+    who = ""
     if x_anthropic_api_key:
         user_api_key = x_anthropic_api_key
         user_provider = "claude"
@@ -600,24 +647,41 @@ async def llm_analyze(
         user_api_key = x_openai_api_key
         user_provider = "openai"
     elif not (current_user and current_user.get("tier") == "pro"):
-        # The server's own key is for Pro accounts only.
-        raise HTTPException(
-            status_code=403,
-            detail="Song narratives need a Pro account or your own Anthropic or OpenAI key in Settings.",
-        )
+        # The server's paid key is for Pro accounts only; everyone else gets
+        # the free models, a few times a day.
+        if not get_free_llm_providers():
+            raise HTTPException(
+                status_code=403,
+                detail="Song narratives need a Pro account or your own Anthropic or OpenAI key in Settings.",
+            )
+        who = str((current_user or {}).get("id") or request.headers.get("fly-client-ip") or (
+            request.client.host if request.client else "unknown"
+        ))
+        if not _free_narratives.take(who):
+            raise HTTPException(
+                status_code=429,
+                detail=f"You've used today's {_free_narratives.per_day} free narratives. "
+                "Try again tomorrow, or add your own Anthropic or OpenAI key in Settings.",
+            )
+        use_free = True
 
     try:
         raw = await generate_llm_analysis(
             req.model_dump(),
             user_api_key=user_api_key,
             user_provider=user_provider,
+            use_free=use_free,
         )
     except LLMNotConfiguredError:
+        if use_free:
+            _free_narratives.give_back(who)
         raise HTTPException(
             status_code=503,
             detail="No API key configured. Enter your Anthropic or OpenAI key in settings.",
         )
     except RuntimeError as exc:
+        if use_free:
+            _free_narratives.give_back(who)
         logger.exception("LLM analysis failed")
         raise HTTPException(status_code=502, detail=str(exc))
     sections = [

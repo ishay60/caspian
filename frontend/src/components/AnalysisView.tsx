@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AnalysisResult, LlmAnalysisResult, Section, Key, ChordAnalysis } from '../types';
-import { requestLlmAnalysis } from '../api';
+import { requestLlmAnalysis, getLlmStatus } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { PlayView } from './PlayView';
@@ -208,7 +208,14 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     setTransposeSemitones(prev => ((prev + semitones) % 12 + 12) % 12);
   }, []);
 
-  const hasApiKey = Boolean(anthropicApiKey || openaiApiKey);
+  const [freeNarratives, setFreeNarratives] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getLlmStatus().then(s => { if (live) setFreeNarratives(s.free_available); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  // A visitor's own key, or the server's free models, can write the narrative.
+  const hasApiKey = Boolean(anthropicApiKey || openaiApiKey) || freeNarratives;
 
   async function handleLlmAnalysis() {
     setLlmLoading(true);

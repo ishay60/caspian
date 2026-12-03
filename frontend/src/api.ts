@@ -61,6 +61,18 @@ export async function getChordCompletions(
   return data.completions ?? [];
 }
 
+export interface LlmStatus {
+  free_available: boolean;
+  free_per_day: number;
+}
+
+/** Whether the server can write narratives on its free models, without the visitor's key. */
+export async function getLlmStatus(): Promise<LlmStatus> {
+  const resp = await fetch('/api/llm-status');
+  if (!resp.ok) return { free_available: false, free_per_day: 0 };
+  return resp.json();
+}
+
 export async function requestLlmAnalysis(
   analysisResult: AnalysisResult,
   options?: { anthropicApiKey?: string; openaiApiKey?: string },
