@@ -75,3 +75,18 @@ test('a repeated chord selects the right occurrence', () => {
   fireEvent.click(first);
   expect(onSelect).toHaveBeenCalledWith(0, 0);
 });
+
+test('a lyric line with no chord over it still shows its words', () => {
+  const chorus: Section = {
+    name: 'Chorus 1',
+    chords: [chord('A'), chord('D')],
+    lines: [
+      { chords: [[18, 'A']], lyrics: "'cause I'm going to" },
+      { chords: [], lyrics: 'Strawberry fields' },
+      { chords: [[0, 'D']], lyrics: '  Nothing is real' },
+    ],
+  };
+  render(<PlayView sections={[chorus]} onSelect={() => {}} />);
+  expect(screen.getByText('Strawberry fields')).toBeTruthy();
+  expect(screen.getAllByTestId('play-chord').map(e => e.textContent)).toEqual(['A', 'D']);
+});

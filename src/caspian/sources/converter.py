@@ -211,6 +211,13 @@ def _parse_legacy_chords(
             # Rows are plain text: a lyrics line ("And in my hour...") must
             # not contribute chord-shaped words
             if not _is_chord_line(line):
+                # Words with no chord over them ("Strawberry fields"), between
+                # lyric lines of the section: still part of the song, so show
+                # them; they add no chords. Other free text is dropped.
+                if chord_lyrics_lines and any(_is_chord_line(ln) for ln in lines[i + 1:]):
+                    chord_lyrics_lines.append(ChordLyricsLine(
+                        chords=[], lyrics=line if has_hebrew(line) else lines[i].rstrip(),
+                    ))
                 i += 1
                 continue
             chord_symbols = _CHORD_PATTERN.findall(line)
