@@ -156,6 +156,10 @@ export interface SearchResult {
   url: string;
   rating: number;
   rating_count: number;
+  /** The site's version number (UG "ver 7"), 0 if none. */
+  version?: number;
+  /** The song's other versions on the same site, best first. */
+  versions?: SearchResult[];
 }
 
 export interface PreviewSection {

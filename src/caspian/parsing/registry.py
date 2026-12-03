@@ -298,7 +298,11 @@ class FormatAParser:
 
     def parse(self, text: str) -> SongInput:
         """Parse Format A text."""
+        from caspian.parsing.chords_over_lyrics import looks_like_chords_over_lyrics, parse_chords_over_lyrics
         from caspian.parsing.input_parser import parse_format_a
+
+        if looks_like_chords_over_lyrics(text):
+            return parse_chords_over_lyrics(text)
         return parse_format_a(text)
 
 
@@ -307,8 +311,12 @@ class WebsitePasteParser:
 
     def parse(self, text: str) -> SongInput:
         """Parse website paste text (with normalization)."""
+        from caspian.parsing.chords_over_lyrics import looks_like_chords_over_lyrics, parse_chords_over_lyrics
         from caspian.parsing.input_parser import parse_format_a
         from caspian.parsing.website_normalizer import normalize_website_paste
+
+        if looks_like_chords_over_lyrics(text):
+            return parse_chords_over_lyrics(text)
 
         normalized = normalize_website_paste(text)
         return parse_format_a(normalized)

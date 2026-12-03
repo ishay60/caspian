@@ -20,6 +20,9 @@ class SearchResult(BaseModel):
         rating: Quality rating on 0-5 scale (0 if not available)
         rating_count: Number of ratings/votes (0 if not available)
         has_bars: Whether this source includes bar lines in notation
+        version: The site's version number for this song (UG's "ver 7"), 0 if none
+        versions: The other versions of the same song on the same source, best
+            first, so the user can pick one the ranking didn't
     """
 
     source: str
@@ -29,6 +32,8 @@ class SearchResult(BaseModel):
     rating: float = 0.0
     rating_count: int = 0
     has_bars: bool = False
+    version: int = 0
+    versions: list["SearchResult"] = Field(default_factory=list)
 
     def quality_score(self) -> float:
         """Calculate a quality score for this result.
@@ -40,12 +45,17 @@ class SearchResult(BaseModel):
         if self.rating == 0 and self.rating_count == 0:
             return 65.0
 
-        if self.rating_count < 5:
-            return max(0.0, self.rating * 10.0)
+        # Bayesian average: the rating is pulled toward a modest prior until it
+        # has enough votes behind it. The old formula stopped counting votes at
+        # 100, so a 4.91 from 250 votes beat a 4.85 from 1,484 (Life On Mars).
+        weighted = (self.rating * self.rating_count + _PRIOR_RATING * _PRIOR_VOTES) / (
+            self.rating_count + _PRIOR_VOTES
+        )
+        return weighted / 5.0 * 100.0
 
-        vote_confidence = min(1.0, self.rating_count / 100.0)
-        base_score = (self.rating / 5.0) * 100.0
-        return base_score * (0.7 + 0.3 * vote_confidence)
+
+_PRIOR_RATING = 3.5
+_PRIOR_VOTES = 100
 
 
 class RawSection(BaseModel):
@@ -109,7 +119,8 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
 
     Exact title match > every query word in title/artist > the rest, so a
     well-rated loose match can never push the song the user typed off the list.
-    Keeps only the best version of each song per source.
+    Keeps the best version of each song per source on the list, with the
+    other versions under it in `versions`, best first.
     """
     q = _words(query)
 
@@ -120,11 +131,11 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
         return 1 if all(w in title + _words(r.artist) for w in q) else 0
 
     ranked = sorted(results, key=lambda r: (match(r), r.quality_score()), reverse=True)
-    seen: set[tuple] = set()
-    best = []
+    best: dict[tuple, SearchResult] = {}
     for r in ranked:
         key = (r.source, tuple(_words(r.title)), tuple(_words(r.artist)))
-        if key not in seen:
-            seen.add(key)
-            best.append(r)
-    return best[:limit]
+        if key in best:
+            best[key].versions.append(r.model_copy(update={"versions": []}))
+        else:
+            best[key] = r.model_copy(update={"versions": []})
+    return list(best.values())[:limit]

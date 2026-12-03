@@ -21,6 +21,31 @@ def test_one_best_version_per_song_per_source():
     results.append(r("tab4u", "Let It Be", "The Beatles"))
     top = rank_results("let it be", results, limit=4)
     assert [(x.source, x.rating) for x in top] == [("ultimate_guitar", 4.3), ("tab4u", 0.0)]
+    # The other versions stay reachable under the best one, best first.
+    assert [v.rating for v in top[0].versions] == [4.2, 4.1, 4.0]
+    assert top[1].versions == []
+
+
+def test_many_votes_beat_a_slightly_higher_rating():
+    # UG's David Bowie "Life On Mars" chords as listed on 2026-12-03:
+    # (version, rating, votes). Ver 7 (1,484 votes) used to lose to ver 10
+    # (250 votes) because the score stopped counting votes past 100.
+    listed = [(1, 4.68836, 1032), (2, 4.43929, 48), (3, 4.73702, 254), (4, 4.46692, 15),
+              (5, 4.60009, 46), (6, 4.57674, 100), (7, 4.84624, 1484), (8, 4.85347, 42),
+              (9, 4.73354, 18), (10, 4.90673, 250), (11, 4.84732, 14), (12, 4.78368, 9)]
+    results = [r("ultimate_guitar", "Life On Mars", "David Bowie", rating, votes).model_copy(update={"version": v})
+               for v, rating, votes in listed]
+    top = rank_results("life on mars", results, limit=10)
+    assert len(top) == 1
+    assert top[0].version == 7
+    assert [v.version for v in top[0].versions][:2] == [1, 10]
+    assert len(top[0].versions) == 11
+
+
+def test_few_votes_do_not_beat_many():
+    few = r("ultimate_guitar", "Song", "A", 5.0, 3)
+    many = r("ultimate_guitar", "Song", "A", 4.6, 800)
+    assert many.quality_score() > few.quality_score()
 
 
 def test_artist_words_count_as_a_match():
