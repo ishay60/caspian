@@ -110,21 +110,45 @@ export function Tuner() {
     rafRef.current = requestAnimationFrame(detect);
   }, [median]);
 
+  /**
+   * Each Start gets a session number; Stop and unmount bump it. Getting the
+   * mic is async (the permission prompt can sit open), so a start that comes
+   * back after its session was replaced must release what it got, or the
+   * browser keeps the microphone on with nothing left to stop it.
+   */
+  const sessionRef = useRef(0);
+  const [isStarting, setIsStarting] = useState(false);
+  const startingRef = useRef(false);
+
   /** Start listening to the microphone. */
   const startListening = useCallback(async () => {
+    // A second click while the first is still waiting must not open a second mic.
+    if (startingRef.current || streamRef.current) return;
+    startingRef.current = true;
+    setIsStarting(true);
+    const session = ++sessionRef.current;
+    let stream: MediaStream | null = null;
+    let audioCtx: AudioContext | null = null;
+    const release = () => {
+      stream?.getTracks().forEach((t) => t.stop());
+      audioCtx?.close().catch(() => {});
+    };
     setMicError(null);
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('no mic', 'NotSupportedError');
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
         },
       });
+      if (session !== sessionRef.current) return release();
 
-      const audioCtx = new AudioContext();
+      audioCtx = new AudioContext();
       await audioCtx.resume(); // Safari starts it suspended after an await
+      if (session !== sessionRef.current) return release();
+
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 4096;
       analyser.smoothingTimeConstant = 0;
@@ -146,16 +170,26 @@ export function Tuner() {
       // Start the detection loop
       rafRef.current = requestAnimationFrame(detect);
     } catch (err) {
+      release();
+      if (session !== sessionRef.current) return;
       setMicError(
         err instanceof DOMException && err.name === 'NotAllowedError'
           ? 'Microphone access is blocked. Allow the microphone for this site in your browser settings, then press Start again.'
           : 'Could not use the microphone on this device.',
       );
+    } finally {
+      if (session === sessionRef.current) {
+        startingRef.current = false;
+        setIsStarting(false);
+      }
     }
   }, [detect]);
 
   /** Stop listening and clean up all audio resources. */
   const stopListening = useCallback(() => {
+    sessionRef.current++; // any start still waiting on the mic is now stale
+    startingRef.current = false;
+    setIsStarting(false);
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -198,6 +232,9 @@ export function Tuner() {
   // Clean up on unmount
   useEffect(() => {
     return () => {
+      // Read at cleanup on purpose: it must invalidate whatever start is in flight now.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      sessionRef.current++; // a start still waiting on the mic releases it when it lands
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       sourceRef.current?.disconnect();
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -657,6 +694,8 @@ export function Tuner() {
       {/* ── Start / Stop Button ────────────────────────────────────── */}
       <button
         onClick={toggle}
+        disabled={isStarting}
+        aria-busy={isStarting}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -671,8 +710,9 @@ export function Tuner() {
           fontSize: 14,
           fontWeight: 600,
           fontFamily: 'var(--font-sans)',
-          cursor: 'pointer',
-          transition: 'background-color 0.2s, box-shadow 0.2s',
+          cursor: isStarting ? 'wait' : 'pointer',
+          opacity: isStarting ? 0.7 : 1,
+          transition: 'background-color 0.2s, box-shadow 0.2s, opacity 0.2s',
           boxShadow: isListening
             ? '0 0 16px color-mix(in srgb, var(--color-diminished) 40%, transparent)'
             : '0 0 16px color-mix(in srgb, var(--color-accent) 30%, transparent)',
@@ -694,7 +734,7 @@ export function Tuner() {
               <path d="M5 10a7 7 0 0 0 14 0" />
               <line x1="12" y1="19" x2="12" y2="22" />
             </svg>
-            Start Tuner
+            {isStarting ? 'Starting…' : 'Start Tuner'}
           </>
         )}
       </button>
