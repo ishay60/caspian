@@ -22,7 +22,7 @@ An analysis tool built around Hebrew songs: it parses the formats Israeli chord 
 
 - Input by pasting a chord sheet (Format A `chords | lyrics`, chords-over-lyrics, ChordPro, bar notation, website paste), by a lyrics-first editor, by searching Ultimate Guitar / Tab4u, or by scanning a photo of a sheet.
 - Output read while playing: transpose, capo hint, staff / piano / guitar views, fretboard explorer, chord playback and practice mode, tuner.
-- Songs saved to a local library; optional account; optional LLM narrative with the user's own Anthropic or OpenAI key.
+- Songs saved to a local library; optional account; optional LLM narrative, free on Groq (a few a day per visitor) or with the user's own Anthropic or OpenAI key.
 
 ## Capabilities and Constraints
 
