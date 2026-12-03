@@ -99,6 +99,9 @@ const en = {
   rootless_dom7b9: 'Rootless dom7♭9',
   common_tone_dim: 'Common-tone dim',
   borrowedChord: 'Borrowed chord',
+  useThisSource: 'Use this',
+  yourPick: 'Your pick',
+  resetPick: 'Reset',
   secondary_dominant: 'Secondary dominant',
 
   // Bass line
@@ -266,6 +269,9 @@ const he: Translations = {
   rootless_dom7b9: 'דומ7♭9 ללא יסוד',
   common_tone_dim: 'דימ צליל משותף',
   borrowedChord: 'אקורד שאול',
+  useThisSource: 'בחר במקור הזה',
+  yourPick: 'הבחירה שלך',
+  resetPick: 'איפוס',
   secondary_dominant: 'דומיננטה משנית',
 
   // Bass line

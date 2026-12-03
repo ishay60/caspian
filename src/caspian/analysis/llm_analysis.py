@@ -68,13 +68,104 @@ def get_llm_config() -> tuple[str, str] | None:
     return (provider, api_key)
 
 
+# Free hosted models, tried in order. Both speak the OpenAI chat API.
+# Groq: https://console.groq.com/docs/openai
+# Cloudflare Workers AI: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+DEFAULT_CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+
+
+def get_free_llm_providers() -> list[dict[str, str]]:
+    """Free providers configured on the server, in the order to try them."""
+    providers = []
+    groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if groq_key:
+        providers.append({
+            "name": "groq",
+            "base_url": "https://api.groq.com/openai/v1",
+            "api_key": groq_key,
+            "model": os.environ.get("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL,
+        })
+    cf_account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    cf_token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    if cf_account and cf_token:
+        providers.append({
+            "name": "cloudflare",
+            "base_url": f"https://api.cloudflare.com/client/v4/accounts/{cf_account}/ai/v1",
+            "api_key": cf_token,
+            "model": os.environ.get("CLOUDFLARE_MODEL", "").strip() or DEFAULT_CLOUDFLARE_MODEL,
+        })
+    return providers
+
+
+def _chord_label(chord: dict[str, Any]) -> str:
+    """One chord as `symbol=roman`, plus what makes it notable, if anything."""
+    label = f"{chord.get('symbol', '?')}={chord.get('roman_numeral', '?')}"
+    notes = []
+    if chord.get("secondary_dominant"):
+        notes.append(str(chord["secondary_dominant"]))
+    if not chord.get("is_diatonic", True):
+        interps = chord.get("interpretations") or []
+        if interps:
+            notes.append(str(interps[0].get("detail", "")))
+    if chord.get("deceptive_resolution"):
+        notes.append(str(chord["deceptive_resolution"]))
+    notes = [n for n in notes if n]
+    return f"{label} ({'; '.join(notes)})" if notes else label
+
+
+def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
+    """Shrink the full analysis to what the model needs to write the narrative.
+
+    The full response repeats every chord in `chords` and `bars`, with pitch
+    lists, bass motion and hundreds of repeated-progression patterns; a long
+    song came to over 100k tokens, more than free model tiers accept per
+    minute. This keeps each chord's symbol, roman numeral and notable
+    interpretation, the chromatic runs and pedal points, and folds a section
+    that repeats an earlier one into a reference to it.
+    """
+    key = analysis_json.get("key") or {}
+    out: dict[str, Any] = {
+        "key": f"{key.get('root_name', '?')} {key.get('mode', '')}".strip(),
+        "sections": [],
+    }
+    seen: dict[tuple[str, ...], str] = {}
+    for section in analysis_json.get("sections") or []:
+        name = section.get("name", "")
+        chords = tuple(_chord_label(c) for c in section.get("chords") or [])
+        if chords and chords in seen:
+            out["sections"].append({"name": name, "same_as": seen[chords]})
+            continue
+        seen.setdefault(chords, name)
+        entry: dict[str, Any] = {"name": name, "chords": list(chords)}
+        runs = [
+            f"{r.get('direction', '')} {'-'.join(r.get('notes') or [])}".strip()
+            for r in section.get("chromatic_runs") or []
+        ]
+        if runs:
+            entry["chromatic_bass_runs"] = list(dict.fromkeys(runs))
+        # Repeated progressions are visible in the chord list itself.
+        other = [
+            p.get("detail", "")
+            for p in section.get("patterns") or []
+            if p.get("type") != "repeated_progression"
+        ]
+        if other:
+            entry["patterns"] = list(dict.fromkeys(other))[:10]
+        out["sections"].append(entry)
+    return out
+
+
 def build_user_prompt(analysis_json: dict[str, Any]) -> str:
-    """Build the user message from the analysis JSON."""
-    title = analysis_json.get("title", "Unknown")
-    artist = analysis_json.get("artist", "Unknown")
+    """Build the user message from a compact form of the analysis."""
+    title = analysis_json.get("title") or "Unknown"
+    artist = analysis_json.get("artist") or "Unknown"
+    digest = compact_analysis(analysis_json)
     return (
         f"Song: {title} by {artist}\n\n"
-        f"Analysis:\n{json.dumps(analysis_json, ensure_ascii=False, indent=2)}"
+        "Analysis (each chord is symbol=roman numeral, with notes in brackets; "
+        "a section with same_as has the same chords as the section it names):\n"
+        f"{json.dumps(digest, ensure_ascii=False, separators=(',', ':'))}"
     )
 
 
@@ -128,13 +219,19 @@ async def _call_claude(api_key: str, user_prompt: str) -> str:
     return message.content[0].text
 
 
-async def _call_openai(api_key: str, user_prompt: str) -> str:
-    """Call OpenAI API and return the text response."""
+async def _call_openai(
+    api_key: str,
+    user_prompt: str,
+    *,
+    model: str = "gpt-4o",
+    base_url: str | None = None,
+) -> str:
+    """Call OpenAI, or an OpenAI-compatible API at base_url, and return the text."""
     from openai import AsyncOpenAI
 
-    client = AsyncOpenAI(api_key=api_key)
+    client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=90)
     response = await client.chat.completions.create(
-        model="gpt-4o",
+        model=model,
         max_tokens=4096,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -144,27 +241,45 @@ async def _call_openai(api_key: str, user_prompt: str) -> str:
     return response.choices[0].message.content
 
 
+async def _generate_free(user_prompt: str) -> str:
+    """Try each free provider in turn; raise if none is set up or all fail."""
+    providers = get_free_llm_providers()
+    if not providers:
+        raise LLMNotConfiguredError("No LLM provider configured")
+    errors = []
+    for p in providers:
+        try:
+            return await _call_openai(
+                p["api_key"], user_prompt, model=p["model"], base_url=p["base_url"]
+            )
+        except Exception as exc:  # rate limit, outage: fall through to the next one
+            errors.append(f"{p['name']}: {exc}")
+    raise RuntimeError("LLM API call failed: " + " | ".join(errors))
+
+
 async def generate_llm_analysis(
     analysis_json: dict[str, Any],
     *,
     user_api_key: str | None = None,
     user_provider: str | None = None,
+    use_free: bool = False,
 ) -> dict[str, Any]:
-    """Generate a harmonic narrative using the configured LLM provider.
+    """Generate a harmonic narrative.
 
-    Priority: user-supplied key (from request header) > server env vars.
+    Priority: user-supplied key (from request header) > server's paid key
+    (unless use_free) > free providers (Groq, then Cloudflare).
     Raises LLMNotConfiguredError if no provider is configured.
     Raises RuntimeError on LLM API errors.
     """
+    user_prompt = build_user_prompt(analysis_json)
+
     if user_api_key and user_provider:
         provider, api_key = user_provider, user_api_key
     else:
-        config = get_llm_config()
+        config = None if use_free else get_llm_config()
         if config is None:
-            raise LLMNotConfiguredError("No LLM provider configured")
+            return _parse_response(await _generate_free(user_prompt))
         provider, api_key = config
-
-    user_prompt = build_user_prompt(analysis_json)
 
     try:
         if provider == "claude":

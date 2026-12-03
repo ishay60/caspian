@@ -31,7 +31,7 @@ Hebrew harmonic analysis tool for Israeli song chord progressions. Paste a chord
 - Transpose bar (shift key up/down, all analysis updates)
 - Practice mode with chord playback (Web Audio)
 - Guitar chord diagrams
-- LLM narrative analysis (Claude or OpenAI, bring your own key)
+- LLM narrative analysis: free for everyone on Groq (Cloudflare Workers AI as backup), or Claude / OpenAI with your own key
 
 ## Quick Start
 
@@ -67,6 +67,20 @@ uv run pytest
 # Frontend
 cd frontend && npm test
 ```
+
+### AI narrative
+
+The narrative works without a visitor's key when the server has a free provider set up:
+
+| Variable | Purpose |
+| --- | --- |
+| `GROQ_API_KEY` | Free key from console.groq.com. Tried first. |
+| `GROQ_MODEL` | Optional, default `openai/gpt-oss-120b`. |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Workers AI, used when Groq fails or hits its limit. |
+| `CLOUDFLARE_MODEL` | Optional, default `@cf/google/gemma-4-26b-a4b-it`. |
+| `CASPIAN_FREE_LLM_DAILY` | Free narratives per visitor per day, default 5. |
+
+Pro accounts use `CASPIAN_LLM_PROVIDER` with `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` when set, and fall back to the free providers otherwise.
 
 ## Project Structure
 

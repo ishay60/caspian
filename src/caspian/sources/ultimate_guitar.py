@@ -16,6 +16,9 @@ _STORE_RE = re.compile(r'<div\s+class="js-store"\s+data-content="([^"]*)"')
 _CH_RE = re.compile(r"\[ch\](.*?)\[/ch\]")
 _HEADER_RE = re.compile(r"\[(?!/?(?:tab|ch)\])([^\[\]]+)\](.*)")
 _TAB_STAFF_RE = re.compile(r"^[A-Ga-g][#b]?\s*\|.*-")  # e|---0---| tablature
+# Chord-fingering legend: "E*     x79997", "F#m*   x9(11)(11)(10)9" (tags removed)
+_LEGEND_RE = re.compile(r"\s*[A-G]\S*\s+(?:[xX0-9]|\(\d{1,2}\)){6}\s*")
+_METER_RE = re.compile(r"\(?\d{1,2}/\d{1,2}\)?")  # "(2/4)": a time change, not words
 
 
 def _extract_store(html: str) -> dict:
@@ -95,17 +98,47 @@ def _chord_row(line: str) -> str:
     return row
 
 
+def _is_legend(line: str) -> bool:
+    return bool(_LEGEND_RE.fullmatch(line.replace("[ch]", "").replace("[/ch]", "")))
+
+
+def _is_words(line: str) -> bool:
+    """A line that could be lyrics: not blank, a header, a chord row, tablature or a marker."""
+    s = line.strip()
+    return bool(s) and "[ch]" not in s and not _HEADER_RE.fullmatch(s) \
+        and not _TAB_STAFF_RE.match(s) and not _METER_RE.fullmatch(s) and not _is_legend(s)
+
+
+def _sung_between_chords(lines: list[str], i: int) -> bool:
+    """True if the free text at lines[i-1] reads as words sung between chord
+    lines: it's plain words ("Strawberry fields", not "|  = LINK  |" or
+    "You can also arpeggiate the chords:"), and the section goes on, through
+    blank lines and more such words, to a chord row with lyrics under it."""
+    text = lines[i - 1].strip()
+    if "|" in text or text.endswith(":"):
+        return False
+    j = i
+    while j < len(lines) and (not lines[j].strip() or (_is_words(lines[j]) and "|" not in lines[j])):
+        j += 1
+    if j >= len(lines) or "[ch]" not in lines[j] or _HEADER_RE.fullmatch(lines[j].strip()) or _is_legend(lines[j]):
+        return False
+    return j + 1 < len(lines) and _is_words(lines[j + 1])
+
+
 def parse_ug_content(content: str) -> list[RawSection]:
     """Split UG wiki_tab markup into sections of chord rows and lyric lines.
 
     Only text inside [ch]...[/ch] is a chord, so lyrics, chord-diagram legends and
     tablature can never be mistaken for chords. A chord row keeps each chord at
-    its column; the lyric line under it (if any) follows as-is.
+    its column; the lyric line under it (if any) follows as-is. A lyric line with
+    no chord over it ("Strawberry fields") is kept when it sits between lyric
+    lines of the section; other free text (notes, legends, tablature) is dropped.
     """
     sections: list[RawSection] = []
     current: RawSection | None = None
     lines = content.replace("\r\n", "\n").replace("[tab]", "").replace("[/tab]", "").split("\n")
 
+    after_words = False  # the last line kept in the section is lyrics
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -115,19 +148,28 @@ def parse_ug_content(content: str) -> list[RawSection]:
             current = RawSection(name=header.group(1).strip())
             sections.append(current)
             line = header.group(2)
+            after_words = False
+        elif _is_legend(line):
+            continue  # "[ch]E7[/ch]   x79797": a fingering, not part of the song
 
         row = _chord_row(line)
         if not row.strip():
-            continue  # free text, lyrics without chords, legends, tablature
+            if not header and current is not None and after_words \
+                    and _is_words(line) and _sung_between_chords(lines, i):
+                current.lines.append(line.rstrip())
+                after_words = True
+            continue  # free text, legends, tablature
 
         if current is None:
             current = RawSection(name="Tab")
             sections.append(current)
         current.lines.append(row)
+        after_words = False
 
         nxt = lines[i] if i < len(lines) else ""
-        if nxt.strip() and "[ch]" not in nxt and not _HEADER_RE.fullmatch(nxt.strip()) and not _TAB_STAFF_RE.match(nxt.strip()):
+        if _is_words(nxt):
             current.lines.append(nxt.replace("|", " ").rstrip())
+            after_words = True
             i += 1
 
     return sections
