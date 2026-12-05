@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import type { SearchResult, AnalysisResult } from '../types';
 import { searchSongs, fetchSheet } from '../api';
+import { applySheetChoice, setSheetChoice, sheetLinkSource, songKey, type ChosenResult } from '../lib/sheetChoice';
 import './SongSearch.css';
 
 interface SongSearchProps {
@@ -29,6 +30,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     const searchId = ++latestSearchRef.current;
     if (!text.trim()) { setBySource({}); return; }
+    if (sheetLinkSource(text)) { setBySource({}); return; } // a link opens on Enter, it isn't searched
 
     let sources: Source[] = from === 'all' ? ['ug', 'tab4u'] : [from];
     if (HEBREW.test(text)) sources = [...sources].reverse();
@@ -48,7 +50,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const handleQueryChange = (value: string) => {
     setQuery(value);
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    if (value.trim()) {
+    if (value.trim() && !sheetLinkSource(value)) {
       searchTimeoutRef.current = setTimeout(() => handleSearch(value), 500);
     } else {
       latestSearchRef.current++;
@@ -57,27 +59,43 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   };
 
   const sources = Object.keys(bySource) as Source[];
-  const results = sources.flatMap(s => (Array.isArray(bySource[s]) ? bySource[s] as SearchResult[] : []));
+  const results: ChosenResult[] = sources.flatMap(s => (Array.isArray(bySource[s]) ? bySource[s] as SearchResult[] : []))
+    .map(applySheetChoice);
+  const link = sheetLinkSource(query);
   const pending = sources.filter(s => bySource[s] === null);
   const failed = sources.filter(s => bySource[s] === 'failed');
   const loading = pending.length > 0;
   const finished = sources.length > 0 && !loading;
 
-  const handleSelectResult = async (result: SearchResult) => {
+  /** Open a sheet. `remember` makes it the user's pick for its song. */
+  const openSheet = async (url: string, remember: { source: string; artist?: string; title?: string } | null) => {
     setFetchingSheet(true);
     setError(null);
 
     try {
-      const analysis = await fetchSheet(result.url);
+      const analysis = await fetchSheet(url);
+      if (remember) {
+        const artist = remember.artist ?? analysis.artist;
+        const title = remember.title ?? analysis.title;
+        if (artist || title) setSheetChoice(songKey(remember.source, artist, title), url);
+      }
 
       if (onSongSelected) {
-        onSongSelected(analysis, result.url);
+        onSongSelected(analysis, url);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch chord sheet. Please try again.');
     } finally {
       setFetchingSheet(false);
     }
+  };
+
+  const handleSelectResult = (result: SearchResult, isOtherVersion = false) =>
+    openSheet(result.url, isOtherVersion ? result : null);
+
+  const handleSubmit = () => {
+    if (link) openSheet(query.trim(), { source: link });
+    else handleSearch();
   };
 
   // Cleanup timeout on unmount
@@ -94,10 +112,11 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
       <div className="search-bar">
         <input
           type="text"
-          placeholder="Search for songs..."
+          placeholder="Search for songs, or paste a chord sheet link..."
+          aria-label="Search for songs, or paste an Ultimate Guitar or Tab4u link"
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+          onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
           disabled={fetchingSheet}
         />
 
@@ -115,10 +134,16 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
           <option value="tab4u">Tab4u (Hebrew)</option>
         </select>
 
-        <button onClick={() => handleSearch()} disabled={fetchingSheet || !query.trim()}>
-          {loading ? 'Searching...' : 'Search'}
+        <button onClick={handleSubmit} disabled={fetchingSheet || !query.trim()}>
+          {link ? 'Open' : loading ? 'Searching...' : 'Search'}
         </button>
       </div>
+
+      {link ? (
+        <p className="search-hint">Press Open to use this exact {link === 'tab4u' ? 'Tab4u' : 'Ultimate Guitar'} sheet. It becomes your version of the song.</p>
+      ) : (
+        <p className="search-hint">Prefer a particular version? Paste its Ultimate Guitar or Tab4u link here.</p>
+      )}
 
       {error && (
         <div className="error-message">
@@ -188,12 +213,28 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
 }
 
 interface SearchResultItemProps {
-  result: SearchResult;
-  onSelect: (result: SearchResult) => void;
+  result: ChosenResult;
+  onSelect: (result: SearchResult, isOtherVersion?: boolean) => void;
   loading: boolean;
 }
 
+const versionName = (r: SearchResult) => (r.version ? `Version ${r.version}` : r.title);
+
+function Rating({ result }: { result: SearchResult }) {
+  if (result.rating <= 0) return null;
+  return (
+    <div className="rating">
+      <span className="stars">{'★'.repeat(Math.round(result.rating))}</span>
+      <span className="rating-value">
+        {result.rating.toFixed(1)} ({result.rating_count.toLocaleString()} votes)
+      </span>
+    </div>
+  );
+}
+
 function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) {
+  const [showVersions, setShowVersions] = useState(false);
+  const others = result.versions ?? [];
   const sourceBadge = result.source === 'ultimate_guitar' ? 'UG' : 'T4U';
   const sourceBadgeColor = result.source === 'ultimate_guitar' ? 'blue' : 'green';
 
@@ -210,14 +251,36 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
         </span>
       </div>
 
-      <p className="artist">{result.artist}</p>
+      <p className="artist">
+        {result.artist}
+        {result.version ? <span className="version-name"> · {versionName(result)}</span> : null}
+        {result.picked && <span className="picked-badge">Your version</span>}
+      </p>
 
-      {result.rating > 0 && (
-        <div className="rating">
-          <span className="stars">{'★'.repeat(Math.round(result.rating))}</span>
-          <span className="rating-value">
-            {result.rating.toFixed(1)} ({result.rating_count} votes)
-          </span>
+      <Rating result={result} />
+
+      {others.length > 0 && (
+        <div className="versions" onClick={e => e.stopPropagation()}>
+          <button
+            type="button"
+            className="versions-toggle"
+            aria-expanded={showVersions}
+            onClick={() => setShowVersions(v => !v)}
+          >
+            {showVersions ? 'Hide other versions' : `${others.length} other version${others.length !== 1 ? 's' : ''}`}
+          </button>
+          {showVersions && (
+            <ul className="versions-list">
+              {others.map(v => (
+                <li key={v.url}>
+                  <button type="button" disabled={loading} onClick={() => onSelect(v, true)}>
+                    <span className="version-name">{versionName(v)}</span>
+                    <Rating result={v} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>

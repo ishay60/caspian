@@ -97,3 +97,53 @@ test('changing the source searches again', async () => {
   await debounce();
   expect(vi.mocked(api.searchSongs).mock.calls).toEqual([['let it be', 'tab4u']]);
 });
+
+// Life On Mars (2026-12-03): the user wanted UG's ver 7, not the one Caspian ranked first.
+const lifeOnMars = () => ({
+  ...song('Life On Mars'), artist: 'David Bowie', url: 'https://ug/7', version: 7, rating: 4.8, rating_count: 1484,
+  versions: [
+    { ...song('Life On Mars'), artist: 'David Bowie', url: 'https://ug/1', version: 1, rating: 4.7, rating_count: 1032 },
+    { ...song('Life On Mars'), artist: 'David Bowie', url: 'https://ug/10', version: 10, rating: 4.9, rating_count: 250 },
+  ],
+});
+
+test('other versions of a song can be opened, and the pick comes first next time', async () => {
+  localStorage.clear();
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(answer(source === 'ug' ? [lifeOnMars()] as never : [])));
+  vi.mocked(api.fetchSheet).mockResolvedValue({ title: 'Life On Mars', artist: 'David Bowie', key: null } as never);
+  const onSongSelected = vi.fn();
+  const { unmount } = render(<SongSearch onSongSelected={onSongSelected} />);
+  typeQuery('life on mars');
+  await debounce();
+  fireEvent.click(screen.getByText('2 other versions'));
+  await act(async () => { fireEvent.click(screen.getByText('Version 10')); });
+  expect(api.fetchSheet).toHaveBeenCalledWith('https://ug/10');
+  expect(onSongSelected).toHaveBeenCalledWith(expect.anything(), 'https://ug/10');
+  unmount();
+
+  render(<SongSearch />);
+  typeQuery('life on mars');
+  await debounce();
+  expect(screen.getByText('Your version')).toBeTruthy();
+  expect(screen.getByText(/· Version 10/)).toBeTruthy();
+  fireEvent.click(screen.getByText('2 other versions'));
+  expect(screen.getByText('Version 7')).toBeTruthy();
+  localStorage.clear();
+});
+
+test('a pasted chord sheet link opens that sheet instead of searching', async () => {
+  localStorage.clear();
+  vi.mocked(api.fetchSheet).mockResolvedValue({ title: 'Life On Mars', artist: 'David Bowie', key: null } as never);
+  const onSongSelected = vi.fn();
+  render(<SongSearch onSongSelected={onSongSelected} />);
+  const url = 'https://tabs.ultimate-guitar.com/tab/david-bowie/life-on-mars-chords-1237810';
+  typeQuery(url);
+  await debounce();
+  expect(api.searchSongs).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(screen.getByText('Open')); });
+  expect(api.fetchSheet).toHaveBeenCalledWith(url);
+  expect(onSongSelected).toHaveBeenCalledWith(expect.anything(), url);
+  expect(localStorage.getItem('caspian-sheet-choice')).toContain(url);
+  localStorage.clear();
+});

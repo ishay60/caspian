@@ -44,6 +44,7 @@ def parse_search_page(html: str, limit: int = 10) -> list[SearchResult]:
                 url=item["tab_url"],
                 rating=float(item.get("rating") or 0.0),
                 rating_count=int(item.get("votes") or 0),
+                version=int(item.get("version") or 0),
             )
         )
         if len(results) >= limit:

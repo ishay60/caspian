@@ -739,7 +739,8 @@ async def search_songs(
         if source in ["all", "ug"]:
             ug_source = UltimateGuitarSource()
             try:
-                ug_results = await ug_source.search(q, limit=limit)
+                # Ask for every version: the ranking below picks the best and keeps the rest.
+                ug_results = await ug_source.search(q, limit=50)
                 results.extend(ug_results)
             except Exception as e:
                 logger.warning(f"Ultimate Guitar search failed: {e}")
