@@ -19,6 +19,8 @@ from __future__ import annotations
 import re
 from typing import List, Tuple
 
+from caspian.parsing.rtl_handler import detect_section_type, has_hebrew, rtl_chord_columns
+from caspian.parsing.section_detector import detect_section
 from caspian.models.input import (
     ChordInput,
     ChordLyricsLine,
@@ -40,8 +42,14 @@ class ChordProParser:
     # Pattern to match inline chords: [Am]lyrics
     # Captures chord symbol and optional lyrics that follow
     INLINE_CHORD_PATTERN = re.compile(
-        r'\[([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:[b#][0-9]+)?(?:/[A-G][#b]?)?)\]'
+        r'\[([A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|\+|ø|°)?[0-9]*'
+        r'(?:(?:sus|add|maj|b|#)[0-9]+|\+|\([^()\]]*\))*(?:/[0-9]+)?(?:/[A-G][#b]?)?)\]'
     )
+
+    # A row of bars between pipes, optionally repeated: "| G | Fmaj7 | x4"
+    BAR_ROW_PATTERN = re.compile(r'^\s*\|(?:[^|\[\]]*\|)+\s*(?:[x×X]\s*\d+)?\s*$')
+    BAR_CHORD_PATTERN = re.compile(r'^[A-G][#b]?(?:[a-zA-Z0-9+#/ø°]|\([^()\s]*\))*$')
+    REPEAT_PATTERN = re.compile(r'[x×X]\s*\d+')
 
     # Pattern to match comment lines: # comment
     COMMENT_PATTERN = re.compile(r'^\s*#')
@@ -198,6 +206,42 @@ class ChordProParser:
                 # Ignore unknown directives (including x_directives)
                 continue
 
+            # A section name on its own line ("פזמון", "Chorus:", "[Bridge]")
+            label = None if self._contains_chords(line) else detect_section(line.strip())
+            if label:
+                if current_section is not None and (current_section.lines or current_section.chords):
+                    sections.append(current_section)
+                current_section = SectionInput(name=label, section_type=detect_section_type(label))
+                continue
+
+            # A row of bars ("| G | Fmaj7 | x4"): chords only, played left to right
+            if self.BAR_ROW_PATTERN.match(line) and not self._contains_chords(line):
+                cells = [c.strip() for c in line.split('|')[1:-1]]
+                symbols = [t for c in cells for t in c.split() if self.BAR_CHORD_PATTERN.match(t)]
+                if symbols:
+                    if current_section is None or self._has_words(current_section):
+                        if current_section is not None:
+                            sections.append(current_section)
+                        current_section = SectionInput(name="instrumental", section_type="instrumental")
+                    repeat = self.REPEAT_PATTERN.search(line.rsplit('|', 1)[1])
+                    cols, col = [], 0
+                    for sym in symbols:
+                        cols.append((col, sym))
+                        col += len(sym) + 1
+                    current_section.lines.append(ChordLyricsLine(
+                        chords=cols,
+                        lyrics=f"×{repeat.group()[1:].strip()}" if repeat else "",
+                        aligned=False,
+                    ))
+                    current_section.chords.extend(ChordInput(symbol=sym) for sym in symbols)
+                    continue
+
+            # Words after a chords-only part start a new part
+            if current_section is not None and current_section.lines \
+                    and not self._has_words(current_section) and has_hebrew(line):
+                sections.append(current_section)
+                current_section = SectionInput(name="verse", section_type="vocal")
+
             # If we have content but no section, create a default one
             if current_section is None:
                 current_section = SectionInput(
@@ -215,6 +259,9 @@ class ChordProParser:
                     ChordInput(symbol=sym, lyrics=chord_lyrics_line.lyrics.strip())
                     for _, sym in chord_lyrics_line.chords
                 )
+            elif current_section.lines and has_hebrew(line):
+                # A Hebrew line with no chords over it is still part of the song
+                current_section.lines.append(ChordLyricsLine(chords=[], lyrics=line.strip()))
 
         # Add final section if not already added by end marker
         if current_section is not None:
@@ -225,6 +272,13 @@ class ChordProParser:
             artist=metadata['artist'],
             key=metadata['key'],
             sections=sections,
+        )
+
+    @staticmethod
+    def _has_words(section: SectionInput) -> bool:
+        """True once a section has sung lines (not only rows of bars)."""
+        return any(ln.aligned for ln in section.lines) or (
+            bool(section.chords) and not section.lines
         )
 
     def _contains_chords(self, line: str) -> bool:
@@ -280,4 +334,8 @@ class ChordProParser:
         lyrics_parts.append(line[last_end:])
         lyrics = ''.join(lyrics_parts)
 
+        if has_hebrew(lyrics):
+            # The Play view reads Hebrew chord columns from the right edge
+            lyrics = lyrics.rstrip()
+            chords = rtl_chord_columns(lyrics, [(min(i, len(lyrics)), sym) for i, sym in chords])
         return ChordLyricsLine(chords=chords, lyrics=lyrics)
