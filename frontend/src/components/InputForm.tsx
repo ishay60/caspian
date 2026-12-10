@@ -5,7 +5,7 @@ import { useSettings } from '../lib/settingsContext';
 import { FormatBadge } from './FormatBadge';
 import { FormatSelector } from './FormatSelector';
 import { ParsePreview } from './ParsePreview';
-import { nagnuHtmlToText } from '../lib/nagnuPaste';
+import { chordSheetFromHtml } from '../lib/chordHtmlPaste';
 
 interface Props {
   onAnalyze: (text: string) => void;
@@ -80,10 +80,11 @@ export function InputForm({ onAnalyze, loading, text, onTextChange: setText, ext
     }
   }
 
-  // A sheet copied from Nagnu: its plain text has one word per line, so read
-  // the copied HTML, which still has the lines and words.
+  // A sheet copied from a site that boxes each chord (Nagnu, Negina, Chordie,
+  // Songsterr): its plain text has a line per box, so read the copied HTML,
+  // which still has the lines and words.
   function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
-    const sheet = nagnuHtmlToText(e.clipboardData.getData('text/html'));
+    const sheet = chordSheetFromHtml(e.clipboardData.getData('text/html'));
     if (!sheet) return;
     e.preventDefault();
     const el = e.currentTarget;
