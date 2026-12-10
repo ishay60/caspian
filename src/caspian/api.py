@@ -38,6 +38,7 @@ from caspian.parsing.chord_parser import parse_chord
 from caspian.parsing.registry import get_global_registry
 from caspian.analysis.analyzer import analyze_song, analyze_section
 from caspian.models.key import Key
+from caspian.models.input import ChordInput, SectionInput
 from caspian.models.analysis import (
     BarAnalysis,
     BassNote,
@@ -114,6 +115,7 @@ class ChordAnalysisResponse(BaseModel):
     common_tones_with_next: list[str]
     deceptive_resolution: str | None
     secondary_dominant: str | None
+    harmonic_function: str | None = None  # "tonic" | "subdominant" | "dominant"
 
 
 class BassNoteResponse(BaseModel):
@@ -151,6 +153,37 @@ class BarAnalysisResponse(BaseModel):
     riff_analysis: str | None = None
 
 
+class LineClicheResponse(BaseModel):
+    notes: list[str]
+    direction: str
+    start_position: int
+    chord_symbols: list[str]
+    held_tones: list[str]
+
+
+class CadenceResponse(BaseModel):
+    type: str
+    detail: str
+    position: int
+    numerals: str = ""
+
+
+class SectionKeyResponse(BaseModel):
+    root_name: str
+    root: int
+    mode: str
+    scale_pitches: list[int]
+
+
+class KeyChangeResponse(BaseModel):
+    from_key: SectionKeyResponse
+    to_key: SectionKeyResponse
+    relation: str
+    pivot_symbol: str | None = None
+    pivot_from_numeral: str | None = None
+    pivot_to_numeral: str | None = None
+
+
 class SectionResponse(BaseModel):
     name: str
     chords: list[ChordAnalysisResponse]
@@ -159,6 +192,11 @@ class SectionResponse(BaseModel):
     patterns: list[PatternResponse]
     lines: list[ChordLyricsLineResponse] = []
     bars: list[BarAnalysisResponse] = []
+    # The key this section's numerals are in; differs from the song key after a modulation.
+    key: SectionKeyResponse | None = None
+    key_change: KeyChangeResponse | None = None
+    line_cliches: list[LineClicheResponse] = []
+    cadences: list[CadenceResponse] = []
 
 
 class KeyResponse(BaseModel):
@@ -289,8 +327,39 @@ def _serialize_analysis(analysis: SongAnalysis) -> AnalyzeResponse:
     )
 
 
+def _section_key(k: Key) -> SectionKeyResponse:
+    return SectionKeyResponse(root_name=k.root_name, root=k.root, mode=k.mode, scale_pitches=list(k.scale_pitches))
+
+
 def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
+    # A section that modulated is spelled and numbered in its own key.
+    key = section.key or key
+
+    def spell(p: int) -> str:
+        return note_name_in_key(p, key.scale_pitches, key.mode, key_root_name=key.root_name)
+
+    kc = section.key_change
     return SectionResponse(
+        key=_section_key(key),
+        key_change=KeyChangeResponse(
+            from_key=_section_key(kc.from_key),
+            to_key=_section_key(kc.to_key),
+            relation=kc.relation,
+            pivot_symbol=kc.pivot_symbol,
+            pivot_from_numeral=kc.pivot_from_numeral,
+            pivot_to_numeral=kc.pivot_to_numeral,
+        ) if kc else None,
+        line_cliches=[
+            LineClicheResponse(
+                notes=[spell(n) for n in lc.notes],
+                direction=lc.direction,
+                start_position=lc.start_position,
+                chord_symbols=lc.chord_symbols,
+                held_tones=[spell(n) for n in lc.held_tones],
+            )
+            for lc in section.line_cliches
+        ],
+        cadences=[CadenceResponse(type=c.type, detail=c.detail, position=c.position, numerals=c.numerals) for c in section.cadences],
         name=section.name,
         chords=[_serialize_chord(ca, key) for ca in section.chords],
         bass_line=[_serialize_bass_note(bn, key) for bn in section.bass_line],
@@ -353,6 +422,7 @@ def _serialize_chord(ca: ChordAnalysis, key: Key) -> ChordAnalysisResponse:
         common_tones_with_next=[note_name_in_key(p, scale_pitches, mode, key_root_name=krn) for p in ca.common_tones_with_next],
         deceptive_resolution=ca.deceptive_resolution,
         secondary_dominant=ca.secondary_dominant,
+        harmonic_function=ca.harmonic_function,
     )
 
 
@@ -536,7 +606,11 @@ def analyze_section_endpoint(req: AnalyzeSectionRequest):
                 status_code=400,
                 detail=f"Invalid chord symbol: {symbol}",
             )
-    section_analysis = analyze_section(req.section_name, chords, key)
+    section = SectionInput(
+        name=req.section_name,
+        chords=[ChordInput(symbol=c.symbol) for c in chords],
+    )
+    section_analysis = analyze_section(section, key)
     return _serialize_section(section_analysis, key)
 
 

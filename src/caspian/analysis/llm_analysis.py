@@ -28,6 +28,23 @@ You will receive the output of an algorithmic harmonic analysis of a song, in JS
 The analysis includes roman numeral analysis, borrowed chords, secondary dominants, \
 diminished chord interpretations, chromatic bass runs, deceptive resolutions, and patterns.
 
+How to read the data and the terms to use (only where the data shows them):
+- Each chord is symbol=roman:F, where F is its function: T tonic (at rest: I, vi, iii), \
+S subdominant/predominant (moves away: ii, IV, and borrowed iv, bVI, bVII, minor v), \
+D dominant (pulls home: V, vii°, secondary dominants).
+- A section's "key" means it modulated; its numerals are in that key. "pivot" is a chord \
+belonging to both keys at the seam (e.g. Gm: vi in Bb, ii in F). Name how the keys relate.
+- "line_cliches": one voice moves by half steps while a note is held over changing chords \
+(e.g. F–Am–Cm/Eb–D7: F, E, Eb, D over a held C). It adds motion and tension to static harmony.
+- "chromatic mediant": chords whose roots are a third apart, same quality, sharing only one \
+note (F and Ab, F and Db). It sounds bigger and more dramatic than a diatonic move.
+- Borrowed chords are modal interchange: taken from the parallel minor or another mode, \
+usually to darken the colour (iv in a major key).
+- "cadences": V–I authentic (strongest), IV–I plagal, iv–I minor plagal, ending on V half cadence.
+Explain why each device matters to the listener, in plain words. Never invent a device \
+the data doesn't show; the data has chords only, so say nothing specific about melody, \
+voicings or instrumentation.
+
 Your task is to synthesize this data into a readable musicological narrative. For each section, \
 describe the harmonic language, notable progressions, and any emotional or stylistic implications. \
 Then provide an overall summary covering the song's harmonic character, genre conventions, \
@@ -98,9 +115,15 @@ def get_free_llm_providers() -> list[dict[str, str]]:
     return providers
 
 
+_FUNCTION_LETTER = {"tonic": "T", "subdominant": "S", "dominant": "D"}
+
+
 def _chord_label(chord: dict[str, Any]) -> str:
-    """One chord as `symbol=roman`, plus what makes it notable, if anything."""
+    """One chord as `symbol=roman:F` (F = function), plus what makes it notable."""
     label = f"{chord.get('symbol', '?')}={chord.get('roman_numeral', '?')}"
+    fn = _FUNCTION_LETTER.get(chord.get("harmonic_function") or "")
+    if fn:
+        label += f":{fn}"
     notes = []
     if chord.get("secondary_dominant"):
         notes.append(str(chord["secondary_dominant"]))
@@ -110,7 +133,10 @@ def _chord_label(chord: dict[str, Any]) -> str:
             notes.append(str(interps[0].get("detail", "")))
     if chord.get("deceptive_resolution"):
         notes.append(str(chord["deceptive_resolution"]))
-    notes = [n for n in notes if n]
+    if any(i.get("type") == "chromatic_mediant" for i in chord.get("interpretations") or []):
+        if not any("Chromatic mediant" in n for n in notes):
+            notes.append("chromatic mediant")
+    notes = list(dict.fromkeys(n for n in notes if n))
     return f"{label} ({'; '.join(notes)})" if notes else label
 
 
@@ -137,7 +163,29 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
             out["sections"].append({"name": name, "same_as": seen[chords]})
             continue
         seen.setdefault(chords, name)
-        entry: dict[str, Any] = {"name": name, "chords": list(chords)}
+        entry: dict[str, Any] = {"name": name}
+        skey = section.get("key") or {}
+        if skey and (skey.get("root_name"), skey.get("mode")) != (key.get("root_name"), key.get("mode")):
+            entry["key"] = f"{skey.get('root_name')} {skey.get('mode')}"
+        kc = section.get("key_change")
+        if kc:
+            to = kc.get("to_key") or {}
+            frm = kc.get("from_key") or {}
+            change = f"from {frm.get('root_name')} {frm.get('mode')} to {to.get('root_name')} {to.get('mode')} ({kc.get('relation')})"
+            if kc.get("pivot_symbol"):
+                change += f", pivot {kc['pivot_symbol']} = {kc.get('pivot_from_numeral')} → {kc.get('pivot_to_numeral')}"
+            entry["key_change"] = change
+        entry["chords"] = list(chords)
+        cliches = [
+            f"{lc.get('direction', '')} {'-'.join(lc.get('notes') or [])} over held "
+            f"{'/'.join(lc.get('held_tones') or [])} ({' '.join(lc.get('chord_symbols') or [])})"
+            for lc in section.get("line_cliches") or []
+        ]
+        if cliches:
+            entry["line_cliches"] = cliches
+        cadences = [c.get("detail", "") for c in section.get("cadences") or []]
+        if cadences:
+            entry["cadences"] = cadences
         runs = [
             f"{r.get('direction', '')} {'-'.join(r.get('notes') or [])}".strip()
             for r in section.get("chromatic_runs") or []
@@ -163,7 +211,7 @@ def build_user_prompt(analysis_json: dict[str, Any]) -> str:
     digest = compact_analysis(analysis_json)
     return (
         f"Song: {title} by {artist}\n\n"
-        "Analysis (each chord is symbol=roman numeral, with notes in brackets; "
+        "Analysis (each chord is symbol=roman numeral:function, with notes in brackets; "
         "a section with same_as has the same chords as the section it names):\n"
         f"{json.dumps(digest, ensure_ascii=False, separators=(',', ':'))}"
     )
