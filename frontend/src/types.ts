@@ -78,6 +78,8 @@ export interface ChordAnalysis {
   common_tones_with_next: string[];
   deceptive_resolution: string | null;
   secondary_dominant: string | null;
+  /** The chord's job in the key: tonic (rest), subdominant (moves away), dominant (pulls home). */
+  harmonic_function?: 'tonic' | 'subdominant' | 'dominant' | null;
 }
 
 export interface BassNote {
@@ -108,6 +110,33 @@ export interface ChordLyricsLine {
   aligned?: boolean;
 }
 
+/** One voice moving by half steps while the rest of the harmony holds (F–E–Eb–D over C). */
+export interface LineCliche {
+  notes: string[];
+  direction: string;
+  start_position: number;
+  chord_symbols: string[];
+  held_tones: string[];
+}
+
+export interface Cadence {
+  type: 'authentic' | 'plagal' | 'minor_plagal' | 'half' | string;
+  detail: string;
+  /** Index of the arriving chord in the section's chords */
+  position: number;
+  /** e.g. "V7–I" */
+  numerals: string;
+}
+
+export interface KeyChange {
+  from_key: Key;
+  to_key: Key;
+  relation: 'dominant' | 'subdominant' | 'relative' | 'parallel' | 'chromatic_mediant' | 'other' | string;
+  pivot_symbol?: string | null;
+  pivot_from_numeral?: string | null;
+  pivot_to_numeral?: string | null;
+}
+
 export interface Section {
   name: string;
   chords: ChordAnalysis[];
@@ -116,6 +145,11 @@ export interface Section {
   patterns?: Pattern[];
   lines?: ChordLyricsLine[];
   bars?: BarAnalysis[];  // Task 1.3.8: optional for backward compatibility
+  /** The key this section's numerals are in; differs from the song's after a modulation. */
+  key?: Key | null;
+  key_change?: KeyChange | null;
+  line_cliches?: LineCliche[];
+  cadences?: Cadence[];
 }
 
 export interface Key {

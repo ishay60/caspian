@@ -265,6 +265,9 @@ class ParserRegistry:
         Raises:
             ValueError: If format is unsupported or parsing fails
         """
+        from caspian.parsing.paste_cleanup import clean_paste
+
+        text = clean_paste(text)
         # Use explicit hint or auto-detect
         format_type = format_hint if format_hint else FormatDetector.detect(text)
 
@@ -306,6 +309,14 @@ class FormatAParser:
         return parse_format_a(text)
 
 
+def _parse_word_per_line(text: str) -> SongInput:
+    """A sheet copied from Nagnu as plain text: one word or chord per line."""
+    from caspian.parsing.chord_pro_parser import ChordProParser as Parser
+    from caspian.parsing.word_per_line import word_per_line_to_inline
+
+    return Parser().parse(word_per_line_to_inline(text))
+
+
 class WebsitePasteParser:
     """Adapter for website paste parser."""
 
@@ -314,9 +325,26 @@ class WebsitePasteParser:
         from caspian.parsing.chords_over_lyrics import looks_like_chords_over_lyrics, parse_chords_over_lyrics
         from caspian.parsing.input_parser import parse_format_a
         from caspian.parsing.website_normalizer import normalize_website_paste
+        from caspian.parsing.fragment_lines import fragments_to_inline, looks_like_fragment_lines
+        from caspian.parsing.hebrew_chord_rows import looks_like_hebrew_chord_rows, parse_hebrew_chord_rows
+        from caspian.parsing.word_per_line import looks_like_word_per_line
 
+        if looks_like_fragment_lines(text):
+            from caspian.parsing.chord_pro_parser import ChordProParser as Parser
+
+            return Parser().parse(fragments_to_inline(text))
         if looks_like_chords_over_lyrics(text):
             return parse_chords_over_lyrics(text)
+        if looks_like_word_per_line(text):
+            return _parse_word_per_line(text)
+        if looks_like_hebrew_chord_rows(text):
+            return parse_hebrew_chord_rows(text)
+
+        from caspian.parsing.input_parser import _is_pure_chord_line
+
+        rows = [ln for ln in text.split("\n") if ln.strip()]
+        if rows and all(_is_pure_chord_line(ln) for ln in rows):
+            return parse_format_a(text)  # chords alone (Chordify): keep its rows
 
         normalized = normalize_website_paste(text)
         return parse_format_a(normalized)

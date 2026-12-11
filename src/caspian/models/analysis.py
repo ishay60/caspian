@@ -30,6 +30,8 @@ class ChordAnalysis:
     common_tones_with_next: list[int] = field(default_factory=list)
     deceptive_resolution: str | None = None
     secondary_dominant: str | None = None
+    # "tonic", "subdominant" or "dominant": the chord's job in the key (None if unclear)
+    harmonic_function: str | None = None
 
 
 @dataclass
@@ -57,6 +59,39 @@ class Pattern:
     type: str       # "repeated_progression", "pedal_point", etc.
     detail: str
     positions: list[int] = field(default_factory=list)
+
+
+@dataclass
+class LineCliche:
+    """One voice moving by half steps while the rest of the harmony holds.
+
+    F → Am → Cm/Eb → D7: the F falls F–E–Eb–D while C stays in every chord.
+    """
+    notes: list[int]            # the moving line, as pitch classes
+    direction: str              # "ascending" or "descending"
+    start_position: int         # index of the first chord in the section
+    chord_symbols: list[str]
+    held_tones: list[int]       # pitch classes held in every chord of the run
+
+
+@dataclass
+class Cadence:
+    """A resolution into the tonic, or a section that stops on the dominant."""
+    type: str        # "authentic", "plagal", "minor_plagal", "half"
+    detail: str      # e.g. "C7 → F: V7–I"
+    position: int    # index of the chord that resolves (the arrival)
+    numerals: str = ""  # e.g. "V7–I", without the chord symbols
+
+
+@dataclass
+class KeyChange:
+    """How a section that is in a new key got there from the previous section."""
+    from_key: Key
+    to_key: Key
+    relation: str              # "dominant", "subdominant", "relative", "parallel", "chromatic_mediant", "other"
+    pivot_symbol: str | None = None     # a chord at the seam that belongs to both keys
+    pivot_from_numeral: str | None = None
+    pivot_to_numeral: str | None = None
 
 
 @dataclass
@@ -106,6 +141,10 @@ class SectionAnalysis:
     patterns: list[Pattern] = field(default_factory=list)
     lines: list[ChordLyricsLine] = field(default_factory=list)
     bars: list[BarAnalysis] = field(default_factory=list)
+    key: Key | None = None                  # the key this section was analysed in
+    key_change: KeyChange | None = None     # set when the section is in a different key from the one before
+    line_cliches: list[LineCliche] = field(default_factory=list)
+    cadences: list[Cadence] = field(default_factory=list)
 
 
 @dataclass

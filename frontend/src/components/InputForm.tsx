@@ -5,6 +5,7 @@ import { useSettings } from '../lib/settingsContext';
 import { FormatBadge } from './FormatBadge';
 import { FormatSelector } from './FormatSelector';
 import { ParsePreview } from './ParsePreview';
+import { chordSheetFromHtml } from '../lib/chordHtmlPaste';
 
 interface Props {
   onAnalyze: (text: string) => void;
@@ -79,6 +80,20 @@ export function InputForm({ onAnalyze, loading, text, onTextChange: setText, ext
     }
   }
 
+  // A sheet copied from a site that boxes each chord (Nagnu, Negina, Chordie,
+  // Songsterr): its plain text has a line per box, so read the copied HTML,
+  // which still has the lines and words.
+  function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const sheet = chordSheetFromHtml(e.clipboardData.getData('text/html'));
+    if (!sheet) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? text.length;
+    const end = el.selectionEnd ?? text.length;
+    setText(text.slice(0, start) + sheet + text.slice(end));
+    if (emptyHint) setEmptyHint(false);
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim() && !loading) {
       e.preventDefault();
@@ -110,6 +125,7 @@ export function InputForm({ onAnalyze, loading, text, onTextChange: setText, ext
         onChange={(e) => { setText(e.target.value); if (emptyHint) setEmptyHint(false); }}
         aria-invalid={emptyHint || undefined}
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
         placeholder={PLACEHOLDER}
         className="field lead-sheet h-36 sm:h-64 resize-y"
         style={{ lineHeight: 1.6, padding: '0.9rem 1rem' }}

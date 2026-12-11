@@ -12,7 +12,11 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.input import Bar, ChordLyricsLine, SectionInput, SongInput
 from caspian.models.key import Key
 from caspian.parsing.chord_parser import parse_chord
-from caspian.analysis.key_detector import detect_key
+from caspian.analysis.key_detector import detect_key, detect_section_key
+from caspian.analysis.line_cliche import detect_line_cliches
+from caspian.analysis.harmonic_function import detect_cadences, harmonic_function
+from caspian.analysis.chromatic_mediant import chromatic_mediant_interpretation
+from caspian.analysis.modulation import describe_key_change
 from caspian.analysis.roman_numerals import assign_roman_numeral
 from caspian.analysis.secondary_dominants import detect_secondary_dominant
 from caspian.analysis.borrowed_chords import (
@@ -52,10 +56,21 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
     # Step 2: Detect key
     key = detect_key(all_chords, user_key=song_input.key or None, user_mode=song_input.key_mode)
 
-    # Step 3: Analyze each section using dual-path routing
+    # Step 3: Analyze each section in its own key (the song's key unless the
+    # section clearly modulates), noting where the key changes.
     analyzed_sections: list[SectionAnalysis] = []
+    prev_key = key
+    prev_chords: list[Chord] = []
     for section in song_input.sections:
-        section_analysis = analyze_section(section, key)
+        chords = _section_chords(section)
+        section_key = detect_section_key(chords, key) if chords else prev_key
+        section_analysis = analyze_section(section, section_key)
+        if chords and not _same_key(section_key, prev_key):
+            section_analysis.key_change = describe_key_change(
+                prev_key, section_key, prev_chords, chords,
+            )
+        if chords:
+            prev_key, prev_chords = section_key, chords
         analyzed_sections.append(section_analysis)
 
     return SongAnalysis(
@@ -66,16 +81,41 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
     )
 
 
+def _section_chords(section: SectionInput) -> list[Chord]:
+    """The section's chords in order, from bars if it has them."""
+    symbols = (
+        [bc.symbol for bar in section.bars for bc in bar.content.chords]
+        if section.bars else [c.symbol for c in section.chords]
+    )
+    chords: list[Chord] = []
+    for sym in symbols:
+        try:
+            chords.append(parse_chord(sym))
+        except ValueError:
+            continue
+    return chords
+
+
+def _same_key(a: Key, b: Key) -> bool:
+    return a.root == b.root and a.mode == b.mode
+
+
 def analyze_section(section: SectionInput, key: Key) -> SectionAnalysis:
     """Analyze a single section with dual-path routing.
 
     Routes to bar-aware analysis if section.bars is present,
-    otherwise uses legacy chord-based analysis.
+    otherwise uses legacy chord-based analysis. Section-wide findings that
+    need the whole chord sequence (line clichés, cadences) are added after.
     """
     if _should_use_bar_analysis(section):
-        return _analyze_section_bars(section, key)
+        result = _analyze_section_bars(section, key)
     else:
-        return _analyze_section_legacy(section, key)
+        result = _analyze_section_legacy(section, key)
+    chords = [ca.chord for ca in result.chords]
+    result.key = key
+    result.line_cliches = detect_line_cliches(chords)
+    result.cadences = detect_cadences(chords, key)
+    return result
 
 
 def _should_use_bar_analysis(section: SectionInput) -> bool:
@@ -373,5 +413,19 @@ def _analyze_chord(
     deceptive = detect_deceptive_resolution(chord, next_c, key)
     if deceptive:
         analysis.deceptive_resolution = deceptive
+
+    # Chromatic mediant (of the chord before, or of the tonic)
+    mediant = chromatic_mediant_interpretation(
+        chord, prev if prev is not None and prev.symbol != chord.symbol else None,
+        key, analysis.is_diatonic,
+    )
+    if mediant:
+        analysis.interpretations.append(mediant)
+
+    # Tonic / subdominant / dominant
+    analysis.harmonic_function = (
+        harmonic_function(chord, key, analysis.secondary_dominant)
+        if not minor_dominant else "dominant"
+    )
 
     return analysis

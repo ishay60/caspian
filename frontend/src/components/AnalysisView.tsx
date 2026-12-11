@@ -67,7 +67,25 @@ export function transposeSection(section: Section, semitones: number): Section {
       }),
     })),
     patterns: section.patterns,
+    key: section.key ? transposeKey(section.key, semitones) : section.key,
+    key_change: section.key_change && {
+      ...section.key_change,
+      from_key: transposeKey(section.key_change.from_key, semitones)!,
+      to_key: transposeKey(section.key_change.to_key, semitones)!,
+      pivot_symbol: section.key_change.pivot_symbol && transposeChordSymbol(section.key_change.pivot_symbol, semitones),
+    },
+    line_cliches: section.line_cliches?.map(lc => ({
+      ...lc,
+      notes: lc.notes.map(n => transposeNoteName(n, semitones)),
+      held_tones: lc.held_tones.map(n => transposeNoteName(n, semitones)),
+      chord_symbols: lc.chord_symbols.map(sym => transposeChordSymbol(sym, semitones)),
+    })),
   };
+}
+
+/** A note name such as "Eb" or "F#", moved by semitones (the chord-symbol logic handles spelling). */
+function transposeNoteName(name: string, semitones: number): string {
+  return transposeChordSymbol(name, semitones);
 }
 
 function transposeChord(c: ChordAnalysis, semitones: number): ChordAnalysis {
@@ -140,6 +158,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
 
   const selectedChord = selection ? displaySections[selection.s]?.chords[selection.c] ?? null : null;
   const selectedSection = selection ? displaySections[selection.s] : null;
+  // The selected chord is read in its section's key (a modulated chorus is in its own key).
+  const selectedKey = selectedSection?.key ?? currentKey;
 
   useEffect(() => {
     const newSections = result.sections || [];
@@ -194,8 +214,10 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     setApplying(true);
     setApplyError(null);
     try {
-      const updated = await analyzeSectionChords(selectedSection.name, symbols, currentKey.root_name, currentKey.mode);
+      const key = selectedKey ?? currentKey;
+      const updated = await analyzeSectionChords(selectedSection.name, symbols, key.root_name, key.mode);
       updated.lines = selectedSection.lines || [];
+      updated.key_change = selectedSection.key_change;
       handleSectionUpdate(selection.s, updated);
     } catch (err) {
       setApplyError(err instanceof Error ? err.message : 'Could not apply the substitution');
@@ -261,7 +283,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
       <ChordDetailPanel
         key={`${selection?.s}-${selection?.c}-${selectedChord.symbol}`}
         chord={selectedChord}
-        keyInfo={currentKey}
+        keyInfo={selectedKey ?? currentKey}
         context={selectedSection?.name}
         prevChord={selection && selection.c > 0 ? selectedSection?.chords[selection.c - 1].symbol : undefined}
         nextChord={selection && selectedSection && selection.c < selectedSection.chords.length - 1 ? selectedSection.chords[selection.c + 1].symbol : undefined}

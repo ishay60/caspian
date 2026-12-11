@@ -11,6 +11,7 @@ import { StaffNotation } from './StaffNotation';
 import { ChordPlayer } from './ChordPlayer';
 import { PracticeMode } from './PracticeMode';
 import { LeadSheetLine } from './PlayView';
+import { SectionKeyLine, SectionTheoryDetails } from './SectionTheory';
 
 interface Props {
   section: Section;
@@ -40,7 +41,10 @@ export function SectionView({
 
   const nonDiatonic = section.chords.filter(c => !c.is_diatonic);
   const deceptive = section.chords.filter(c => c.deceptive_resolution);
-  const hasAnalysisDetails = nonDiatonic.length > 0 || deceptive.length > 0 || (section.chromatic_runs?.length ?? 0) > 0;
+  const hasAnalysisDetails = nonDiatonic.length > 0 || deceptive.length > 0 || (section.chromatic_runs?.length ?? 0) > 0
+    || (section.line_cliches?.length ?? 0) > 0 || (section.cadences?.length ?? 0) > 0;
+  // A section that modulated is numbered (and edited) in its own key.
+  const sectionKey = section.key ?? keyInfo;
   const barCount = section.bars?.length ?? 0;
 
   function select(i: number | null) {
@@ -88,10 +92,11 @@ export function SectionView({
       const updated = await analyzeSectionChords(
         section.name,
         editableSymbols,
-        keyInfo?.root_name || 'C',
-        keyInfo?.mode || 'major',
+        sectionKey?.root_name || 'C',
+        sectionKey?.mode || 'major',
       );
       updated.lines = section.lines || [];
+      updated.key_change = section.key_change;
       onSectionUpdate(updated);
       setEditMode(false);
       setEditableSymbols([]);
@@ -166,6 +171,10 @@ export function SectionView({
         )}
       </header>
 
+      <div className="-mt-3 mb-5">
+        <SectionKeyLine section={section} songKeyRoot={keyInfo?.root} songKeyMode={keyInfo?.mode} />
+      </div>
+
       {editMode ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1" dir="ltr">
@@ -177,8 +186,8 @@ export function SectionView({
                   onChange={(newSym) => updateSymbol(i, newSym)}
                   onDelete={() => deleteSymbol(i)}
                   completionContext={{
-                    keyRootName: keyInfo?.root_name || 'C',
-                    keyMode: keyInfo?.mode || 'major',
+                    keyRootName: sectionKey?.root_name || 'C',
+                    keyMode: sectionKey?.mode || 'major',
                     prevChord: editableSymbols[i - 1],
                     nextChord: editableSymbols[i + 1],
                   }}
@@ -238,7 +247,7 @@ export function SectionView({
             <div className="overflow-x-auto">
               <StaffNotation
                 chords={section.chords}
-                keyInfo={keyInfo}
+                keyInfo={sectionKey!}
                 selectedIndex={selectedIndex}
                 onSelect={(i) => select(selectedIndex === i ? null : i)}
               />
@@ -280,7 +289,7 @@ export function SectionView({
                     <div>
                       <h3 className="text-sm font-semibold mb-2">{t.nonDiatonicEvents}</h3>
                       <div className="space-y-2">
-                        {nonDiatonic.map((chord, i) => <InterpretationPanel key={i} chord={chord} keyInfo={keyInfo} />)}
+                        {nonDiatonic.map((chord, i) => <InterpretationPanel key={i} chord={chord} keyInfo={sectionKey} />)}
                       </div>
                     </div>
                   )}
@@ -294,6 +303,7 @@ export function SectionView({
                       ))}
                     </div>
                   )}
+                  <SectionTheoryDetails section={section} />
                   {section.chromatic_runs && section.chromatic_runs.length > 0 && (
                     <div>
                       <h3 className="text-sm font-semibold mb-1.5">{t.chromaticMotion}</h3>
