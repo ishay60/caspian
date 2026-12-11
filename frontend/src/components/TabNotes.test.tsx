@@ -25,3 +25,11 @@ test('no tabs, nothing shown', () => {
   const { container } = render(<SettingsProvider><TabNotes tabs={[]} /></SettingsProvider>);
   expect(container.textContent).toBe('');
 });
+
+test('one line says how the melody sits in each bar’s key', () => {
+  const fit = { notes: 4, in_key: 3, chord_tones: 3, outside: ['Eb over D7 (bar 2, b9)'] };
+  render(<SettingsProvider><TabNotes tabs={[{ ...staff, melody_fit: fit }]} /></SettingsProvider>);
+  const line = screen.getByTestId('melody-fit').textContent ?? '';
+  expect(line).toContain('3 of 4 notes in the key');
+  expect(line).toContain('Eb over D7 (bar 2, b9)');
+});
