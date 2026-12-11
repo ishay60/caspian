@@ -205,6 +205,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     if (c !== null && !isWide) setSheetOpen(true);
   }
 
+  // While chords play, follow along without opening the chord window:
+  // on a phone it would cover the player and pop up on every chord.
+  function followPlayback(s: number, c: number) {
+    setSelection({ s, c });
+    setSheetOpen(false);
+  }
+
   function jumpTo(i: number) {
     document.getElementById(sectionAnchor(i))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -496,6 +503,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                   onSectionUpdate={(updated) => handleSectionUpdate(i, updated)}
                   selectedIndex={selection?.s === i ? selection.c : null}
                   onSelectChord={(c) => selectChord(i, c)}
+                  onPlaybackChord={(c) => followPlayback(i, c)}
                 />
               </div>
             ))}

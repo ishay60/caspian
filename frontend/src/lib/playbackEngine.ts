@@ -199,6 +199,28 @@ export interface PlaybackCallbacks {
   onCountIn?: (beat: number | null) => void;
 }
 
+/**
+ * Make an AudioContext that can actually be heard on phones.
+ * Call it synchronously inside the tap/click handler.
+ *
+ * - iPhone/iPad: Safari mutes Web Audio while the ring/silent switch is on,
+ *   because the default audio session is "ambient" (WebKit bug 237322).
+ *   navigator.audioSession.type = 'playback' (Safari 16.4+) plays it like music.
+ * - A context can start 'suspended' on mobile; resume() from the same tap starts it.
+ * - Older iOS Safari only has webkitAudioContext.
+ */
+export function createUnlockedAudioContext(): AudioContext {
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  if (nav.audioSession) {
+    try { nav.audioSession.type = 'playback'; } catch { /* keep the default */ }
+  }
+  const Ctor: typeof AudioContext =
+    window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new Ctor();
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  return ctx;
+}
+
 export interface PlaybackConfig {
   bpm: number;
   volume: number;
@@ -258,7 +280,7 @@ export class PlaybackEngine {
   play(): void {
     if (this.events.length === 0) return;
 
-    const ctx = new AudioContext();
+    const ctx = createUnlockedAudioContext();
     this.ctx = ctx;
 
     const master = ctx.createGain();

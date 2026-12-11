@@ -22,6 +22,8 @@ interface Props {
   /** Index of the selected chord in this section, or null */
   selectedIndex?: number | null;
   onSelectChord?: (index: number | null) => void;
+  /** The player moved to this chord. Marks it without opening the chord window. */
+  onPlaybackChord?: (index: number) => void;
   /** Older callers: receives the chord object */
   onChordSelect?: (chord: ChordAnalysis | null) => void;
   /** DOM id used by the tracklist and spine to jump here */
@@ -29,7 +31,7 @@ interface Props {
 }
 
 export function SectionView({
-  section, keyInfo, isEdited, onSectionUpdate, selectedIndex = null, onSelectChord, onChordSelect, anchorId,
+  section, keyInfo, isEdited, onSectionUpdate, selectedIndex = null, onSelectChord, onPlaybackChord, onChordSelect, anchorId,
 }: Props) {
   const { notation, t, dir } = useSettings();
   const [showAnalysis, setShowAnalysis] = useState(false);
@@ -223,7 +225,7 @@ export function SectionView({
             <ChordPlayer
               chords={section.chords}
               bars={section.bars}
-              onChordHighlight={(idx) => { if (idx !== null) select(idx); }}
+              onChordHighlight={(idx) => { if (idx !== null) (onPlaybackChord ?? select)(idx); }}
             />
           )}
 
