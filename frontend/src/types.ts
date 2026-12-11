@@ -203,6 +203,21 @@ export interface TabEvent {
   melody?: string | null;
   degree?: string | null;
   techniques?: string[];
+  /** The chord under the top note, that chord's key, and what the note is to each. */
+  over_chord?: string | null;
+  local_key?: string | null;
+  key_degree?: string | null;
+  in_key?: boolean | null;
+  chord_role?: string | null;
+}
+
+/** The tab's top notes against each bar's chord and local key. */
+export interface MelodyFit {
+  notes: number;
+  in_key: number;
+  chord_tones: number;
+  /** "C over Bb7 (bar 4, 9)" */
+  outside: string[];
 }
 
 /** One tab staff read as notes (prototype). */
@@ -214,6 +229,7 @@ export interface TabStaff {
   chords: string[];
   /** The staff as written, top line first. */
   lines?: string[];
+  melody_fit?: MelodyFit | null;
 }
 
 export interface AnalysisResult {

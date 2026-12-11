@@ -40,7 +40,7 @@ from caspian.analysis.analyzer import analyze_song, analyze_section
 from caspian.models.key import Key
 from caspian.models.input import ChordInput, SectionInput, SongInput
 from caspian.parsing.tab_reader import find_staves
-from caspian.analysis.tab_notes import summarize_staff
+from caspian.analysis.tab_notes import melody_against_chords, summarize_staff
 from caspian.models.analysis import (
     BarAnalysis,
     BassNote,
@@ -243,6 +243,19 @@ class TabEventResponse(BaseModel):
     melody: str | None = None
     degree: str | None = None
     techniques: list[str] = []
+    over_chord: str | None = None
+    local_key: str | None = None
+    key_degree: str | None = None
+    in_key: bool | None = None
+    chord_role: str | None = None
+
+
+class MelodyFitResponse(BaseModel):
+    """The tab's top notes against the chord under them and that bar's local key."""
+    notes: int
+    in_key: int
+    chord_tones: int
+    outside: list[str] = []
 
 
 class TabResponse(BaseModel):
@@ -253,6 +266,7 @@ class TabResponse(BaseModel):
     events: list[TabEventResponse]
     chords: list[str] = []
     lines: list[str] = []   # the staff as written, to show it
+    melody_fit: MelodyFitResponse | None = None
 
 
 class AnalyzeResponse(BaseModel):
@@ -653,7 +667,10 @@ def analyze(req: AnalyzeRequest):
     analysis = analyze_song(song_input)
     resp = _serialize_analysis(analysis)
     resp.chords_from_tab = chords_from_tab
-    resp.tabs = [_serialize_tab(summarize_staff(st, analysis.key)) for st in staves]
+    summaries = [summarize_staff(st, analysis.key) for st in staves]
+    if chords_from_tab and analysis.sections:
+        melody_against_chords(summaries, analysis.sections[0], analysis.key)
+    resp.tabs = [_serialize_tab(s) for s in summaries]
 
     if not chords_from_tab and _needs_segmentation(song_input):
         resp.segmentation_suggested = True
@@ -684,6 +701,7 @@ def _serialize_tab(summary) -> TabResponse:
         events=[TabEventResponse(**ev.__dict__) for ev in summary.events],
         chords=summary.chords,
         lines=summary.lines,
+        melody_fit=MelodyFitResponse(**summary.melody_fit.__dict__) if summary.melody_fit else None,
     )
 
 

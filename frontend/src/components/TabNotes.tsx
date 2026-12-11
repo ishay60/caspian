@@ -36,6 +36,17 @@ export function TabNotes({ tabs, chordsFromTab }: { tabs: TabStaff[]; chordsFrom
                 }}
                 data-testid="tab-staff"
               >{(staff.lines ?? []).join('\n')}</pre>
+              {staff.melody_fit && staff.melody_fit.notes > 0 && (
+                <p dir="auto" className="text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }} data-testid="melody-fit">
+                  {t.melodyFit
+                    .replace('{inKey}', String(staff.melody_fit.in_key))
+                    .replace('{notes}', String(staff.melody_fit.notes))
+                    .replace('{tones}', String(staff.melody_fit.chord_tones))}
+                  {staff.melody_fit.outside.length > 0 && (
+                    <> {t.melodyOutside}: {staff.melody_fit.outside.join('; ')}</>
+                  )}
+                </p>
+              )}
             </div>
           );
         })}
