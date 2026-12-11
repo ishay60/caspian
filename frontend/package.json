@@ -13,12 +13,14 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@coderline/alphatab": "^1.9.0",
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "vexflow": "^5.0.0"
   },
   "devDependencies": {
+    "@coderline/alphatab-vite": "^1.9.0",
     "@eslint/js": "^9.39.1",
     "@tailwindcss/vite": "^4.1.18",
     "@testing-library/jest-dom": "^6.9.1",

@@ -1,5 +1,9 @@
+import { lazy, Suspense, useState } from 'react';
 import type { TabStaff } from '../types';
 import { useSettings } from '../lib/settingsContext';
+
+// The player and its library load only when someone opens it.
+const TabPlayer = lazy(() => import('./TabPlayer'));
 
 const STANDARD = ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'];
 
@@ -10,14 +14,26 @@ const STANDARD = ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'];
  */
 export function TabNotes({ tabs, chordsFromTab }: { tabs: TabStaff[]; chordsFromTab?: boolean }) {
   const { t } = useSettings();
+  const [player, setPlayer] = useState(false);
   if (tabs.length === 0) return null;
   return (
     <section className="mt-8" aria-label={t.tabNotes} data-testid="tab-notes">
-      <h2 className="text-base font-semibold">{t.tabNotes}</h2>
+      <div className="flex items-center gap-3">
+        <h2 className="text-base font-semibold">{t.tabNotes}</h2>
+        <button
+          type="button" className="text-xs underline" onClick={() => setPlayer(p => !p)}
+          data-testid="tab-player-toggle"
+        >{player ? t.tabShowText : t.tabShowPlayer}</button>
+      </div>
       {chordsFromTab && (
         <p className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>{t.chordsFromTab}</p>
       )}
-      <div className="space-y-3">
+      {player && (
+        <Suspense fallback={<p className="text-xs">{t.tabLoading}</p>}>
+          <TabPlayer tabs={tabs} />
+        </Suspense>
+      )}
+      <div className="space-y-3" hidden={player}>
         {tabs.map((staff, si) => {
           const standard = staff.tuning.join() === STANDARD.join();
           return (
