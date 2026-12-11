@@ -71,6 +71,7 @@ class TabStaff:
     repeat: int = 1              # "x2" at the end of the staff: play it twice
     first_line: int = 0          # index of the staff's first line in the text
     last_line: int = 0
+    lines: list[str] = field(default_factory=list)   # the staff as written, top line first
 
 
 def is_staff_line(line: str) -> bool:
@@ -194,6 +195,7 @@ def read_staff(lines: list[str], first_line: int = 0) -> TabStaff | None:
     return TabStaff(
         labels=labels, tuning=tuning, events=events, bars=bars, repeat=repeat,
         first_line=first_line, last_line=first_line + len(lines) - 1,
+        lines=[l.rstrip() for l in lines],
     )
 
 

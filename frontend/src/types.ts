@@ -212,6 +212,8 @@ export interface TabStaff {
   repeat: number;
   events: TabEvent[];
   chords: string[];
+  /** The staff as written, top line first. */
+  lines?: string[];
 }
 
 export interface AnalysisResult {

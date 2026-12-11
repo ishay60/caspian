@@ -35,6 +35,7 @@ class TabSummary:
     bars: int
     repeat: int
     events: list[TabEventSummary] = field(default_factory=list)
+    lines: list[str] = field(default_factory=list)   # the staff as written
 
     @property
     def chords(self) -> list[str]:
@@ -51,6 +52,7 @@ def summarize_staff(staff: TabStaff, key: Key | None) -> TabSummary:
     flats = True if key and is_flat_key(key.root_name) else None
     summary = TabSummary(
         tuning=[midi_name(m) for m in staff.tuning], bars=staff.bars, repeat=staff.repeat,
+        lines=staff.lines,
     )
     for ev in staff.events:
         notes = sorted(ev.notes, key=lambda n: n.midi)

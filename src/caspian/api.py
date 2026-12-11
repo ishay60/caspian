@@ -252,6 +252,7 @@ class TabResponse(BaseModel):
     repeat: int
     events: list[TabEventResponse]
     chords: list[str] = []
+    lines: list[str] = []   # the staff as written, to show it
 
 
 class AnalyzeResponse(BaseModel):
@@ -682,6 +683,7 @@ def _serialize_tab(summary) -> TabResponse:
         tuning=summary.tuning, bars=summary.bars, repeat=summary.repeat,
         events=[TabEventResponse(**ev.__dict__) for ev in summary.events],
         chords=summary.chords,
+        lines=summary.lines,
     )
 
 

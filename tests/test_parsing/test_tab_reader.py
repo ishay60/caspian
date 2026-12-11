@@ -156,6 +156,7 @@ def test_chord_sheet_with_tab_keeps_its_chords_and_adds_notes():
     assert len(body["tabs"]) == 2
     first = body["tabs"][0]["events"][0]
     assert first["notes"] == ["F#4"] and first["degree"] == "1"   # F# minor tonic
+    assert body["tabs"][0]["lines"][1].startswith("B||-7-7")
 
 
 def test_muted_note_before_a_fret_is_not_a_repeat():
