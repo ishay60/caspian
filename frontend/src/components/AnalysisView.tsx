@@ -4,6 +4,8 @@ import { requestLlmAnalysis, getLlmStatus } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { PlayView } from './PlayView';
+import { ScrollToolbox } from './ScrollToolbox';
+import { usePlayTextScale } from '../hooks/useAutoScroll';
 import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
@@ -130,6 +132,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const [llmError, setLlmError] = useState<string | null>(null);
   const [showFretboard, setShowFretboard] = useState(false);
   const [viewMode, setViewMode] = useState<'play' | 'standard'>('play');
+  const playText = usePlayTextScale();
   const [selection, setSelection] = useState<Selection>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -474,7 +477,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             )}
 
             {viewMode === 'play' ? (
-              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} />
+              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} />
             ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
                 <SectionView
@@ -510,6 +513,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
           <HarmonyBand sections={displaySections} orientation="vertical" activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
         </div>
       </div>
+
+      {/* Playing tools: auto-scroll and text size, in the play view */}
+      {viewMode === 'play' && !(sheetOpen && !isWide) && (
+        <ScrollToolbox textIndex={playText.index} onTextIndex={playText.setIndex} />
+      )}
 
       {/* Inspector as a bottom sheet (narrow screens) */}
       {!isWide && sheetOpen && selectedChord && (
