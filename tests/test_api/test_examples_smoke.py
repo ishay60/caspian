@@ -39,3 +39,14 @@ def test_slash_chord_keeps_sharp_bass():
     resp = client.post("/api/analyze", json={"text": "key: Am\n\n[verse]\nDm A/C# | נחמד דבר שיקרה עד\n"})
     symbols = [c["symbol"] for s in resp.json()["sections"] for c in s["chords"]]
     assert "A/C#" in symbols, symbols
+
+
+def test_giant_steps_key_cycle_reaches_the_ui():
+    text = (Path(__file__).parents[2] / "examples" / "giant_steps.txt").read_text(encoding="utf-8")
+    body = client.post("/api/analyze", json={"text": text}).json()
+    section = body["sections"][0]
+    assert section["key_cycle"]["keys"] == ["B", "G", "Eb"]
+    d7 = next(c for c in section["chords"] if c["symbol"] == "D7")
+    assert d7["local_key"]["root_name"] == "G"
+    assert d7["local_numeral"] == "V7"
+    assert section["key_areas"][1]["approach"] == "V7–I"

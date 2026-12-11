@@ -6,7 +6,7 @@ This is the main analysis entry point. It coordinates all analysis modules.
 from __future__ import annotations
 
 from caspian.models.analysis import (
-    AnalysisInterpretation, BarAnalysis, ChordAnalysis, SectionAnalysis, SongAnalysis,
+    AnalysisInterpretation, BarAnalysis, Cadence, ChordAnalysis, SectionAnalysis, SongAnalysis,
 )
 from caspian.models.chord import Chord, ChordQuality
 from caspian.models.input import Bar, ChordLyricsLine, SectionInput, SongInput
@@ -17,6 +17,7 @@ from caspian.analysis.line_cliche import detect_line_cliches
 from caspian.analysis.harmonic_function import detect_cadences, harmonic_function
 from caspian.analysis.chromatic_mediant import chromatic_mediant_interpretation
 from caspian.analysis.modulation import describe_key_change
+from caspian.analysis.key_areas import find_key_areas, find_key_cycle, local_key_for
 from caspian.analysis.roman_numerals import assign_roman_numeral
 from caspian.analysis.secondary_dominants import detect_secondary_dominant
 from caspian.analysis.borrowed_chords import (
@@ -115,7 +116,73 @@ def analyze_section(section: SectionInput, key: Key) -> SectionAnalysis:
     result.key = key
     result.line_cliches = detect_line_cliches(chords)
     result.cadences = detect_cadences(chords, key)
+    _apply_key_areas(result, chords, key)
     return result
+
+
+def _apply_key_areas(result: SectionAnalysis, chords: list[Chord], key: Key) -> None:
+    """Read a section that moves through keys chord by chord in each key.
+
+    D7 → Gmaj7 inside a section in B is V7–I in G, not a chord borrowed from
+    B minor; each chord in another key gets that key and its numeral there.
+    """
+    areas = find_key_areas(chords, key)
+    if not areas:
+        return
+    result.key_areas = areas
+    result.key_cycle = find_key_cycle(areas, chords)
+    # Each arrival in another key is a cadence in that key.
+    known = {c.position for c in result.cadences}
+    seen = {c.detail for c in result.cadences}
+    for area in areas:
+        if area.arrival is None or area.approach not in ("ii–V–I", "V7–I") or area.arrival in known:
+            continue
+        if _same_key(area.key, key):
+            continue
+        dom, tonic = chords[area.arrival - 1], chords[area.arrival]
+        numerals = "V7–I" if area.key.mode == "major" else "V7–i"
+        detail = f"{dom.symbol} → {tonic.symbol}: {numerals} in {area.key.root_name}"
+        if detail in seen:
+            continue
+        seen.add(detail)
+        result.cadences.append(Cadence(
+            type="authentic",
+            detail=detail,
+            position=area.arrival,
+            numerals=numerals,
+        ))
+    result.cadences.sort(key=lambda c: c.position)
+    for i, ca in enumerate(result.chords):
+        area = local_key_for(i, areas)
+        if area is None or _same_key(area.key, key):
+            continue
+        ca.local_key = area.key
+        # A mediant "of the tonic" is measured from the section's key, which
+        # this chord is not in.
+        ca.interpretations = [
+            it for it in ca.interpretations
+            if not (it.type == "chromatic_mediant" and "of the tonic" in it.detail)
+        ]
+        ca.local_numeral = assign_roman_numeral(ca.chord, area.key)
+        ca.harmonic_function = harmonic_function(ca.chord, area.key)
+        ca.local_diatonic = is_diatonic(ca.chord, area.key)
+        if ca.local_diatonic or ca.local_numeral.startswith("V"):
+            # The local key explains the chord: drop readings against the
+            # section's key that it makes wrong.
+            ca.interpretations = [
+                it for it in ca.interpretations
+                if it.type not in ("borrowed", "secondary_dominant")
+            ]
+            ca.secondary_dominant = None
+        role = {
+            "ii–V–I": "ii–V–I", "V7–I": "V7–I", "ii–V": "ii–V", "V7": "V7",
+        }.get(area.approach, "")
+        detail = f"{ca.local_numeral} in {area.key.root_name} {'major' if area.key.mode == 'major' else 'minor'}"
+        if role:
+            detail += f" ({role})"
+        ca.interpretations.insert(0, AnalysisInterpretation(
+            type="key_area", detail=detail, confidence=0.95,
+        ))
 
 
 def _should_use_bar_analysis(section: SectionInput) -> bool:

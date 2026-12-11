@@ -15,13 +15,16 @@ export function ChordBadge({ chord, selected, onClick }: Props) {
   const color = getChordColor(chord);
   const fn = getChordFunction(chord);
   const fnName = harmonicFunctions(t).find(f => f.id === fn)?.name ?? t.otherNonDiatonic;
+  // In a section that moves through keys, number the chord in its own key (D7 = V7 in G).
+  const local = chord.local_numeral && chord.local_key ? chord.local_key.root_name : null;
+  const numeral = local ? chord.local_numeral! : chord.roman_numeral;
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      aria-label={`${chord.symbol}, ${chord.roman_numeral}, ${fnName}`}
+      aria-label={`${chord.symbol}, ${numeral}${local ? ` ${t.inKey} ${local}` : ''}, ${fnName}`}
       className="relative rounded-[var(--radius-md)] px-2.5 pt-1.5 pb-1 min-w-[3.25rem] cursor-pointer text-center"
       style={{
         border: `1px solid ${selected ? color : 'transparent'}`,
@@ -37,7 +40,7 @@ export function ChordBadge({ chord, selected, onClick }: Props) {
         {chord.symbol}
       </span>
       <span className="flex items-center justify-center gap-1 text-xs leading-tight mt-0.5" style={{ color: 'var(--color-neutral)' }}>
-        {chord.roman_numeral}
+        <span dir="ltr">{numeral}{local && <span style={{ fontSize: '0.85em', opacity: 0.8 }}>/{local}</span>}</span>
         <FunctionMark fn={fn} size={9} color={color} />
       </span>
     </button>

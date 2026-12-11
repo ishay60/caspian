@@ -32,6 +32,11 @@ class ChordAnalysis:
     secondary_dominant: str | None = None
     # "tonic", "subdominant" or "dominant": the chord's job in the key (None if unclear)
     harmonic_function: str | None = None
+    # Set when the section moves through keys and this chord sits in one that
+    # is not the section's: the key, and the chord's numeral in it (D7 in G = V7).
+    local_key: Key | None = None
+    local_numeral: str | None = None
+    local_diatonic: bool = False   # the chord belongs to local_key
 
 
 @dataclass
@@ -95,6 +100,26 @@ class KeyChange:
 
 
 @dataclass
+class KeyArea:
+    """A run of chords in one key, inside a section that moves through keys."""
+    key: Key
+    start: int                 # index of the first chord (the ii or V that leads in)
+    end: int                   # index of the last chord, inclusive
+    arrival: int | None        # index of the tonic chord, None for a turnaround at the end
+    approach: str              # "ii–V–I", "V7–I", "none", or "ii–V"/"V7" for an ending turnaround
+
+
+@dataclass
+class KeyCycle:
+    """Keys an equal interval apart that the section moves between (Coltrane changes)."""
+    interval: str              # "major_third"
+    keys: list[str]            # key names, in the order the music first reaches them
+    moves: list[str]           # "down" / "up" by a major third, one per key change
+    start_root: int
+    detail: str
+
+
+@dataclass
 class BarAnalysis:
     """Analysis of a single bar.
 
@@ -145,6 +170,8 @@ class SectionAnalysis:
     key_change: KeyChange | None = None     # set when the section is in a different key from the one before
     line_cliches: list[LineCliche] = field(default_factory=list)
     cadences: list[Cadence] = field(default_factory=list)
+    key_areas: list[KeyArea] = field(default_factory=list)
+    key_cycle: KeyCycle | None = None
 
 
 @dataclass

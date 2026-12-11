@@ -22,6 +22,23 @@ _SUFFIX_PRIORITY: list[tuple[str, ChordQuality]] = [
     ("maj9", ChordQuality.MAJOR7),
     ("maj13", ChordQuality.MAJOR7),
     ("maj", ChordQuality.MAJOR),
+    # Lead-sheet spellings of the same chords: Maj7, Ma7, Δ7 or Δ for major
+    # seventh, − or - for minor (C−7 = Cm7)
+    # (https://en.wikipedia.org/wiki/Chord_names_and_symbols_(popular_music)).
+    ("Maj7", ChordQuality.MAJOR7),
+    ("Maj9", ChordQuality.MAJOR7),
+    ("Maj13", ChordQuality.MAJOR7),
+    ("Ma7", ChordQuality.MAJOR7),
+    ("Maj", ChordQuality.MAJOR),
+    ("Δ7", ChordQuality.MAJOR7),
+    ("Δ9", ChordQuality.MAJOR7),
+    ("Δ", ChordQuality.MAJOR7),
+    ("−7b5", ChordQuality.HALF_DIMINISHED),
+    ("-7b5", ChordQuality.HALF_DIMINISHED),
+    ("−7", ChordQuality.MINOR7),
+    ("-7", ChordQuality.MINOR7),
+    ("−", ChordQuality.MINOR),
+    ("-", ChordQuality.MINOR),
     ("min7", ChordQuality.MINOR7),
     ("min", ChordQuality.MINOR),
     ("dim7", ChordQuality.DIMINISHED7),

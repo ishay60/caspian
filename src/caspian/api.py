@@ -116,6 +116,10 @@ class ChordAnalysisResponse(BaseModel):
     deceptive_resolution: str | None
     secondary_dominant: str | None
     harmonic_function: str | None = None  # "tonic" | "subdominant" | "dominant"
+    # Set when the section moves through keys and this chord is in another one.
+    local_key: SectionKeyResponse | None = None
+    local_numeral: str | None = None
+    local_diatonic: bool = False
 
 
 class BassNoteResponse(BaseModel):
@@ -184,6 +188,22 @@ class KeyChangeResponse(BaseModel):
     pivot_to_numeral: str | None = None
 
 
+class KeyAreaResponse(BaseModel):
+    key: SectionKeyResponse
+    start: int
+    end: int
+    arrival: int | None = None
+    approach: str
+
+
+class KeyCycleResponse(BaseModel):
+    interval: str
+    keys: list[str]
+    moves: list[str]
+    start_root: int
+    detail: str
+
+
 class SectionResponse(BaseModel):
     name: str
     chords: list[ChordAnalysisResponse]
@@ -197,6 +217,8 @@ class SectionResponse(BaseModel):
     key_change: KeyChangeResponse | None = None
     line_cliches: list[LineClicheResponse] = []
     cadences: list[CadenceResponse] = []
+    key_areas: list[KeyAreaResponse] = []
+    key_cycle: KeyCycleResponse | None = None
 
 
 class KeyResponse(BaseModel):
@@ -360,6 +382,15 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
             for lc in section.line_cliches
         ],
         cadences=[CadenceResponse(type=c.type, detail=c.detail, position=c.position, numerals=c.numerals) for c in section.cadences],
+        key_areas=[
+            KeyAreaResponse(key=_section_key(a.key), start=a.start, end=a.end, arrival=a.arrival, approach=a.approach)
+            for a in section.key_areas
+        ],
+        key_cycle=KeyCycleResponse(
+            interval=section.key_cycle.interval, keys=section.key_cycle.keys,
+            moves=section.key_cycle.moves, start_root=section.key_cycle.start_root,
+            detail=section.key_cycle.detail,
+        ) if section.key_cycle else None,
         name=section.name,
         chords=[_serialize_chord(ca, key) for ca in section.chords],
         bass_line=[_serialize_bass_note(bn, key) for bn in section.bass_line],
@@ -423,6 +454,9 @@ def _serialize_chord(ca: ChordAnalysis, key: Key) -> ChordAnalysisResponse:
         deceptive_resolution=ca.deceptive_resolution,
         secondary_dominant=ca.secondary_dominant,
         harmonic_function=ca.harmonic_function,
+        local_key=_section_key(ca.local_key) if ca.local_key else None,
+        local_numeral=ca.local_numeral,
+        local_diatonic=ca.local_diatonic,
     )
 
 
