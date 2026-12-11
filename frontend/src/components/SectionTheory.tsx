@@ -87,7 +87,8 @@ export function SectionTheoryDetails({ section }: { section: Section }) {
               {': '}
               <span dir="ltr">
                 {c.type === 'half' ? symbolAt(c.position) : `${symbolAt(c.position - 1)} → ${symbolAt(c.position)}`}
-                {' '}({c.numerals})
+                {' '}({c.numerals}{section.chords[c.position]?.local_key && c.type !== 'half'
+                  ? ` ${t.inKey} ${section.chords[c.position]!.local_key!.root_name}` : ''})
               </span>
             </p>
           ))}

@@ -40,6 +40,9 @@ belonging to both keys at the seam (e.g. Gm: vi in Bb, ii in F). Name how the ke
 note (F and Ab, F and Db). It sounds bigger and more dramatic than a diatonic move.
 - Borrowed chords are modal interchange: taken from the parallel minor or another mode, \
 usually to darken the colour (iv in a major key).
+- "key_areas": the section moves through keys, each reached by its own V7 or ii–V (a chord \
+written "D7=bIII7>V7/G" is V7 in G there). "key_cycle": three of those keys a major third \
+apart, the Coltrane changes of "Giant Steps"; they split the octave in three equal parts.
 - "cadences": V–I authentic (strongest), IV–I plagal, iv–I minor plagal, ending on V half cadence.
 Explain why each device matters to the listener, in plain words. Never invent a device \
 the data doesn't show; the data has chords only, so say nothing specific about melody, \
@@ -121,6 +124,9 @@ _FUNCTION_LETTER = {"tonic": "T", "subdominant": "S", "dominant": "D"}
 def _chord_label(chord: dict[str, Any]) -> str:
     """One chord as `symbol=roman:F` (F = function), plus what makes it notable."""
     label = f"{chord.get('symbol', '?')}={chord.get('roman_numeral', '?')}"
+    local = chord.get("local_key") or {}
+    if chord.get("local_numeral") and local:
+        label += f">{chord['local_numeral']}/{local.get('root_name')}"
     fn = _FUNCTION_LETTER.get(chord.get("harmonic_function") or "")
     if fn:
         label += f":{fn}"
@@ -128,7 +134,8 @@ def _chord_label(chord: dict[str, Any]) -> str:
     if chord.get("secondary_dominant"):
         notes.append(str(chord["secondary_dominant"]))
     if not chord.get("is_diatonic", True):
-        interps = chord.get("interpretations") or []
+        # The key-area reading is already in the label (">V7/G").
+        interps = [i for i in chord.get("interpretations") or [] if i.get("type") != "key_area"]
         if interps:
             notes.append(str(interps[0].get("detail", "")))
     if chord.get("deceptive_resolution"):
@@ -183,6 +190,14 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
         ]
         if cliches:
             entry["line_cliches"] = cliches
+        areas = section.get("key_areas") or []
+        if areas:
+            entry["key_areas"] = " ".join(
+                (a.get("key") or {}).get("root_name", "?") for a in areas
+            )
+        cycle = section.get("key_cycle")
+        if cycle:
+            entry["key_cycle"] = f"major thirds: {', '.join(cycle.get('keys') or [])}"
         cadences = [c.get("detail", "") for c in section.get("cadences") or []]
         if cadences:
             entry["cadences"] = cadences

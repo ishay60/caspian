@@ -52,6 +52,12 @@ def build_diatonic_triads(key: Key) -> dict[int, tuple[int, ChordQuality]]:
     return result
 
 
+_SEVENTHS_AND_SIXTHS = frozenset({
+    ChordQuality.MAJOR7, ChordQuality.DOMINANT7, ChordQuality.MINOR7,
+    ChordQuality.HALF_DIMINISHED, ChordQuality.MAJOR6, ChordQuality.MINOR6,
+})
+
+
 def is_diatonic(chord: Chord, key: Key) -> bool:
     """Check if a chord is diatonic in the given key.
 
@@ -60,6 +66,10 @@ def is_diatonic(chord: Chord, key: Key) -> bool:
     """
     if chord.root not in key.scale_pitches:
         return False
+    # A seventh or sixth chord whose notes are all in the scale is diatonic
+    # (Cmaj7 and G7 in C; Imaj7, ii7, V7 are the key's own seventh chords).
+    if chord.quality in _SEVENTHS_AND_SIXTHS and set(chord.pitches) <= set(key.scale_pitches):
+        return True
     diatonic = build_diatonic_triads(key)
     for _degree, (root, quality) in diatonic.items():
         if root == chord.root and quality == chord.quality:

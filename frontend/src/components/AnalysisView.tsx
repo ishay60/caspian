@@ -4,12 +4,15 @@ import { requestLlmAnalysis, getLlmStatus } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { PlayView } from './PlayView';
+import { ScrollToolbox } from './ScrollToolbox';
+import { usePlayTextScale } from '../hooks/useAutoScroll';
 import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName } from '../lib/transpose';
 import { X, Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
+import { TabNotes } from './TabNotes';
 import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
 import { usePopover } from '../lib/usePopover';
@@ -74,6 +77,12 @@ export function transposeSection(section: Section, semitones: number): Section {
       to_key: transposeKey(section.key_change.to_key, semitones)!,
       pivot_symbol: section.key_change.pivot_symbol && transposeChordSymbol(section.key_change.pivot_symbol, semitones),
     },
+    key_areas: section.key_areas?.map(a => ({ ...a, key: transposeKey(a.key, semitones)! })),
+    key_cycle: section.key_cycle && {
+      ...section.key_cycle,
+      keys: section.key_cycle.keys.map(n => transposeNoteName(n, semitones)),
+      start_root: transposePitch(section.key_cycle.start_root, semitones),
+    },
     line_cliches: section.line_cliches?.map(lc => ({
       ...lc,
       notes: lc.notes.map(n => transposeNoteName(n, semitones)),
@@ -97,6 +106,7 @@ function transposeChord(c: ChordAnalysis, semitones: number): ChordAnalysis {
     bass_name: pitchToName(transposePitch(c.bass, semitones)),
     bass: transposePitch(c.bass, semitones),
     pitches: c.pitches.map(p => transposePitch(p, semitones)),
+    local_key: c.local_key ? transposeKey(c.local_key, semitones) : c.local_key,
     common_tones_with_previous: c.common_tones_with_previous.map(n => {
       const idx = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(n);
       if (idx >= 0) return pitchToName(transposePitch(idx, semitones));
@@ -130,6 +140,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const [llmError, setLlmError] = useState<string | null>(null);
   const [showFretboard, setShowFretboard] = useState(false);
   const [viewMode, setViewMode] = useState<'play' | 'standard'>('play');
+  const playText = usePlayTextScale();
   const [selection, setSelection] = useState<Selection>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -192,6 +203,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     setSelection(c === null ? null : { s, c });
     setApplyError(null);
     if (c !== null && !isWide) setSheetOpen(true);
+  }
+
+  // While chords play, follow along without opening the chord window:
+  // on a phone it would cover the player and pop up on every chord.
+  function followPlayback(s: number, c: number) {
+    setSelection({ s, c });
+    setSheetOpen(false);
   }
 
   function jumpTo(i: number) {
@@ -474,7 +492,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             )}
 
             {viewMode === 'play' ? (
-              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} />
+              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} />
             ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
                 <SectionView
@@ -485,9 +503,12 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                   onSectionUpdate={(updated) => handleSectionUpdate(i, updated)}
                   selectedIndex={selection?.s === i ? selection.c : null}
                   onSelectChord={(c) => selectChord(i, c)}
+                  onPlaybackChord={(c) => followPlayback(i, c)}
                 />
               </div>
             ))}
+            {/* Tab staves read as notes (prototype); the tab as played, not transposed. */}
+            {result.tabs && result.tabs.length > 0 && <TabNotes tabs={result.tabs} chordsFromTab={result.chords_from_tab} />}
           </div>
 
           {/* Inspector: one place for the selected chord (desktop) */}
@@ -510,6 +531,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
           <HarmonyBand sections={displaySections} orientation="vertical" activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
         </div>
       </div>
+
+      {/* Playing tools: auto-scroll and text size, in the play view */}
+      {viewMode === 'play' && !(sheetOpen && !isWide) && (
+        <ScrollToolbox textIndex={playText.index} onTextIndex={playText.setIndex} />
+      )}
 
       {/* Inspector as a bottom sheet (narrow screens) */}
       {!isWide && sheetOpen && selectedChord && (

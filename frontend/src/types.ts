@@ -80,6 +80,12 @@ export interface ChordAnalysis {
   secondary_dominant: string | null;
   /** The chord's job in the key: tonic (rest), subdominant (moves away), dominant (pulls home). */
   harmonic_function?: 'tonic' | 'subdominant' | 'dominant' | null;
+  /** Set when the section moves through keys and this chord is in another one (D7 in G). */
+  local_key?: Key | null;
+  /** The chord's numeral in local_key (D7 in G = V7). */
+  local_numeral?: string | null;
+  /** The chord belongs to local_key: coloured as diatonic there. */
+  local_diatonic?: boolean;
 }
 
 export interface BassNote {
@@ -150,6 +156,27 @@ export interface Section {
   key_change?: KeyChange | null;
   line_cliches?: LineCliche[];
   cadences?: Cadence[];
+  /** Runs of chords in other keys, when the section moves through keys. */
+  key_areas?: KeyArea[];
+  /** Keys a major third apart that the section cycles through (Coltrane changes). */
+  key_cycle?: KeyCycle | null;
+}
+
+export interface KeyArea {
+  key: Key;
+  start: number;
+  end: number;
+  arrival?: number | null;
+  /** "ii–V–I", "V7–I", "none", or "ii–V" / "V7" for a turnaround at the end. */
+  approach: string;
+}
+
+export interface KeyCycle {
+  interval: 'major_third' | string;
+  keys: string[];
+  moves: ('up' | 'down' | string)[];
+  start_root: number;
+  detail: string;
 }
 
 export interface Key {
@@ -164,6 +191,31 @@ export interface ChordLyricPair {
   lyrics: string;
 }
 
+export interface TabEvent {
+  bar: number;
+  /** Notes struck together, low to high, with octave ("E3"). */
+  notes: string[];
+  /** "string:fret" for each note, string 1 = the top line. */
+  frets: string[];
+  /** The chord the stacked notes make, if they make one. */
+  chord?: string | null;
+  /** The top note, spelled in the key, and its degree there ("3", "b7"). */
+  melody?: string | null;
+  degree?: string | null;
+  techniques?: string[];
+}
+
+/** One tab staff read as notes (prototype). */
+export interface TabStaff {
+  tuning: string[];
+  bars: number;
+  repeat: number;
+  events: TabEvent[];
+  chords: string[];
+  /** The staff as written, top line first. */
+  lines?: string[];
+}
+
 export interface AnalysisResult {
   title: string;
   artist: string;
@@ -171,6 +223,9 @@ export interface AnalysisResult {
   sections?: Section[];
   segmentation_suggested?: boolean;
   pairs?: ChordLyricPair[];
+  tabs?: TabStaff[];
+  /** No chord symbols in the paste: the chords come from the tab's stacked notes. */
+  chords_from_tab?: boolean;
 }
 
 export interface LlmSectionNarrative {

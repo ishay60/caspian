@@ -38,7 +38,9 @@ from caspian.parsing.chord_parser import parse_chord
 from caspian.parsing.registry import get_global_registry
 from caspian.analysis.analyzer import analyze_song, analyze_section
 from caspian.models.key import Key
-from caspian.models.input import ChordInput, SectionInput
+from caspian.models.input import ChordInput, SectionInput, SongInput
+from caspian.parsing.tab_reader import find_staves
+from caspian.analysis.tab_notes import summarize_staff
 from caspian.models.analysis import (
     BarAnalysis,
     BassNote,
@@ -116,6 +118,10 @@ class ChordAnalysisResponse(BaseModel):
     deceptive_resolution: str | None
     secondary_dominant: str | None
     harmonic_function: str | None = None  # "tonic" | "subdominant" | "dominant"
+    # Set when the section moves through keys and this chord is in another one.
+    local_key: SectionKeyResponse | None = None
+    local_numeral: str | None = None
+    local_diatonic: bool = False
 
 
 class BassNoteResponse(BaseModel):
@@ -184,6 +190,22 @@ class KeyChangeResponse(BaseModel):
     pivot_to_numeral: str | None = None
 
 
+class KeyAreaResponse(BaseModel):
+    key: SectionKeyResponse
+    start: int
+    end: int
+    arrival: int | None = None
+    approach: str
+
+
+class KeyCycleResponse(BaseModel):
+    interval: str
+    keys: list[str]
+    moves: list[str]
+    start_root: int
+    detail: str
+
+
 class SectionResponse(BaseModel):
     name: str
     chords: list[ChordAnalysisResponse]
@@ -197,6 +219,8 @@ class SectionResponse(BaseModel):
     key_change: KeyChangeResponse | None = None
     line_cliches: list[LineClicheResponse] = []
     cadences: list[CadenceResponse] = []
+    key_areas: list[KeyAreaResponse] = []
+    key_cycle: KeyCycleResponse | None = None
 
 
 class KeyResponse(BaseModel):
@@ -211,6 +235,26 @@ class ChordLyricPairResponse(BaseModel):
     lyrics: str
 
 
+class TabEventResponse(BaseModel):
+    bar: int
+    notes: list[str]
+    frets: list[str]
+    chord: str | None = None
+    melody: str | None = None
+    degree: str | None = None
+    techniques: list[str] = []
+
+
+class TabResponse(BaseModel):
+    """One tab staff read as notes (prototype)."""
+    tuning: list[str]
+    bars: int
+    repeat: int
+    events: list[TabEventResponse]
+    chords: list[str] = []
+    lines: list[str] = []   # the staff as written, to show it
+
+
 class AnalyzeResponse(BaseModel):
     title: str
     artist: str
@@ -218,6 +262,10 @@ class AnalyzeResponse(BaseModel):
     sections: list[SectionResponse]
     segmentation_suggested: bool = False
     pairs: list[ChordLyricPairResponse] = []
+    # Tab staves in the paste, read as notes. The chord sheet is parsed as before.
+    tabs: list[TabResponse] = []
+    # True when there were no chord symbols and the chords come from the tab's stacked notes.
+    chords_from_tab: bool = False
 
 
 class LlmSectionNarrative(BaseModel):
@@ -360,6 +408,15 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
             for lc in section.line_cliches
         ],
         cadences=[CadenceResponse(type=c.type, detail=c.detail, position=c.position, numerals=c.numerals) for c in section.cadences],
+        key_areas=[
+            KeyAreaResponse(key=_section_key(a.key), start=a.start, end=a.end, arrival=a.arrival, approach=a.approach)
+            for a in section.key_areas
+        ],
+        key_cycle=KeyCycleResponse(
+            interval=section.key_cycle.interval, keys=section.key_cycle.keys,
+            moves=section.key_cycle.moves, start_root=section.key_cycle.start_root,
+            detail=section.key_cycle.detail,
+        ) if section.key_cycle else None,
         name=section.name,
         chords=[_serialize_chord(ca, key) for ca in section.chords],
         bass_line=[_serialize_bass_note(bn, key) for bn in section.bass_line],
@@ -423,6 +480,9 @@ def _serialize_chord(ca: ChordAnalysis, key: Key) -> ChordAnalysisResponse:
         deceptive_resolution=ca.deceptive_resolution,
         secondary_dominant=ca.secondary_dominant,
         harmonic_function=ca.harmonic_function,
+        local_key=_section_key(ca.local_key) if ca.local_key else None,
+        local_numeral=ca.local_numeral,
+        local_diatonic=ca.local_diatonic,
     )
 
 
@@ -577,21 +637,54 @@ def analyze(req: AnalyzeRequest):
         detail="We couldn't find any chords in this text. Paste a chord sheet: "
         "chords over lyrics, \"chords | lyrics\", ChordPro, or bar lines.",
     )
+    staves = find_staves(req.text)
     try:
         song_input = registry.parse(req.text)
     except ValueError:
-        raise no_chords
-    if not any(s.chords or s.bars for s in song_input.sections):
-        raise no_chords
+        song_input = None
+    chords_from_tab = False
+    if song_input is None or not any(s.chords or s.bars for s in song_input.sections):
+        # A tab with no chord symbols: the chords its stacked notes make.
+        song_input = _song_from_tabs(staves, song_input)
+        if song_input is None:
+            raise no_chords
+        chords_from_tab = True
 
     analysis = analyze_song(song_input)
     resp = _serialize_analysis(analysis)
+    resp.chords_from_tab = chords_from_tab
+    resp.tabs = [_serialize_tab(summarize_staff(st, analysis.key)) for st in staves]
 
-    if _needs_segmentation(song_input):
+    if not chords_from_tab and _needs_segmentation(song_input):
         resp.segmentation_suggested = True
         resp.pairs = _extract_pairs(req.text)  # Use original text for pair extraction
 
     return resp
+
+
+def _song_from_tabs(staves, parsed: SongInput | None) -> SongInput | None:
+    """One section from the chords a tab's stacked notes make, in playing order."""
+    chords: list[str] = []
+    for staff in staves:
+        for c in summarize_staff(staff, None).chords:
+            if not chords or chords[-1] != c:
+                chords.append(c)
+    if not chords:
+        return None
+    return SongInput(
+        title=parsed.title if parsed else "", artist=parsed.artist if parsed else "",
+        key=parsed.key if parsed else "", key_mode=parsed.key_mode if parsed else "",
+        sections=[SectionInput(name="tab", chords=[ChordInput(symbol=c) for c in chords])],
+    )
+
+
+def _serialize_tab(summary) -> TabResponse:
+    return TabResponse(
+        tuning=summary.tuning, bars=summary.bars, repeat=summary.repeat,
+        events=[TabEventResponse(**ev.__dict__) for ev in summary.events],
+        chords=summary.chords,
+        lines=summary.lines,
+    )
 
 
 @app.post("/api/analyze-section", response_model=SectionResponse)
