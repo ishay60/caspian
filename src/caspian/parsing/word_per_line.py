@@ -67,7 +67,16 @@ def looks_like_word_per_line(text: str) -> bool:
     chords = sum(1 for ln in lines if _is_chord(ln))
     words = [ln for ln in lines if has_hebrew(ln)]
     single = sum(1 for ln in words if len(ln.split()) == 1)
-    return chords >= 4 and len(words) >= 8 and single >= 0.8 * len(words)
+    if chords < 4 or len(words) < 8:
+        return False
+    if single >= 0.8 * len(words):
+        return True
+    # Negina: a line for each run of words between chords ("לפעמים אני לבד"),
+    # so a few words a line, and most chords alone on their line
+    chord_lines = [ln for ln in lines if all(_is_chord(t) for t in ln.split())]
+    short = sum(1 for ln in words if len(ln.split()) <= 3)
+    lone = sum(1 for ln in chord_lines if len(ln.split()) == 1)
+    return short >= 0.9 * len(words) and single >= 0.4 * len(words) and lone >= 0.8 * len(chord_lines)
 
 
 def _joins(before: str, after: str) -> bool:
@@ -86,10 +95,12 @@ def _joins(before: str, after: str) -> bool:
     )
 
 
-def _is_label(lines: list[str], k: int, prev_kind: str | None) -> bool:
+def _is_label(lines: list[str], k: int, prev_kind: str | None, after_gap: bool = False) -> bool:
     s = lines[k]
     if detect_section(s) is None:
         return False
+    if after_gap:
+        return True  # a part's name after a blank line (Negina puts one before each)
     nxt = next((ln for ln in lines[k + 1:] if ln), "")
     return (
         len(s.split()) > 1
@@ -114,8 +125,14 @@ class _Line:
 
 def word_per_line_to_inline(text: str) -> str:
     """Rebuild a word-per-line paste as inline-chord lines ("[Am]היי, אני כ[G]בר")."""
-    lines = [ln.strip() for ln in _BIDI_MARKS.sub("", text).replace(" ", " ").split("\n")]
-    lines = [ln for ln in lines if ln]
+    raw = [ln.strip() for ln in _BIDI_MARKS.sub("", text).replace("\u00a0", " ").split("\n")]
+    lines: list[str] = []
+    gap_before: set[int] = set()  # lines that come after a blank line
+    for j, ln in enumerate(raw):
+        if ln:
+            if j and not raw[j - 1] and lines:
+                gap_before.add(len(lines))
+            lines.append(ln)
     out: list[str] = []
     line = _Line()
     pending: list[str] = []  # chords waiting for the word under them
@@ -134,7 +151,7 @@ def word_per_line_to_inline(text: str) -> str:
     k = 0
     while k < len(lines):
         s = lines[k]
-        if _is_label(lines, k, prev_kind):
+        if _is_label(lines, k, prev_kind, k in gap_before):
             end_line()
             out.append(s.rstrip(":"))
             prev_kind = "label"
