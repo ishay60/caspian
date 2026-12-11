@@ -212,6 +212,15 @@ const en = {
   chordFunction: 'Function',
   otherNonDiatonic: 'Non-diatonic',
   selectChordHint: 'Tap a chord to inspect it.',
+  playingTools: 'Playing tools',
+  autoScroll: 'Auto-scroll',
+  pauseScroll: 'Pause',
+  scrollSpeed: 'Scroll speed',
+  scrollSlower: 'Scroll slower',
+  scrollFaster: 'Scroll faster',
+  textSize: 'Text size',
+  textSmaller: 'Smaller text',
+  textLarger: 'Larger text',
 };
 
 export type TranslationKeys = keyof typeof en;
@@ -414,6 +423,15 @@ const he: Translations = {
   chordFunction: 'תפקיד',
   otherNonDiatonic: 'לא דיאטוני',
   selectChordHint: 'הקישו על אקורד כדי לבחון אותו.',
+  playingTools: 'כלי נגינה',
+  autoScroll: 'גלילה אוטומטית',
+  pauseScroll: 'עצירה',
+  scrollSpeed: 'מהירות גלילה',
+  scrollSlower: 'גלילה איטית יותר',
+  scrollFaster: 'גלילה מהירה יותר',
+  textSize: 'גודל טקסט',
+  textSmaller: 'טקסט קטן יותר',
+  textLarger: 'טקסט גדול יותר',
 };
 
 const translationMap: Record<Language, Translations> = { en, he };

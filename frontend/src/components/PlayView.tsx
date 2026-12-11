@@ -69,9 +69,9 @@ export function LeadSheetLine({ line, chords, size = 'play', pick }: {
     return ca ? getChordColor(ca) : 'var(--color-text)';
   };
   const big = size === 'play';
-  const chordStyle = { fontSize: big ? '1.1rem' : '0.95rem', lineHeight: 1.3 };
+  const chordStyle = { fontSize: big ? 'calc(1.1rem * var(--play-scale, 1))' : '0.95rem', lineHeight: 1.3 };
   const lyricStyle = {
-    fontSize: big ? '1.35rem' : '1rem',
+    fontSize: big ? 'calc(1.35rem * var(--play-scale, 1))' : '1rem',
     lineHeight: 1.4,
     color: big ? 'var(--color-text)' : 'var(--color-text-secondary)',
   };
@@ -107,7 +107,7 @@ export function LeadSheetLine({ line, chords, size = 'play', pick }: {
           <span
             style={{
               whiteSpace: 'pre',
-              fontSize: big ? '1.35rem' : '1rem',
+              fontSize: big ? 'calc(1.35rem * var(--play-scale, 1))' : '1rem',
               lineHeight: 1.4,
               minHeight: '1.4em',
               color: big ? 'var(--color-text)' : 'var(--color-text-secondary)',
@@ -123,13 +123,15 @@ export function LeadSheetLine({ line, chords, size = 'play', pick }: {
 
 /** The whole song to read and play from: section names, chords over lyrics.
  * With onSelect, each chord can be tapped to see what it's doing. */
-export function PlayView({ sections, selected = null, onSelect }: {
+export function PlayView({ sections, selected = null, onSelect, textScale = 1 }: {
   sections: Section[];
   selected?: { s: number; c: number } | null;
   onSelect?: (s: number, c: number) => void;
+  /** Text size, as a multiple of the normal play size. */
+  textScale?: number;
 }) {
   return (
-    <div className="py-6 space-y-8">
+    <div className="pt-6 pb-24 space-y-8" style={{ ['--play-scale' as string]: textScale }}>
       {sections.map((section, i) => {
         if (section.chords.length === 0 && !section.lines?.length) return null;
         const indexOf = indexer(section.chords);
@@ -138,7 +140,7 @@ export function PlayView({ sections, selected = null, onSelect }: {
           selected: selected?.s === i ? selected.c : null,
           onSelect: c => onSelect(i, c),
         };
-        const chordStyle = { fontSize: '1.1rem', lineHeight: 1.3 };
+        const chordStyle = { fontSize: 'calc(1.1rem * var(--play-scale, 1))', lineHeight: 1.3 };
         return (
           <section key={i} className="space-y-3">
             {section.name.trim() && (
