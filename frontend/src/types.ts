@@ -191,6 +191,31 @@ export interface ChordLyricPair {
   lyrics: string;
 }
 
+export interface TabEvent {
+  bar: number;
+  /** Notes struck together, low to high, with octave ("E3"). */
+  notes: string[];
+  /** "string:fret" for each note, string 1 = the top line. */
+  frets: string[];
+  /** The chord the stacked notes make, if they make one. */
+  chord?: string | null;
+  /** The top note, spelled in the key, and its degree there ("3", "b7"). */
+  melody?: string | null;
+  degree?: string | null;
+  techniques?: string[];
+}
+
+/** One tab staff read as notes (prototype). */
+export interface TabStaff {
+  tuning: string[];
+  bars: number;
+  repeat: number;
+  events: TabEvent[];
+  chords: string[];
+  /** The staff as written, top line first. */
+  lines?: string[];
+}
+
 export interface AnalysisResult {
   title: string;
   artist: string;
@@ -198,6 +223,9 @@ export interface AnalysisResult {
   sections?: Section[];
   segmentation_suggested?: boolean;
   pairs?: ChordLyricPair[];
+  tabs?: TabStaff[];
+  /** No chord symbols in the paste: the chords come from the tab's stacked notes. */
+  chords_from_tab?: boolean;
 }
 
 export interface LlmSectionNarrative {
