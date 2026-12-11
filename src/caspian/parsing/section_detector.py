@@ -93,6 +93,7 @@ _HEBREW_ALIASES: dict[str, str] = {
     "נגינה": "instrumental",  # Playing/instrumental section
     "אינטרומנטל": "instrumental",
     "אינטרלוד": "interlude",
+    "מעבר": "interlude",      # "passage": Nagnu's label for a chords-only bridge
 }
 
 # ---------------------------------------------------------------------------

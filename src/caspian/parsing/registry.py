@@ -306,6 +306,14 @@ class FormatAParser:
         return parse_format_a(text)
 
 
+def _parse_word_per_line(text: str) -> SongInput:
+    """A sheet copied from Nagnu as plain text: one word or chord per line."""
+    from caspian.parsing.chord_pro_parser import ChordProParser as Parser
+    from caspian.parsing.word_per_line import word_per_line_to_inline
+
+    return Parser().parse(word_per_line_to_inline(text))
+
+
 class WebsitePasteParser:
     """Adapter for website paste parser."""
 
@@ -314,9 +322,12 @@ class WebsitePasteParser:
         from caspian.parsing.chords_over_lyrics import looks_like_chords_over_lyrics, parse_chords_over_lyrics
         from caspian.parsing.input_parser import parse_format_a
         from caspian.parsing.website_normalizer import normalize_website_paste
+        from caspian.parsing.word_per_line import looks_like_word_per_line
 
         if looks_like_chords_over_lyrics(text):
             return parse_chords_over_lyrics(text)
+        if looks_like_word_per_line(text):
+            return _parse_word_per_line(text)
 
         normalized = normalize_website_paste(text)
         return parse_format_a(normalized)
