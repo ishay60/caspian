@@ -72,19 +72,16 @@ def _is_tonic(chord: Chord, pitch: int, mode: str) -> bool:
     return chord.root % 12 == pitch and chord.quality in qualities
 
 
-def _auto_detect_key(chords: list[Chord]) -> Key:
-    """Score every major and natural-minor key; the best wins.
+def score_keys(chords: list[Chord]) -> dict[tuple[int, str], float]:
+    """Score every major and natural-minor key against the chords.
 
-    Every term is a share of the song (0..1) or a capped count, so a 300-chord
+    Every term is a share of the chords (0..1) or a capped count, so a 300-chord
     song weighs the evidence the same way as a 16-chord one. (Counting one
     point per diatonic chord let length swamp the tonic: יום שישי חזר, Am,
     came out E minor because its many Dorian D chords also fit E minor.)
 
-    Uses (pitch_class, mode) internally to avoid Bb/A# vote-splitting.
+    Keys are (pitch_class, mode), which avoids Bb/A# vote-splitting.
     """
-    if not chords:
-        return Key.from_name("C", "major")
-
     n = len(chords)
     scores: dict[tuple[int, str], float] = {}
     for pitch in range(12):
@@ -109,6 +106,54 @@ def _auto_detect_key(chords: list[Chord]) -> Key:
                 + 1.5 * _is_tonic(chords[-1], pitch, mode)
                 + 2 * min(cadences, 3) / 3
             )
+    return scores
 
+
+def _auto_detect_key(chords: list[Chord]) -> Key:
+    """Score every major and natural-minor key; the best wins."""
+    if not chords:
+        return Key.from_name("C", "major")
+    scores = score_keys(chords)
     best_pitch, best_mode = max(scores, key=scores.__getitem__)
     return Key.from_name(_preferred_name(best_pitch, chords), best_mode)
+
+
+# A section needs this many chords before it can be said to be in a key of its own.
+_MIN_SECTION_CHORDS = 4
+# How much better the section's own key must score than the song's key.
+_SECTION_KEY_MARGIN = 2.0
+# How many more of the section's chords (as a share) must fit the new key.
+_SECTION_FIT_GAIN = 0.1
+
+
+def detect_section_key(chords: list[Chord], home: Key) -> Key:
+    """The key one section is in: the song's key unless the section clearly leaves it.
+
+    A verse in F inside a song in Bb (Bowie's "Life On Mars?") is analysed in
+    F, so its chords read I, iii, ii, IV, V7 and not V, vii, vi, I, II7.
+
+    The bar is high, because a wrong key change mislabels every chord of the
+    section: the section needs a few chords, its own key must win by a clear
+    margin, more of its chords must fit the new scale, and a key with the same
+    notes as the song's key (its relative major or minor) never counts,
+    since nothing in the chords has changed.
+    """
+    if len(chords) < _MIN_SECTION_CHORDS:
+        return home
+    scores = score_keys(chords)
+    best_pitch, best_mode = max(scores, key=scores.__getitem__)
+    best = Key.from_name(_preferred_name(best_pitch, chords), best_mode)
+    if set(best.scale_pitches) == set(home.scale_pitches):
+        return home
+    home_mode = home.mode if home.mode in ("major", "natural_minor") else (
+        "major" if 4 in [(p - home.root) % 12 for p in home.scale_pitches] else "natural_minor"
+    )
+    home_score = scores.get((home.root, home_mode), 0.0)
+    if scores[(best_pitch, best_mode)] - home_score < _SECTION_KEY_MARGIN:
+        return home
+    n = len(chords)
+    best_fit = sum(1 for c in chords if is_diatonic(c, best)) / n
+    home_fit = sum(1 for c in chords if is_diatonic(c, home)) / n
+    if best_fit - home_fit < _SECTION_FIT_GAIN:
+        return home
+    return best

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { ChordAnalysis, ChordLyricsLine, Section } from '../types';
 import { getChordColor } from '../lib/chordColor';
 import { HEBREW, lineSegments } from '../lib/leadSheet';
+import { SectionKeyLine } from './SectionTheory';
 
 /** A line's chords in reading (playing) order, as LeadSheetLine shows them. */
 function readingChords(line: ChordLyricsLine): string[] {
@@ -143,6 +144,7 @@ export function PlayView({ sections, selected = null, onSelect }: {
             {section.name.trim() && (
               <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{section.name}</h3>
             )}
+            {section.key_change && <SectionKeyLine section={section} />}
             {section.lines?.length ? (
               section.lines.map((line, j) => (
                 <LeadSheetLine key={j} line={line} chords={section.chords} pick={pick(readingChords(line).map(indexOf))} />

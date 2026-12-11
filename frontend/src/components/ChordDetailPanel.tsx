@@ -5,6 +5,7 @@ import { PianoKeyboard } from './PianoKeyboard';
 import { GuitarDiagram } from './GuitarDiagram';
 import { ChordSubstitutionPanel } from './ChordSubstitutionPanel';
 import { FunctionMark } from './FunctionMark';
+import { harmonicRoleName } from '../lib/harmonicRole';
 import { choiceKey, orderByChoice, setBorrowedChoice, useBorrowedChoice } from '../lib/borrowedChoice';
 
 interface Props {
@@ -31,6 +32,8 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
   const pickKey = choiceKey(keyInfo, chord.symbol);
 
   const facts: [string, React.ReactNode][] = [];
+  const role = harmonicRoleName(chord.harmonic_function, t);
+  if (role) facts.push([t.harmonicRole, role]);
   if (chord.bass_motion_from_previous) {
     facts.push([t.bassMotion, chord.bass_motion_from_previous.replace(/_/g, ' ')]);
   }
