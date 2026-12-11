@@ -6,3 +6,7 @@ __pycache__/
 .DS_Store
 .data/
 .claude/worktrees/
+
+# Copied from @coderline/alphatab by its Vite plugin at build time
+frontend/public/font/
+frontend/public/soundfont/

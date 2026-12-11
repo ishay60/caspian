@@ -169,3 +169,37 @@ def test_muted_note_before_a_fret_is_not_a_repeat():
         "E|--3---|--6---|",
     ])
     assert staff.repeat == 1
+
+
+def test_giant_steps_tab_melody_sits_in_each_bars_key():
+    # Every top note of the voicings is a chord tone of its chord, and in the
+    # key that chord sits in (D7 and Am7 in G, Bb7 and Fm7 in Eb, F#7 in B).
+    from fastapi.testclient import TestClient
+    from caspian.api import app
+    text = (Path(__file__).parents[1] / "fixtures" / "tabs" / "giant_steps_shapes.txt").read_text()
+    body = TestClient(app).post("/api/analyze", json={"text": text}).json()
+    fits = [tab["melody_fit"] for tab in body["tabs"]]
+    assert sum(f["notes"] for f in fits) == 26
+    assert all(f["in_key"] == f["notes"] == f["chord_tones"] and f["outside"] == [] for f in fits)
+    d7 = body["tabs"][0]["events"][1]
+    assert (d7["over_chord"], d7["melody"], d7["local_key"], d7["key_degree"], d7["chord_role"]) == (
+        "D7", "A", "G major", "2", "5")
+
+
+def test_melody_note_outside_the_key_is_named_over_its_chord():
+    # Gmaj7, D7, then a lone Eb on top while D7 still sounds: b9 over D7, not in G major.
+    from fastapi.testclient import TestClient
+    from caspian.api import app
+    text = "\n".join([
+        "e|---------|------11--|---------|",
+        "B|--3------|----------|--3------|",
+        "G|--4------|--5-------|--4------|",
+        "D|--4------|--4-------|--4------|",
+        "A|---------|--5-------|---------|",
+        "E|--3------|----------|--3------|",
+    ])
+    body = TestClient(app).post("/api/analyze", json={"text": text}).json()
+    assert body["tabs"][0]["chords"] == ["Gmaj7", "D7", "Gmaj7"]
+    fit = body["tabs"][0]["melody_fit"]
+    assert fit["outside"] == ["Eb over D7 (bar 2, b9)"]
+    assert (fit["notes"], fit["in_key"]) == (4, 3)
