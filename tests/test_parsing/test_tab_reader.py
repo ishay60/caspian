@@ -1,0 +1,170 @@
+"""Guitar tab staves read as notes.
+
+Tab conventions: https://www.fender.com/articles/techniques/how-to-read-tabs
+(top line = 1st string, stacked numbers played together, h p b / \\),
+https://www.musicradar.com/news/how-to-read-guitar-tab (x = muted).
+Tunings: https://en.wikipedia.org/wiki/Guitar_tunings (E2 A2 D3 G3 B3 E4),
+https://en.wikipedia.org/wiki/Bass_guitar_tuning (E1 A1 D2 G2).
+"""
+
+from pathlib import Path
+
+from caspian.parsing.tab_reader import find_staves, midi_name, read_staff
+
+FIXTURES = Path(__file__).parents[1] / "fixtures" / "paste"
+
+
+def names(staff):
+    return [[midi_name(n.midi) for n in ev.notes] for ev in staff.events]
+
+
+def test_open_strings_in_standard_tuning():
+    staff = read_staff([
+        "e|-----0|",
+        "B|----0-|",
+        "G|---0--|",
+        "D|--0---|",
+        "A|-0----|",
+        "E|0-----|",
+    ])
+    assert [midi_name(m) for m in staff.tuning] == ["E4", "B3", "G3", "D3", "A2", "E2"]
+    assert names(staff) == [["E2"], ["A2"], ["D3"], ["G3"], ["B3"], ["E4"]]
+
+
+def test_stacked_numbers_are_one_chord():
+    # An open C major shape: x32010.
+    staff = read_staff([
+        "e|--0--|",
+        "B|--1--|",
+        "G|--0--|",
+        "D|--2--|",
+        "A|--3--|",
+        "E|--x--|",
+    ])
+    assert len(staff.events) == 1
+    assert sorted(names(staff)[0]) == sorted(["E4", "C4", "G3", "E3", "C3"])
+    assert staff.events[0].muted_strings == [6]
+
+
+def test_two_digit_frets_and_techniques():
+    staff = read_staff([
+        "e|-----------------|",
+        "B|-----------------|",
+        "G|--5h7p5--12/14---|",
+        "D|-----------------|",
+        "A|-----------------|",
+        "E|-----------------|",
+    ])
+    assert names(staff) == [["C4"], ["D4"], ["C4"], ["G4"], ["A4"]]
+    techniques = [ev.notes[0].technique for ev in staff.events]
+    assert techniques == [None, "hammer-on", "pull-off", None, "slide up"]
+
+
+def test_two_digit_fret_lines_up_with_a_note_under_it():
+    staff = read_staff([
+        "e|--12--|",
+        "B|---13-|",
+        "G|------|",
+        "D|------|",
+        "A|------|",
+        "E|------|",
+    ])
+    assert len(staff.events) == 1
+
+
+def test_bars():
+    staff = read_staff([
+        "e|--0--|--3--|",
+        "B|-----|-----|",
+        "G|-----|-----|",
+        "D|-----|-----|",
+        "A|-----|-----|",
+        "E|-----|-----|",
+    ])
+    assert staff.bars == 2
+    assert [ev.bar for ev in staff.events] == [0, 1]
+
+
+def test_drop_d_from_labels():
+    staff = read_staff([
+        "e|----|",
+        "B|----|",
+        "G|----|",
+        "D|----|",
+        "A|----|",
+        "D|-0--|",
+    ])
+    assert midi_name(staff.tuning[-1]) == "D2"
+    assert names(staff) == [["D2"]]
+
+
+def test_bass_staff():
+    staff = read_staff([
+        "G|-------|",
+        "D|-------|",
+        "A|-------|",
+        "E|-0--3--|",
+    ])
+    assert [midi_name(m) for m in staff.tuning] == ["G2", "D2", "A1", "E1"]
+    assert names(staff) == [["E1"], ["G1"]]
+
+
+def test_ragged_staff_is_not_read():
+    assert read_staff([
+        "e|--0--------------|",
+        "B|--1--|",
+        "G|--0--|",
+        "D|--2--|",
+        "A|--3--|",
+        "E|-----|",
+    ]) is None
+
+
+def test_tab4u_staves_and_repeat_mark():
+    staves = find_staves((FIXTURES / "tab4u.txt").read_text(encoding="utf-8"))
+    assert len(staves) == 2
+    first, second = staves
+    # B string, 7th fret = F#4; G string, 9th fret = E4.
+    assert names(first)[:4] == [["F#4"], ["F#4"], ["F#4"], ["G#4"]]
+    assert ["E4"] in names(first)
+    # "|x2||" on the B string: play the staff twice; "x2" is not a fret.
+    assert second.repeat == 2
+    assert second.bars == 1
+    assert all(n.fret != 2 for ev in second.events for n in ev.notes)
+
+
+def test_giant_steps_tab_alone_gives_the_key_cycle():
+    # A tab with no chord symbols: the chords come from its stacked notes.
+    from fastapi.testclient import TestClient
+    from caspian.api import app
+    text = (Path(__file__).parents[1] / "fixtures" / "tabs" / "giant_steps_shapes.txt").read_text()
+    body = TestClient(app).post("/api/analyze", json={"text": text}).json()
+    assert body["chords_from_tab"] is True
+    assert body["tabs"][0]["chords"] == ["Bmaj7", "D7", "Gmaj7", "Bb7", "Ebmaj7", "Am7", "D7"]
+    section = body["sections"][0]
+    assert section["key_cycle"]["keys"] == ["B", "G", "Eb"]
+    d7 = section["chords"][1]
+    assert (d7["symbol"], d7["local_numeral"], d7["local_key"]["root_name"]) == ("D7", "V7", "G")
+
+
+def test_chord_sheet_with_tab_keeps_its_chords_and_adds_notes():
+    from fastapi.testclient import TestClient
+    from caspian.api import app
+    text = (FIXTURES / "tab4u.txt").read_text(encoding="utf-8")
+    body = TestClient(app).post("/api/analyze", json={"text": text}).json()
+    assert body["chords_from_tab"] is False
+    assert len(body["tabs"]) == 2
+    first = body["tabs"][0]["events"][0]
+    assert first["notes"] == ["F#4"] and first["degree"] == "1"   # F# minor tonic
+
+
+def test_muted_note_before_a_fret_is_not_a_repeat():
+    staff = read_staff([
+        "e|------|------|",
+        "B|--3---|--6---|",
+        "G|--4---|--7---|",
+        "D|--4---|--6---|",
+        "A|--x---|--x5--|",
+        "E|--3---|--6---|",
+    ])
+    assert staff.repeat == 1

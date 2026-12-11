@@ -10,6 +10,7 @@ import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName } from '../lib/transpose';
 import { X, Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
+import { TabNotes } from './TabNotes';
 import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
 import { usePopover } from '../lib/usePopover';
@@ -495,6 +496,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                 />
               </div>
             ))}
+            {/* Tab staves read as notes (prototype); the tab as played, not transposed. */}
+            {result.tabs && result.tabs.length > 0 && <TabNotes tabs={result.tabs} chordsFromTab={result.chords_from_tab} />}
           </div>
 
           {/* Inspector: one place for the selected chord (desktop) */}
