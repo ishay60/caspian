@@ -74,6 +74,12 @@ export function transposeSection(section: Section, semitones: number): Section {
       to_key: transposeKey(section.key_change.to_key, semitones)!,
       pivot_symbol: section.key_change.pivot_symbol && transposeChordSymbol(section.key_change.pivot_symbol, semitones),
     },
+    key_areas: section.key_areas?.map(a => ({ ...a, key: transposeKey(a.key, semitones)! })),
+    key_cycle: section.key_cycle && {
+      ...section.key_cycle,
+      keys: section.key_cycle.keys.map(n => transposeNoteName(n, semitones)),
+      start_root: transposePitch(section.key_cycle.start_root, semitones),
+    },
     line_cliches: section.line_cliches?.map(lc => ({
       ...lc,
       notes: lc.notes.map(n => transposeNoteName(n, semitones)),
@@ -97,6 +103,7 @@ function transposeChord(c: ChordAnalysis, semitones: number): ChordAnalysis {
     bass_name: pitchToName(transposePitch(c.bass, semitones)),
     bass: transposePitch(c.bass, semitones),
     pitches: c.pitches.map(p => transposePitch(p, semitones)),
+    local_key: c.local_key ? transposeKey(c.local_key, semitones) : c.local_key,
     common_tones_with_previous: c.common_tones_with_previous.map(n => {
       const idx = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(n);
       if (idx >= 0) return pitchToName(transposePitch(idx, semitones));

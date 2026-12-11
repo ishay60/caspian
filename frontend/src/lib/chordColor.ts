@@ -12,7 +12,8 @@ export function getChordFunction(chord: ChordAnalysis): HarmonicFunction {
   if (chord.interpretations.some(i => i.type === 'secondary_dominant')) return 'secondary_dominant';
   if (chord.interpretations.some(i => DIM_TYPES.includes(i.type))) return 'diminished';
   if (chord.interpretations.some(i => i.type === 'borrowed')) return 'borrowed';
-  if (chord.is_diatonic) return 'diatonic';
+  // In a section that moves through keys, a chord in its own local key is diatonic there.
+  if (chord.is_diatonic || chord.local_diatonic) return 'diatonic';
   return 'other';
 }
 

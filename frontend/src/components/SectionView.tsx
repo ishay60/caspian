@@ -12,6 +12,7 @@ import { ChordPlayer } from './ChordPlayer';
 import { PracticeMode } from './PracticeMode';
 import { LeadSheetLine } from './PlayView';
 import { SectionKeyLine, SectionTheoryDetails } from './SectionTheory';
+import { SectionKeyAreas } from './KeyCycle';
 
 interface Props {
   section: Section;
@@ -173,6 +174,7 @@ export function SectionView({
 
       <div className="-mt-3 mb-5">
         <SectionKeyLine section={section} songKeyRoot={keyInfo?.root} songKeyMode={keyInfo?.mode} />
+        <SectionKeyAreas section={section} />
       </div>
 
       {editMode ? (

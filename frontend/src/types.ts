@@ -80,6 +80,12 @@ export interface ChordAnalysis {
   secondary_dominant: string | null;
   /** The chord's job in the key: tonic (rest), subdominant (moves away), dominant (pulls home). */
   harmonic_function?: 'tonic' | 'subdominant' | 'dominant' | null;
+  /** Set when the section moves through keys and this chord is in another one (D7 in G). */
+  local_key?: Key | null;
+  /** The chord's numeral in local_key (D7 in G = V7). */
+  local_numeral?: string | null;
+  /** The chord belongs to local_key: coloured as diatonic there. */
+  local_diatonic?: boolean;
 }
 
 export interface BassNote {
@@ -150,6 +156,27 @@ export interface Section {
   key_change?: KeyChange | null;
   line_cliches?: LineCliche[];
   cadences?: Cadence[];
+  /** Runs of chords in other keys, when the section moves through keys. */
+  key_areas?: KeyArea[];
+  /** Keys a major third apart that the section cycles through (Coltrane changes). */
+  key_cycle?: KeyCycle | null;
+}
+
+export interface KeyArea {
+  key: Key;
+  start: number;
+  end: number;
+  arrival?: number | null;
+  /** "ii–V–I", "V7–I", "none", or "ii–V" / "V7" for a turnaround at the end. */
+  approach: string;
+}
+
+export interface KeyCycle {
+  interval: 'major_third' | string;
+  keys: string[];
+  moves: ('up' | 'down' | string)[];
+  start_root: number;
+  detail: string;
 }
 
 export interface Key {
