@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from fastapi import HTTPException
 
 from caspian.sources.base import SearchResult, rank_results
-from caspian.sources.ultimate_guitar import UltimateGuitarSource
+from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content
 from caspian.sources.tab4u import Tab4uSource
 from caspian.sources.converter import convert_raw_to_song_input
 from caspian.sources.sheet_scanner import scan_sheet_image, scan_result_to_input_text, SheetScanError
@@ -267,6 +267,8 @@ class TabResponse(BaseModel):
     chords: list[str] = []
     lines: list[str] = []   # the staff as written, to show it
     melody_fit: MelodyFitResponse | None = None
+    # For a fetched sheet: the index of the section the staff sits in.
+    section: int | None = None
 
 
 class AnalyzeResponse(BaseModel):
@@ -695,6 +697,17 @@ def _song_from_tabs(staves, parsed: SongInput | None) -> SongInput | None:
     )
 
 
+def _section_tabs(raw, key) -> list[TabResponse]:
+    """The tablature of a fetched sheet, each staff tagged with its section."""
+    tabs: list[TabResponse] = []
+    for i, section in enumerate(raw.sections):
+        for staff in find_staves("\n".join(section.tabs)):
+            tab = _serialize_tab(summarize_staff(staff, key))
+            tab.section = i
+            tabs.append(tab)
+    return tabs
+
+
 def _serialize_tab(summary) -> TabResponse:
     return TabResponse(
         tuning=summary.tuning, bars=summary.bars, repeat=summary.repeat,
@@ -986,6 +999,10 @@ async def fetch_sheet(
             finally:
                 await source.client.aclose()
             cache.set(url, source_key, raw, ttl_hours=24 * 30)
+        elif source_key == "ultimate_guitar" and raw.raw_text:
+            # Read a cached page again with today's reader (it keeps the page text),
+            # so pages cached before a reader fix (tablature, 2026-12) get it too.
+            raw.sections = parse_ug_content(raw.raw_text)
 
         try:
             song_input = convert_raw_to_song_input(raw)
@@ -996,6 +1013,7 @@ async def fetch_sheet(
         try:
             analysis = analyze_song(song_input)
             analysis_response = _serialize_analysis(analysis)
+            analysis_response.tabs = _section_tabs(raw, analysis.key)
         except Exception as e:
             logger.error(f"Analysis failed for URL {url}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to analyze: {str(e)}")

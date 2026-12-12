@@ -91,6 +91,18 @@ test('a lyric line with no chord over it still shows its words', () => {
   expect(screen.getAllByTestId('play-chord').map(e => e.textContent)).toEqual(['A', 'D']);
 });
 
+test('a section with tablature shows the tab as written, even with no chords', async () => {
+  const { SettingsProvider } = await import('../lib/settingsContext');
+  const riff: Section = { name: 'Intro', chords: [] };
+  const staff = {
+    tuning: ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'], bars: 1, repeat: 1, chords: [], events: [], section: 0,
+    lines: ['e|---0---|', 'B|-1---1-|'],
+  };
+  render(<SettingsProvider><PlayView sections={[riff, intro]} tabsBySection={[[staff]]} /></SettingsProvider>);
+  expect(screen.getByRole('heading', { name: 'Intro' })).toBeTruthy();
+  expect(screen.getByTestId('tab-staff').textContent).toBe('e|---0---|\nB|-1---1-|');
+});
+
 // Live bug (2026-12-12): with larger text, a long stretch of words with no chord
 // could not wrap, so the page grew wider than the phone and the header no longer
 // filled the top of the screen.
