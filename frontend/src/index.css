@@ -416,6 +416,8 @@ button.card-hover:hover:not(:disabled) {
 }
 
 /* alphaTab tab player: cursor and played notes (https://alphatab.net/docs/tutorial-web/player) */
+/* The score lays out to its box; never let it push the page wider than the screen. */
+.tab-player-score { max-width: 100%; overflow-x: auto; }
 .tab-player-score .at-cursor-bar { background: rgba(255, 242, 0, 0.25); }
 .tab-player-score .at-selection div { background: rgba(64, 64, 255, 0.1); }
 .tab-player-score .at-cursor-beat { background: rgba(64, 64, 255, 0.75); width: 3px; }
