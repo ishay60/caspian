@@ -90,3 +90,18 @@ test('a lyric line with no chord over it still shows its words', () => {
   expect(screen.getByText('Strawberry fields')).toBeTruthy();
   expect(screen.getAllByTestId('play-chord').map(e => e.textContent)).toEqual(['A', 'D']);
 });
+
+// Live bug (2026-12-12): with larger text, a long stretch of words with no chord
+// could not wrap, so the page grew wider than the phone and the header no longer
+// filled the top of the screen.
+test('a long stretch of words wraps inside the screen', () => {
+  const long: Section = {
+    name: 'Verse',
+    chords: [chord('Dm'), chord('A')],
+    lines: [{ chords: [[0, 'Dm'], [60, 'A']], lyrics: 'You feel alright when you hear that music ring out all night long' }],
+  };
+  render(<PlayView sections={[long]} textScale={1.75} />);
+  const words = screen.getByText(/You feel alright/);
+  expect(words.style.whiteSpace).toBe('pre-wrap');
+  expect((words.parentElement as HTMLElement).style.maxWidth).toBe('100%');
+});
