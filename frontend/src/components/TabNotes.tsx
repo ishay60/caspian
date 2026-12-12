@@ -12,14 +12,19 @@ const STANDARD = ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'];
  * The notes Caspian reads from them feed the analysis (chord names, keys)
  * and are not listed here. Prototype.
  */
-export function TabNotes({ tabs, chordsFromTab }: { tabs: TabStaff[]; chordsFromTab?: boolean }) {
+export function TabNotes({ tabs, chordsFromTab, inline = false }: {
+  tabs: TabStaff[];
+  chordsFromTab?: boolean;
+  /** Inside a section of the song: no heading of its own. */
+  inline?: boolean;
+}) {
   const { t } = useSettings();
   const [player, setPlayer] = useState(false);
   if (tabs.length === 0) return null;
   return (
-    <section className="mt-8" aria-label={t.tabNotes} data-testid="tab-notes">
+    <section className={inline ? 'mt-2' : 'mt-8'} aria-label={t.tabNotes} data-testid="tab-notes">
       <div className="flex items-center gap-3">
-        <h2 className="text-base font-semibold">{t.tabNotes}</h2>
+        {!inline && <h2 className="text-base font-semibold">{t.tabNotes}</h2>}
         <button
           type="button" className="text-xs underline" onClick={() => setPlayer(p => !p)}
           data-testid="tab-player-toggle"

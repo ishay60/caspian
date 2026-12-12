@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { AnalysisResult, LlmAnalysisResult, Section, Key, ChordAnalysis } from '../types';
+import type { AnalysisResult, LlmAnalysisResult, Section, Key, ChordAnalysis, TabStaff } from '../types';
 import { requestLlmAnalysis, getLlmStatus } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
@@ -164,6 +164,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const modeLabel = currentKey && (MODE_KEYS as readonly string[]).includes(currentKey.mode)
     ? t[currentKey.mode as typeof MODE_KEYS[number]]
     : currentKey?.mode || '';
+  // A fetched sheet's tablature sits in its section; a pasted tab goes under the song.
+  const tabsBySection: TabStaff[][] = [];
+  const looseTabs: TabStaff[] = [];
+  for (const tab of result.tabs ?? []) {
+    if (tab.section == null) looseTabs.push(tab);
+    else (tabsBySection[tab.section] ??= []).push(tab);
+  }
   const displaySections =
     transposeSemitones === 0 ? sections : sections.map(s => transposeSection(s, transposeSemitones));
 
@@ -492,7 +499,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             )}
 
             {viewMode === 'play' ? (
-              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} />
+              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} />
             ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
                 <SectionView
@@ -505,10 +512,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                   onSelectChord={(c) => selectChord(i, c)}
                   onPlaybackChord={(c) => followPlayback(i, c)}
                 />
+                {tabsBySection[i]?.length ? <TabNotes tabs={tabsBySection[i]} inline /> : null}
               </div>
             ))}
             {/* Tab staves read as notes (prototype); the tab as played, not transposed. */}
-            {result.tabs && result.tabs.length > 0 && <TabNotes tabs={result.tabs} chordsFromTab={result.chords_from_tab} />}
+            {looseTabs.length > 0 && <TabNotes tabs={looseTabs} chordsFromTab={result.chords_from_tab} />}
           </div>
 
           {/* Inspector: one place for the selected chord (desktop) */}
