@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { ChordAnalysis, ChordLyricsLine, Section } from '../types';
+import type { ChordAnalysis, ChordLyricsLine, Section, TabStaff } from '../types';
+import { TabNotes } from './TabNotes';
 import { getChordColor } from '../lib/chordColor';
 import { HEBREW, lineSegments } from '../lib/leadSheet';
 import { SectionKeyLine } from './SectionTheory';
@@ -96,7 +97,9 @@ export function LeadSheetLine({ line, chords, size = 'play', pick }: {
       style={{ rowGap: big ? '0.4rem' : '0.15rem' }}
     >
       {lineSegments(line).map((seg, i) => (
-        <span key={i} className="inline-flex flex-col items-start" style={{ minWidth: seg.chord ? '2.2ch' : undefined }}>
+        // maxWidth: a long stretch of words wraps inside its segment instead of
+        // pushing the page wider than the screen (which shrank the header on phones).
+        <span key={i} className="inline-flex flex-col items-start" style={{ minWidth: seg.chord ? '2.2ch' : undefined, maxWidth: '100%' }}>
           <span
             dir="ltr"
             className="font-bold"
@@ -106,7 +109,8 @@ export function LeadSheetLine({ line, chords, size = 'play', pick }: {
           </span>
           <span
             style={{
-              whiteSpace: 'pre',
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
               fontSize: big ? 'calc(1.35rem * var(--play-scale, 1))' : '1rem',
               lineHeight: 1.4,
               minHeight: '1.4em',
@@ -123,8 +127,10 @@ export function LeadSheetLine({ line, chords, size = 'play', pick }: {
 
 /** The whole song to read and play from: section names, chords over lyrics.
  * With onSelect, each chord can be tapped to see what it's doing. */
-export function PlayView({ sections, selected = null, onSelect, textScale = 1 }: {
+export function PlayView({ sections, selected = null, onSelect, textScale = 1, tabsBySection = [] }: {
   sections: Section[];
+  /** Tablature in each section, as written on the fetched sheet. */
+  tabsBySection?: TabStaff[][];
   selected?: { s: number; c: number } | null;
   onSelect?: (s: number, c: number) => void;
   /** Text size, as a multiple of the normal play size. */
@@ -133,7 +139,8 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1 }:
   return (
     <div className="pt-6 pb-24 space-y-8" style={{ ['--play-scale' as string]: textScale }}>
       {sections.map((section, i) => {
-        if (section.chords.length === 0 && !section.lines?.length) return null;
+        const tabs = tabsBySection[i] ?? [];
+        if (section.chords.length === 0 && !section.lines?.length && tabs.length === 0) return null;
         const indexOf = indexer(section.chords);
         const pick = (indices: number[]): Pick | undefined => onSelect && {
           indices,
@@ -151,13 +158,14 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1 }:
               section.lines.map((line, j) => (
                 <LeadSheetLine key={j} line={line} chords={section.chords} pick={pick(readingChords(line).map(indexOf))} />
               ))
-            ) : (
+            ) : section.chords.length > 0 && (
               <div dir="ltr" className="flex flex-wrap gap-x-4 gap-y-1 font-bold">
                 {section.chords.map((c, j) => (
                   <ChordName key={j} sym={c.symbol} k={j} pick={pick(section.chords.map((_, n) => n))} style={{ ...chordStyle, color: getChordColor(c) }} />
                 ))}
               </div>
             )}
+            {tabs.length > 0 && <TabNotes tabs={tabs} inline />}
           </section>
         );
       })}

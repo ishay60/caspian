@@ -230,6 +230,8 @@ export interface TabStaff {
   /** The staff as written, top line first. */
   lines?: string[];
   melody_fit?: MelodyFit | null;
+  /** For a fetched sheet: the index of the section the staff sits in. */
+  section?: number | null;
 }
 
 export interface AnalysisResult {

@@ -45,3 +45,47 @@ def test_a_song_that_opened_once_keeps_opening_when_the_site_blocks_us(tmp_path)
     assert first.status_code == 200
     assert second.status_code == 200
     assert second.json()["analysis"]["title"] == "Y"
+
+
+# UG markup with a tab riff in the intro (written for this test, made-up words).
+TAB_CONTENT = (
+    "[Intro]\n"
+    "[tab]e|-----0-----|-----------|\n"
+    "B|---1---1---|-----------|\n"
+    "G|-0-------0-|-2---------|\n"
+    "D|-----------|-----------|\n"
+    "A|-----------|-----------|\n"
+    "E|-----------|-----------|[/tab]\n"
+    "\n"
+    "[Verse]\n"
+    "[tab][ch]Dm[/ch]          [ch]C[/ch]\n"
+    "Walking down the morning road[/tab]\n"
+)
+
+
+def test_a_fetched_sheet_keeps_its_tablature_in_its_section(tmp_path):
+    # Live bug (2026-12-12): a searched song's tab riff was dropped; only chords showed.
+    from caspian.sources.ultimate_guitar import parse_ug_content
+    sheet = RawChordSheet(title="Y", artist="X", source_url=UG_URL,
+                          sections=parse_ug_content(TAB_CONTENT), raw_text=TAB_CONTENT)
+    with patch.object(api, "cache", DiskCache(tmp_path)), \
+         patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(return_value=sheet)):
+        body = _get(TestClient(api.app)).json()["analysis"]
+    assert [s["name"] for s in body["sections"]] == ["Intro", "Verse"]
+    [tab] = body["tabs"]
+    assert tab["section"] == 0
+    assert tab["lines"][0] == "e|-----0-----|-----------|"
+
+
+def test_a_page_cached_before_the_fix_gets_its_tablature_too(tmp_path):
+    from caspian.sources.ultimate_guitar import parse_ug_content
+    old = parse_ug_content(TAB_CONTENT)
+    for s in old:
+        s.tabs = []   # what the reader kept before it read tablature
+    cache = DiskCache(tmp_path)
+    cache.set(UG_URL, "ultimate_guitar",
+              RawChordSheet(title="Y", artist="X", source_url=UG_URL, sections=old, raw_text=TAB_CONTENT))
+    with patch.object(api, "cache", cache), \
+         patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(side_effect=_blocked())):
+        body = _get(TestClient(api.app)).json()["analysis"]
+    assert len(body["tabs"]) == 1 and body["tabs"][0]["section"] == 0

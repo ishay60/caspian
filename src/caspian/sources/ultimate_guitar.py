@@ -9,6 +9,7 @@ import re
 
 import httpx
 
+from ..parsing.tab_reader import is_staff_line
 from ..theory.pitch import note_name, parse_note_name
 from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult
 
@@ -126,6 +127,10 @@ def _sung_between_chords(lines: list[str], i: int) -> bool:
     return j + 1 < len(lines) and _is_words(lines[j + 1])
 
 
+def _strip_markup(line: str) -> str:
+    return re.sub(r"\[/?ch\]", "", line)
+
+
 def parse_ug_content(content: str) -> list[RawSection]:
     """Split UG wiki_tab markup into sections of chord rows and lyric lines.
 
@@ -144,6 +149,15 @@ def parse_ug_content(content: str) -> list[RawSection]:
     while i < len(lines):
         line = lines[i]
         i += 1
+        if is_staff_line(_strip_markup(line)):
+            # Tablature: kept as written, with the section it sits in.
+            if current is None:
+                current = RawSection(name="Tab")
+                sections.append(current)
+            if current.tabs and not is_staff_line(_strip_markup(lines[i - 2])):
+                current.tabs.append("")
+            current.tabs.append(_strip_markup(line).rstrip())
+            continue
         header = _HEADER_RE.fullmatch(line.strip())
         if header:
             current = RawSection(name=header.group(1).strip())
