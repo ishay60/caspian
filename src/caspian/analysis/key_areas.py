@@ -21,6 +21,7 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.key import Key
 from caspian.theory.circle_of_fifths import is_major_third_cycle
 from caspian.theory.scales import is_diatonic
+from caspian.analysis.key_detector import _supports
 
 _TONIC_MAJOR = {ChordQuality.MAJOR, ChordQuality.MAJOR7, ChordQuality.MAJOR6}
 _TONIC_MINOR = {ChordQuality.MINOR, ChordQuality.MINOR6, ChordQuality.MINOR7, ChordQuality.MINOR_MAJOR7}
@@ -160,8 +161,40 @@ def find_key_areas(chords: list[Chord], home: Key) -> list[KeyArea]:
                 key=target_area.key, start=begin, end=n - 1, arrival=None,
                 approach="ii–V" if begin == n - 2 else "V7",
             ))
+    areas = _drop_passing_tonicizations(areas, chords, home)
     # Chords before the first key area stay in the section's key.
     return areas
+
+
+def _drop_passing_tonicizations(areas: list[KeyArea], chords: list[Chord], home: Key) -> list[KeyArea]:
+    """Keep a stay in another key only while its chords belong to that key.
+
+    A key area ends at the last chord that fits its key; the chords after it
+    go back to the section's key. A V7–I that is left straight away for chords
+    of the home key (Michelle's G7 → C, then B7 Am Em in E) is a
+    tonicization, a passing secondary dominant, not a stay in C
+    (https://en.wikipedia.org/wiki/Tonicization): drop it, so the chords keep
+    their reading in the section's key. Areas that run straight into the next
+    key (Giant Steps' D7 G | Bb7 Eb) are kept.
+    """
+    n = len(chords)
+    kept: list[KeyArea] = []
+    for idx, area in enumerate(areas):
+        if area.arrival is None or (area.key.root == home.root and area.key.mode == home.mode):
+            kept.append(area)
+            continue
+        end = area.arrival
+        while end + 1 <= area.end and _supports(chords[end + 1], area.key):
+            end += 1
+        nxt = areas[idx + 1].start if idx + 1 < len(areas) else n
+        gap = end + 1 < nxt
+        if gap and end == area.arrival:
+            continue  # V7–I or ii–V–I, then straight back home
+        area.end = end
+        kept.append(area)
+    if not any(a.key.root != home.root or a.key.mode != home.mode for a in kept):
+        return []
+    return kept
 
 
 def find_key_cycle(areas: list[KeyArea], chords: list[Chord]) -> KeyCycle | None:
