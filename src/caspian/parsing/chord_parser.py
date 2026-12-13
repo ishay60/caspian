@@ -85,6 +85,51 @@ _SUFFIX_PRIORITY: list[tuple[str, ChordQuality]] = [
 _EXTENSIONS = re.compile(r"(?:add\d+|[b#]\d+|\d+|alt)*")
 
 
+# Brazilian chord symbols (cifras), as on old UG sheets of Jobim songs: 7M is
+# a major seventh and º (or o) a diminished seventh
+# (https://revistas.ufg.br/musica/article/download/23528/13813: "C7M Cm7M",
+# "Cº"); numbers after a slash are tensions, not a bass note: F#m7/5b is
+# F#m7(b5), E7/9b is E7(b9), F7/5+ is F7(#5), A6/7 is A7 with a sixth (13).
+_SLASH_TENSION = re.compile(r"/((?:\d{1,2}[b+#-]?|[b#]\d{1,2})(?:/(?:\d{1,2}[b+#-]?|[b#]\d{1,2}))*)$")
+_TENSION = re.compile(r"(\d{1,2})([b+#-]?)|([b#])(\d{1,2})")
+
+
+def _brazilian(symbol: str) -> str:
+    m = re.match(r"([A-G][#b]?)(.*)", symbol)
+    if not m:
+        return symbol
+    root, rest = m.groups()
+    bass = ""
+    slash = rest.rfind("/")
+    if slash >= 0 and re.fullmatch(r"[A-G][#b]?", rest[slash + 1:]):
+        rest, bass = rest[:slash], rest[slash:]
+    tensions = _SLASH_TENSION.search(rest)
+    if tensions:
+        head = rest[:tensions.start()]
+        parts = []
+        for t in tensions.group(1).split("/"):
+            tm = _TENSION.fullmatch(t)
+            if not tm:
+                return symbol
+            num = tm.group(1) or tm.group(4)
+            acc = tm.group(2) or tm.group(3) or ""
+            acc = {"-": "b", "+": "#"}.get(acc, acc)
+            parts.append((num, acc))
+        nums = [n for n, _ in parts]
+        if head in ("6", "7") and sorted([head] + nums) == ["6", "7"]:
+            head, parts = "13", []          # 6/7 or 7/6: a seventh chord with a sixth
+        elif head == "6" and nums == ["9"]:
+            parts = [("9", "")]             # 6/9 keeps its ninth
+        rest = head + "".join(acc + num if acc else num if head and not head.endswith(("6",)) else "add" + num
+                              for num, acc in parts)
+    rest = re.sub(r"^m7M", "mM7", rest)
+    rest = re.sub(r"^7M", "maj7", rest)
+    # "o" for º, but not where root + "o" is a lyric word ("Do", "Go", "Bo").
+    if rest == "º" or (rest == "o" and root not in ("D", "G", "B")):
+        rest = "dim7"
+    return root + rest + bass
+
+
 def parse_chord(symbol: str) -> Chord:
     """Parse a chord symbol string into a Chord object.
 
@@ -99,6 +144,8 @@ def parse_chord(symbol: str) -> Chord:
 
     # "Cm/M7" is a way to write Cm(maj7), not Cm over a bass note "M7".
     normalized = normalized.replace("m/M7", "mM7")
+
+    normalized = _brazilian(normalized)
 
     # Step 1: Split off /bass if present (only when right part is a note name, e.g. Am/G)
     bass_name_override: str | None = None
