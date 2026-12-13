@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Tuner } from '../components/Tuner';
+import { SettingsProvider } from '../lib/settingsContext';
 
 /* A fake microphone: each getUserMedia call returns a stream whose single
  * track records whether it was stopped. The promise resolves only when the
@@ -49,7 +50,7 @@ async function grantAll() {
 // Roadmap bug: double-clicking Start opened the mic twice; Stop only released
 // the second stream, so the browser kept the microphone on.
 test('double-clicking Start then pressing Stop releases every microphone stream', async () => {
-  render(<Tuner />);
+  render(<SettingsProvider><Tuner /></SettingsProvider>);
   const start = screen.getByRole('button', { name: /start tuner/i });
   fireEvent.click(start);
   fireEvent.click(start);
@@ -61,7 +62,7 @@ test('double-clicking Start then pressing Stop releases every microphone stream'
 });
 
 test('closing the tuner while the mic prompt is still open does not leave the mic on', async () => {
-  const { unmount } = render(<Tuner />);
+  const { unmount } = render(<SettingsProvider><Tuner /></SettingsProvider>);
   fireEvent.click(screen.getByRole('button', { name: /start tuner/i }));
   unmount();
   await grantAll();
@@ -70,7 +71,7 @@ test('closing the tuner while the mic prompt is still open does not leave the mi
 });
 
 test('Start, Stop, Start again still works', async () => {
-  render(<Tuner />);
+  render(<SettingsProvider><Tuner /></SettingsProvider>);
   fireEvent.click(screen.getByRole('button', { name: /start tuner/i }));
   await grantAll();
   fireEvent.click(await screen.findByRole('button', { name: /stop tuner/i }));

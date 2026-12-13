@@ -7,6 +7,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { detectPitch } from '../lib/pitch';
+import { useSettings } from '../lib/settingsContext';
 
 /* ── Constants ──────────────────────────────────────────────────────── */
 
@@ -55,6 +56,7 @@ function nearestGuitarString(freq: number): number {
 /* ── Component ──────────────────────────────────────────────────────── */
 
 export function Tuner() {
+  const { t } = useSettings();
   const [isListening, setIsListening] = useState(false);
   const [frequency, setFrequency] = useState<number | null>(null);
   const [noteName, setNoteName] = useState<string>('--');
@@ -174,8 +176,8 @@ export function Tuner() {
       if (session !== sessionRef.current) return;
       setMicError(
         err instanceof DOMException && err.name === 'NotAllowedError'
-          ? 'Microphone access is blocked. Allow the microphone for this site in your browser settings, then press Start again.'
-          : 'Could not use the microphone on this device.',
+          ? t.tunerMicBlocked
+          : t.tunerMicFailed,
       );
     } finally {
       if (session === sessionRef.current) {
@@ -347,7 +349,7 @@ export function Tuner() {
               color: 'var(--color-text)',
             }}
           >
-            Chromatic Tuner
+            {t.tunerTitle}
           </span>
         </div>
 
@@ -370,7 +372,7 @@ export function Tuner() {
               fontFamily: 'var(--font-mono)',
             }}
           >
-            {isListening ? 'Listening' : 'Off'}
+            {isListening ? t.tunerListening : t.tunerOff}
           </span>
         </div>
       </div>
@@ -459,7 +461,7 @@ export function Tuner() {
             fontFamily="Rubik, sans-serif"
             fontWeight="500"
           >
-            FLAT
+            {t.tunerFlat}
           </text>
           <text
             x={gaugeCenterX + 78}
@@ -470,7 +472,7 @@ export function Tuner() {
             fontFamily="Rubik, sans-serif"
             fontWeight="500"
           >
-            SHARP
+            {t.tunerSharp}
           </text>
 
           {/* Needle */}
@@ -581,7 +583,7 @@ export function Tuner() {
               marginBottom: 2,
             }}
           >
-            Frequency
+            {t.tunerFrequency}
           </div>
           <div
             style={{
@@ -605,7 +607,7 @@ export function Tuner() {
               marginBottom: 2,
             }}
           >
-            Cents
+            {t.tunerCents}
           </div>
           <div
             style={{
@@ -724,7 +726,7 @@ export function Tuner() {
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
               <rect x="2" y="2" width="10" height="10" rx="1.5" />
             </svg>
-            Stop Tuner
+            {t.tunerStop}
           </>
         ) : (
           <>
@@ -734,7 +736,7 @@ export function Tuner() {
               <path d="M5 10a7 7 0 0 0 14 0" />
               <line x1="12" y1="19" x2="12" y2="22" />
             </svg>
-            {isStarting ? 'Starting…' : 'Start Tuner'}
+            {isStarting ? t.tunerStarting : t.tunerStart}
           </>
         )}
       </button>
@@ -756,7 +758,7 @@ export function Tuner() {
           opacity: 0.6,
         }}
       >
-        A4 = 440 Hz | YIN pitch detection
+        {t.tunerReference}
       </div>
     </div>
   );
