@@ -52,6 +52,10 @@ def build_diatonic_triads(key: Key) -> dict[int, tuple[int, ChordQuality]]:
     return result
 
 
+_SUS_AND_ADDED = frozenset({
+    ChordQuality.SUSPENDED2, ChordQuality.SUSPENDED4, ChordQuality.DOMINANT7SUS4,
+})
+
 _SEVENTHS_AND_SIXTHS = frozenset({
     ChordQuality.MAJOR7, ChordQuality.DOMINANT7, ChordQuality.MINOR7,
     ChordQuality.HALF_DIMINISHED, ChordQuality.MAJOR6, ChordQuality.MINOR6,
@@ -70,12 +74,14 @@ def is_diatonic(chord: Chord, key: Key) -> bool:
     # (Cmaj7 and G7 in C; Imaj7, ii7, V7 are the key's own seventh chords).
     if chord.quality in _SEVENTHS_AND_SIXTHS and set(chord.pitches) <= set(key.scale_pitches):
         return True
+    # A sus or add chord has no third, or adds a colour note, so it has no
+    # triad quality to match: it is diatonic when every note is in the scale
+    # (Asus4 = A D E in D major, Dsus4 = D G A in E minor).
+    if chord.quality in _SUS_AND_ADDED and set(chord.pitches) <= set(key.scale_pitches):
+        return True
     diatonic = build_diatonic_triads(key)
     for _degree, (root, quality) in diatonic.items():
         if root == chord.root and quality == chord.quality:
-            return True
-        # Allow dominant7 to match major degree (e.g. E7 is "diatonic" as V7 in harmonic minor)
-        if root == chord.root and quality == ChordQuality.MAJOR and chord.quality == ChordQuality.DOMINANT7:
             return True
         # Allow minor7 to match minor degree
         if root == chord.root and quality == ChordQuality.MINOR and chord.quality == ChordQuality.MINOR7:

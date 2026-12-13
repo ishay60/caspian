@@ -248,6 +248,8 @@ export interface AnalysisResult {
   tabs?: TabStaff[];
   /** No chord symbols in the paste: the chords come from the tab's stacked notes. */
   chords_from_tab?: boolean;
+  /** The capo fret a fetched sheet is written for; the song sounds this much higher. */
+  capo?: number;
 }
 
 export interface LlmSectionNarrative {
