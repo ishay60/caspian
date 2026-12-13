@@ -236,6 +236,7 @@ export function SongLibrary({
         onClick={() => setOpen(!open)}
         className="ui-btn ui-btn-quiet"
         aria-expanded={open}
+        aria-label={t.library}
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 19V5a2 2 0 012-2h10a2 2 0 012 2v14l-7-3.5L5 19z" />

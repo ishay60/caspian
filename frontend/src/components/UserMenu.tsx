@@ -48,6 +48,7 @@ export function UserMenu() {
           type="button"
           onClick={() => setShowAuthModal(true)}
           className="ui-btn ui-btn-quiet"
+          aria-label={t.signIn}
         >
           <svg
             className="w-4 h-4"
@@ -88,6 +89,7 @@ export function UserMenu() {
         onClick={() => setShowDropdown(!showDropdown)}
         className="ui-btn ui-btn-quiet"
         aria-expanded={showDropdown}
+        aria-label={displayLabel}
         style={{ paddingInline: '0.4rem 0.6rem' }}
       >
         {/* Avatar circle */}

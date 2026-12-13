@@ -30,3 +30,19 @@ test('the sign-in window speaks Hebrew on the Hebrew site', () => {
   expect(screen.getByText('הרשמה')).toBeTruthy();
   expect(screen.queryByText(/Sign up|Email/)).toBeNull();
 });
+
+// Coordinator's phone check (13 Dec 2026): on a phone the header's Library and
+// sign-in buttons are icons only, and had no name for screen readers.
+test('the phone header icon buttons have names in both languages', async () => {
+  const { SongLibrary } = await import('./SongLibrary');
+  const { UserMenu } = await import('./UserMenu');
+  for (const [lang, library, signIn] of [['en', 'Library', 'Sign in'], ['he', 'ספרייה', 'התחברות']]) {
+    localStorage.setItem('caspian-lang', JSON.stringify(lang));
+    const { unmount } = render(
+      <AuthProvider><SettingsProvider><SongLibrary onLoadSong={() => {}} /><UserMenu /></SettingsProvider></AuthProvider>,
+    );
+    expect(screen.getByRole('button', { name: library })).toBeTruthy();
+    expect(screen.getByRole('button', { name: signIn })).toBeTruthy();
+    unmount();
+  }
+});
