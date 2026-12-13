@@ -110,3 +110,29 @@ def test_no_latin_words_left_in_hebrew():
 
     out = tidy_hebrew("זה נשמע כמו a groovy line ב‑Gmaj7, ii–V7/IV–bVII7 ו‑Asus4/C#.")
     assert out == "זה נשמע כמו ב‑Gmaj7, ii–V7/IV–bVII7 ו‑Asus4/C#."
+
+
+def test_names_written_as_the_sheet_gives_them():
+    from caspian.analysis.writeup_checks import fix_names
+
+    names = ["אין לי ארץ אחרת", "גלי עטרי"]
+    # Live 13 Dec 2026: "גלית עטרי" for the sheet's גלי עטרי.
+    assert fix_names("השיר של גלית עטרי וגלי עטרי.", names) == "השיר של גלי עטרי וגלי עטרי."
+    assert fix_names("השיר מתחיל ברגע.", names) == "השיר מתחיל ברגע."
+
+
+def test_plain_dominant_not_called_secondary():
+    from caspian.analysis.writeup_checks import fix_false_secondary
+
+    text = "Asus4 משמש כהדומיננטה שניונית. E7 הוא דומיננטה שניונית."
+    assert fix_false_secondary(text, {"E7"}, {"Asus4", "E7"}) == (
+        "Asus4 משמש כהדומיננטה. E7 הוא דומיננטה שניונית."
+    )
+    assert fix_false_secondary("A is a secondary dominant.", set(), {"A"}) == "A is a dominant."
+
+
+def test_word_forms_seen_live_on_ein_li_eretz():
+    from caspian.analysis.llm_analysis import tidy_hebrew
+
+    assert tidy_hebrew("אקורדים שמיפתרים, המהלכים המטעמים.") == "אקורדים שנפתרים, המהלכים המטעים."
+    assert tidy_hebrew("ו‑פתיחה ו‑מלנכוליה ו‑מתח, ב‑Am.") == "ופתיחה ומלנכוליה ומתח, ב‑Am."

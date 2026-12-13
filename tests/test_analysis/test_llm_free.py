@@ -264,7 +264,7 @@ def test_tidy_hebrew_names_the_chromatic_mediant():
     assert tidy_hebrew("האקורדים הכרומטיים ממדיים (E כמקשר של C)") == "האקורדים ששורשם במרחק טרצה (E כמקשר של C)"
     assert tidy_hebrew("קוונטות יורדות") == "קווינטות יורדות"
     assert tidy_hebrew("הקאדנציות העיקריות") == "הקדנצות העיקריות"
-    assert tidy_hebrew("ו‑ריצה בתחתית של E‑F") == "ו‑קו כרומטי בבס של E‑F"
+    assert tidy_hebrew("ו‑ריצה בתחתית של E‑F") == "וקו כרומטי בבס של E‑F"
     # Live, 13 Dec 19:05 UTC, הללויה.
     assert tidy_hebrew("מהסולם המינורי (פרגיאן, דוריאן)") == "מהסולם המינורי (פריגי, דורי)"
     assert tidy_hebrew("מודולציות בין ארבעה מפתחות") == "מודולציות בין ארבעה סולמות"
