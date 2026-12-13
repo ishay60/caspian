@@ -4,6 +4,8 @@ import { TabNotes } from './TabNotes';
 import { getChordColor } from '../lib/chordColor';
 import { HEBREW, lineSegments } from '../lib/leadSheet';
 import { SectionKeyLine } from './SectionTheory';
+import { sectionHeading } from '../lib/sectionName';
+import { useWords } from '../lib/settingsContext';
 
 /** A line's chords in reading (playing) order, as LeadSheetLine shows them. */
 function readingChords(line: ChordLyricsLine): string[] {
@@ -136,6 +138,7 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
   /** Text size, as a multiple of the normal play size. */
   textScale?: number;
 }) {
+  const t = useWords();
   return (
     <div className="pt-6 pb-24 space-y-8" style={{ ['--play-scale' as string]: textScale }}>
       {sections.map((section, i) => {
@@ -150,8 +153,8 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
         const chordStyle = { fontSize: 'calc(1.1rem * var(--play-scale, 1))', lineHeight: 1.3 };
         return (
           <section key={i} className="space-y-3">
-            {section.name.trim() && (
-              <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{section.name}</h3>
+            {sectionHeading(section.name, t.part) && (
+              <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{sectionHeading(section.name, t.part)}</h3>
             )}
             {section.key_change && <SectionKeyLine section={section} />}
             {section.lines?.length && tabs.some(tab => tab.line === 0) ? (
