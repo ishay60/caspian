@@ -149,6 +149,7 @@ _STATED_KEY_GAP = 3.0
 
 def stated_key_is_plausible(
     chords: list[Chord], key_name: str, section_ends: list[Chord] | None = None,
+    sections: list[list[Chord]] | None = None,
 ) -> bool:
     """Whether a key a chord site states (UG's "tonality") agrees with the chords.
 
@@ -173,7 +174,50 @@ def stated_key_is_plausible(
         # A key that power chords never show the third of: UG's "E" for Iron
         # Man, whose E is always E5 and whose chords fit E minor (B5 D5 E5 G5).
         return False
+    if sections and not _sections_agree(sections, stated_at):
+        return False
     return not _relative_rules_instead(chords, stated_at, best, section_ends or [])
+
+
+# A stated key that the sections holding at least this share of the chords
+# don't read in, while another key holds more, is dropped.
+_SECTION_SHARE = 1 / 3
+# ... unless at least this share of the sections start or end on its tonic.
+_TONIC_REST_SHARE = 1 / 4
+
+
+def _sections_agree(sections: list[list[Chord]], stated: tuple[int, str]) -> bool:
+    """Whether the song's sections, read on their own, bear out the stated key.
+
+    UG states D for Fade to Black, but its verses and pre-verses (Am C G Em)
+    read A minor, and only a late part sits on D5 E5 G5 F#5. Each section of
+    four or more chords is read on its own; when the stated key (or its
+    relative, which shares its notes) holds under a third of those chords,
+    another key holds more, and few sections start or end on the stated
+    tonic, the stated key goes and the chords decide.
+    """
+    weight: dict[tuple[int, str], int] = {}
+    total = 0
+    rests = 0
+    for chords in sections:
+        if len(chords) < _MIN_SECTION_CHORDS:
+            continue
+        if stated[0] in (chords[0].root % 12, chords[-1].root % 12):
+            rests += 1
+        k = _auto_detect_key(chords)
+        at = (k.root % 12, k.mode)
+        weight[at] = weight.get(at, 0) + len(chords)
+        total += len(chords)
+    if not total or rests > len([c for c in sections if len(c) >= _MIN_SECTION_CHORDS]) * _TONIC_REST_SHARE:
+        # Sections that start or end on the stated tonic (Sweet Home
+        # Alabama's D C G, Oye Como Va's Am7 D7) keep it, whatever key their
+        # chords alone suggest: modal songs read as their relative major.
+        return True
+    pitch, mode = stated
+    rel = ((pitch + 3) % 12, "major") if mode == "natural_minor" else ((pitch + 9) % 12, "natural_minor")
+    held = weight.get(stated, 0) + weight.get(rel, 0)
+    top = max(weight.values())
+    return held >= total * _SECTION_SHARE or top <= held
 
 
 def _tonic_is_power(chords: list[Chord], pitch: int) -> bool:
