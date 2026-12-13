@@ -1,0 +1,143 @@
+import { useMemo } from 'react';
+import type { Key, Section } from '../types';
+import { buildTeacherNotes, type DeviceId, type Place } from '../lib/teacherNotes';
+import { LEARN_TOPICS } from '../lib/learnContent';
+import { keyName } from '../lib/chordWhy';
+import { sectionHeading } from '../lib/sectionName';
+import { useSettings } from '../lib/settingsContext';
+import type { Translations } from '../lib/i18n';
+import type { HarmonicFunction } from '../lib/chordColor';
+import { FunctionMark } from './FunctionMark';
+
+const FN: Partial<Record<DeviceId, HarmonicFunction>> = {
+  secondary_dominant: 'secondary_dominant', borrowed: 'borrowed', deceptive: 'deceptive', diminished: 'diminished',
+};
+
+function relationText(relation: string, t: Translations): string {
+  switch (relation) {
+    case 'dominant': return t.relDominant;
+    case 'subdominant': return t.relSubdominant;
+    case 'relative': return t.relRelative;
+    case 'parallel': return t.relParallel;
+    case 'chromatic_mediant': return t.relChromaticMediant;
+    default: return t.relOther;
+  }
+}
+
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
+}
+
+/**
+ * A teacher's summary of the song at the top of the page: form, keys, and the
+ * few devices worth pointing out, each linked to its Learn topic and to the
+ * chords where it happens. Built from the analysis, so it says only what the
+ * colours on the sheet say.
+ */
+export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
+  sections: Section[];
+  songKey: Key | null;
+  modalColor?: 'mixolydian' | 'dorian' | null;
+  /** Show a chord on the sheet (scroll to it and select it). */
+  onShow: (s: number, c: number) => void;
+}) {
+  const { t, language } = useSettings();
+  const notes = useMemo(() => buildTeacherNotes(sections, songKey), [sections, songKey]);
+  if (notes.form.length === 0) return null;
+  const name = (n: string) => sectionHeading(n, t) || n;
+  // A name that comes back ("Verse", "Verse") is told apart by its turn: "Verse 2".
+  const placeName = (p: { s: number; section: string }) => {
+    const same = sections.filter(x => x.name === p.section).length;
+    if (same < 2) return name(p.section);
+    const turn = sections.slice(0, p.s + 1).filter(x => x.name === p.section).length;
+    return `${name(p.section)} ${turn}`;
+  };
+  const title = (id: string) => LEARN_TOPICS.find(x => x.id === id)?.title[language] ?? id;
+  const deviceName = (id: DeviceId) => (id === 'key_cycle' ? t.keyCycle : title(LEARN_TOPICS.some(x => x.id === id) ? id : 'other'));
+
+  const placeButton = (p: Place) => (
+    <button
+      key={`${p.s}-${p.c}`} type="button" className="underline underline-offset-2 cursor-pointer"
+      data-testid="tn-place" onClick={() => onShow(p.s, p.c)}
+      title={fill(t.tnShowChord, { chord: p.symbol, section: placeName(p) })}
+    >
+      {placeName(p)}
+    </button>
+  );
+
+  return (
+    <details className="mt-6 rounded-lg border px-4 py-3 text-sm" style={{ borderColor: 'var(--color-border)' }} data-testid="teacher-notes">
+      <summary className="cursor-pointer font-semibold text-base" title={t.teacherNotesHelp}>{t.teacherNotes}</summary>
+      <dl className="mt-3 space-y-3">
+        <div>
+          <dt className="font-semibold">{t.tnForm}</dt>
+          <dd className="m-0" data-testid="tn-form">
+            {notes.form.map((part, i) => (
+              <span key={part.s}>
+                {i > 0 && ' · '}
+                <bdi>
+                  {name(part.name)}
+                  {notes.repeats && ` (${part.letter})`}
+                  {part.times > 1 && ` ×${part.times}`}
+                </bdi>
+              </span>
+            ))}
+            {notes.repeats && <p className="m-0 mt-1" style={{ color: 'var(--color-text-secondary)' }}>{t.tnFormLetters}</p>}
+          </dd>
+        </div>
+        {songKey && (
+          <div>
+            <dt className="font-semibold">{t.tnKey}</dt>
+            <dd className="m-0" data-testid="tn-key">
+              <bdi dir="ltr">{keyName(songKey, t)}</bdi>
+              {modalColor && <>{', '}<a href="#learn-modes" className="underline">{fill(t.tnFeel, { mode: t[modalColor] })}</a></>}
+              {notes.moves.length + notes.visits.length > 0 && (
+                <ul className="m-0 mt-1 ps-5 list-disc space-y-0.5">
+                  {notes.moves.map(m => (
+                    <li key={`m${m.s}`}>
+                      <button type="button" className="underline underline-offset-2 cursor-pointer text-start" onClick={() => onShow(m.s, 0)}>
+                        {fill(t.tnMoves, { section: placeName({ s: m.s, section: m.section }), key: keyName(m.to, t), relation: relationText(m.relation, t) })}
+                      </button>
+                    </li>
+                  ))}
+                  {notes.visits.slice(0, 4).map(v => (
+                    <li key={`v${v.s}-${v.c}`}>
+                      <button type="button" className="underline underline-offset-2 cursor-pointer text-start" onClick={() => onShow(v.s, v.c)}>
+                        {fill(t.tnVisits, { section: placeName({ s: v.s, section: v.section }), key: keyName(v.key, t), approach: v.approach }).replace(/ \(none\)$/, '')}
+                      </button>
+                    </li>
+                  ))}
+                  <li className="list-none"><a href="#learn-key_area" className="underline" style={{ color: 'var(--color-text-secondary)' }}>{title('key_area')}</a></li>
+                </ul>
+              )}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt className="font-semibold">{t.tnPointOut}</dt>
+          <dd className="m-0">
+            {notes.devices.length === 0 ? (
+              <p className="m-0" data-testid="tn-diatonic">{t.tnAllDiatonic}</p>
+            ) : (
+              <ul className="m-0 mt-1 space-y-2" data-testid="tn-devices">
+                {notes.devices.map(d => (
+                  <li key={d.id} data-testid={`tn-${d.id}`}>
+                    <span className="inline-flex items-center gap-1.5">
+                      {FN[d.id] && <FunctionMark fn={FN[d.id]!} size={10} />}
+                      <a href={`#learn-${d.learn}`} className="font-semibold underline">{deviceName(d.id)}</a>
+                    </span>
+                    {' · '}{d.count === 1 ? t.tnOnce : fill(t.tnTimes, { n: String(d.count) })}
+                    {': '}<bdi dir="ltr">{d.examples.join(', ')}</bdi>
+                    <div className="flex flex-wrap gap-x-3" style={{ color: 'var(--color-text-secondary)' }}>
+                      {d.places.slice(0, 4).map(placeButton)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </dd>
+        </div>
+      </dl>
+    </details>
+  );
+}
