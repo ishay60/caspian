@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../lib/authContext';
+import { useTranslations } from '../lib/settingsContext';
 import { scanSheet } from '../api';
 import type { ScanResult } from '../api';
 
@@ -13,6 +14,7 @@ const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProps) {
   const { user } = useAuth();
+  const t = useTranslations();
   const isPro = user?.tier === 'pro';
 
   const [file, setFile] = useState<File | null>(null);
@@ -69,7 +71,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
     setResult(null);
     if (!selectedFile) return;
     if (!ACCEPTED_TYPES.includes(selectedFile.type)) {
-      setError('Please select an image file (JPEG, PNG, GIF, or WebP).');
+      setError(t.suPickImage);
       return;
     }
     setFile(selectedFile);
@@ -95,7 +97,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
   async function handleScan() {
     if (!file) return;
     if (!isPro && !apiKey.trim()) {
-      setError('Please enter your Anthropic API key or upgrade to Pro.');
+      setError(t.suNeedKey);
       return;
     }
 
@@ -107,7 +109,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
       const scanResult = await scanSheet(file, isPro ? undefined : apiKey.trim());
       setResult(scanResult);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Scan failed');
+      setError(err instanceof Error ? err.message : t.suScanFailed);
     } finally {
       setScanning(false);
     }
@@ -178,7 +180,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
-              Scan Sheet Music
+              {t.suTitle}
             </h2>
             {isPro && (
               <span
@@ -208,7 +210,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
               lineHeight: 1,
               padding: 4,
             }}
-            aria-label="Close"
+            aria-label={t.suClose}
           >
             &#215;
           </button>
@@ -248,7 +250,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                     <img
                       src={preview}
-                      alt="Sheet preview"
+                      alt={t.suPreview}
                       style={{
                         width: 80,
                         height: 80,
@@ -287,10 +289,10 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                       </svg>
                     </div>
                     <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', margin: '0 0 4px' }}>
-                      Drop an image here, or click to browse
+                      {t.suDrop}
                     </p>
                     <p style={{ fontSize: 12, color: 'var(--color-neutral)', margin: 0 }}>
-                      Supports JPEG, PNG, GIF, WebP
+                      {t.suFormats}
                     </p>
                   </>
                 )}
@@ -300,7 +302,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
               {!isPro && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <label style={labelStyle}>
-                    Anthropic API Key
+                    {t.suApiKey}
                   </label>
                   <input
                     type="password"
@@ -311,7 +313,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                     style={inputStyle}
                   />
                   <p style={{ fontSize: 11, color: 'var(--color-neutral)', margin: 0 }}>
-                    Required for sheet scanning. Upgrade to Pro to skip this.
+                    {t.suKeyHint}
                   </p>
                 </div>
               )}
@@ -357,7 +359,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
                 )}
-                {scanning ? 'Scanning...' : 'Scan Sheet'}
+                {scanning ? t.suScanning : t.suScan}
               </button>
             </>
           )}
@@ -366,7 +368,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
           {result && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
-                Scan Results
+                {t.suResults}
               </h3>
 
               {/* Metadata pills */}
@@ -382,7 +384,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                       color: 'var(--color-accent)',
                     }}
                   >
-                    Title: {result.scan_result.title}
+                    {t.suFieldTitle} {result.scan_result.title}
                   </span>
                 )}
                 {result.scan_result.artist && (
@@ -396,7 +398,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                       color: 'var(--color-diatonic)',
                     }}
                   >
-                    Artist: {result.scan_result.artist}
+                    {t.suFieldArtist} {result.scan_result.artist}
                   </span>
                 )}
                 {result.scan_result.key && (
@@ -410,7 +412,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                       color: 'var(--color-borrowed)',
                     }}
                   >
-                    Key: {result.scan_result.key}
+                    {t.suFieldKey} {result.scan_result.key}
                   </span>
                 )}
                 {result.scan_result.time_signature && (
@@ -424,7 +426,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                       color: 'var(--color-secondary-dom)',
                     }}
                   >
-                    Time: {result.scan_result.time_signature}
+                    {t.suFieldTime} {result.scan_result.time_signature}
                   </span>
                 )}
               </div>
@@ -432,7 +434,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
               {/* Sections with chords */}
               {result.scan_result.sections && result.scan_result.sections.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <label style={labelStyle}>Sections</label>
+                  <label style={labelStyle}>{t.suSections}</label>
                   {result.scan_result.sections.map((section, i) => (
                     <div
                       key={i}
@@ -470,7 +472,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
 
               {/* Generated input text */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <label style={labelStyle}>Generated Input</label>
+                <label style={labelStyle}>{t.suGenerated}</label>
                 <pre
                   style={{
                     margin: 0,
@@ -508,7 +510,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                     border: '1px solid var(--color-border)',
                   }}
                 >
-                  Scan Again
+                  {t.suAgain}
                 </button>
                 <button
                   type="button"
@@ -523,7 +525,7 @@ export function SheetUpload({ isOpen, onClose, onScanComplete }: SheetUploadProp
                     boxShadow: '0 2px 8px color-mix(in srgb, var(--color-accent) 35%, transparent)',
                   }}
                 >
-                  Use This
+                  {t.suUse}
                 </button>
               </div>
             </div>
