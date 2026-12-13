@@ -31,6 +31,7 @@ import logging
 
 from caspian.analysis.key_detector import stated_key_is_plausible
 from caspian.analysis.llm_analysis import (
+    LLMBusyError,
     LLMNotConfiguredError,
     generate_llm_analysis,
     get_free_llm_providers,
@@ -979,10 +980,20 @@ async def llm_analyze(
             status_code=503,
             detail="No API key configured. Enter your Anthropic or OpenAI key in settings.",
         )
+    except LLMBusyError:
+        if use_free:
+            _free_narratives.give_back(who)
+        logger.warning("LLM analysis rate limited", exc_info=True)
+        # The provider's message names our account and its billing page: the
+        # visitor gets a code the page words in their language.
+        raise HTTPException(status_code=503, detail={"code": "llm_busy"})
     except RuntimeError as exc:
         if use_free:
             _free_narratives.give_back(who)
         logger.exception("LLM analysis failed")
+        if use_free:
+            raise HTTPException(status_code=502, detail={"code": "llm_failed"}) from exc
+        # The visitor's own key: its error (bad key, no credit) is theirs to read.
         raise HTTPException(status_code=502, detail=str(exc))
     sections = [
         LlmSectionNarrative(name=s["name"], narrative=s["narrative"])

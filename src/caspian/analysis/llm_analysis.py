@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -13,6 +14,8 @@ from caspian.analysis.writeup_checks import (
     check_intervals,
     display_symbol,
     drop_false_borrowed,
+    drop_false_mediant,
+    drop_false_pedal,
     fix_false_secondary,
     fix_names,
     interval_fact,
@@ -33,6 +36,23 @@ logger = logging.getLogger(__name__)
 
 class LLMNotConfiguredError(Exception):
     """Raised when no LLM provider is configured."""
+
+
+class LLMBusyError(RuntimeError):
+    """Every free provider is over its rate limit right now: try again in a minute."""
+
+
+# Groq's 429 says how long to wait: "Please try again in 292.5ms" / "in 1.5s".
+_RETRY_IN = re.compile(r"try again in\s+(?:(\d+)m)?([\d.]+)(ms|s)\b")
+_MAX_WAIT = 15.0  # seconds; longer than this, tell the visitor instead of holding the request
+
+
+def _retry_after(exc: Exception) -> float | None:
+    m = _RETRY_IN.search(str(exc))
+    if not m:
+        return None
+    secs = float(m.group(2)) / (1000 if m.group(3) == "ms" else 1) + 60 * int(m.group(1) or 0)
+    return secs
 
 
 SYSTEM_PROMPT = """\
@@ -490,13 +510,26 @@ async def _generate_free(user_prompt: str) -> str:
     if not providers:
         raise LLMNotConfiguredError("No LLM provider configured")
     errors = []
+    busy = True
     for p in providers:
-        try:
-            return await _call_openai(
-                p["api_key"], user_prompt, model=p["model"], base_url=p["base_url"]
-            )
-        except Exception as exc:  # rate limit, outage: fall through to the next one
-            errors.append(f"{p['name']}: {exc}")
+        for attempt in (1, 2):
+            try:
+                return await _call_openai(
+                    p["api_key"], user_prompt, model=p["model"], base_url=p["base_url"]
+                )
+            except Exception as exc:  # rate limit, outage: fall through to the next one
+                rate_limited = getattr(exc, "status_code", None) == 429
+                wait = _retry_after(exc) if rate_limited else None
+                # Live 13 Dec 2026: Groq's 8000 tokens a minute ran out mid-song
+                # ("try again in 292.5ms"); one wait and retry gets it through.
+                if attempt == 1 and wait is not None and wait <= _MAX_WAIT:
+                    await asyncio.sleep(wait + 0.5)
+                    continue
+                busy = busy and rate_limited
+                errors.append(f"{p['name']}: {exc}")
+                break
+    if busy:
+        raise LLMBusyError("LLM providers rate limited: " + " | ".join(errors))
     raise RuntimeError("LLM API call failed: " + " | ".join(errors))
 
 
@@ -586,6 +619,14 @@ _HEBREW_FIXES = [
     (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{0,3})מטעמים(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "מטעים"),
     # "ו‑פתיחה": a prefix letter takes a hyphen only before Latin letters or digits (ב‑Am).
     (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{1,3})[\-\u2011\u05be](?=[\u05d0-\u05ea])"), lambda m: m.group(1)),
+    # Live, 13 Dec 22:30 UTC, on אין לי ארץ אחרת and יושב על הגדר.
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{0,3})מטועי(ם|ות)(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "מטעי" + m.group(2)),
+    # "האקורד הטוניקה": a noun before its owner takes no ה (אקורד הטוניקה).
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמש]{0,2})האקורד\s+(ה(?:טוניקה|דומיננטה|סובדומיננטה))(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + "אקורד " + m.group(2)),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מדיה\s+(?:ה?)כרומטית(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "אקורד ששורשו במרחק טרצה"),
+    (re.compile(r"(?<![\u05d0-\u05ea])מודלי\s+(ה?מודוס)"), lambda m: m.group(1)),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)פופ\s+המזרחי(?![\u05d0-\u05ea])"), lambda m: (m.group(1) or "ה") + "פופ המזרחי"),
     # Again at the end: "קאדנצאות" only becomes "קדנצאות" above.
     (re.compile(r"קדנצ(?:א|י)ות"), lambda m: "קדנצות"),
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
@@ -628,6 +669,8 @@ def _chord_facts(analysis_json: dict[str, Any]) -> dict[str, Any]:
     chords: set[str] = set()
     borrowed: set[str] = set()
     secondary: set[str] = set()
+    mediants: set[str] = set()
+    pedal = False
     for section in analysis_json.get("sections") or []:
         for c in section.get("chords") or []:
             sym = display_symbol(c.get("symbol") or "")
@@ -640,8 +683,13 @@ def _chord_facts(analysis_json: dict[str, Any]) -> dict[str, Any]:
                 borrowed.add(sym)
             if c.get("secondary_dominant"):
                 secondary.add(sym)
+            if any(i.get("type") == "chromatic_mediant" for i in c.get("interpretations") or []):
+                mediants.add(sym)
+        if any(p.get("type") == "pedal_point" for p in section.get("patterns") or []):
+            pedal = True
     names = [n.strip() for n in (analysis_json.get("title"), analysis_json.get("artist")) if n and n.strip()]
-    return {"chords": chords, "borrowed": borrowed, "secondary": secondary, "names": names}
+    return {"chords": chords, "borrowed": borrowed, "secondary": secondary,
+            "mediants": mediants, "pedal": pedal, "names": names}
 
 
 def _check(text: str, hebrew: bool, facts: dict[str, Any]) -> str:
@@ -650,6 +698,8 @@ def _check(text: str, hebrew: bool, facts: dict[str, Any]) -> str:
     text = check_intervals(text, hebrew)
     text = drop_false_borrowed(text, facts["borrowed"], facts["chords"])
     text = fix_false_secondary(text, facts["secondary"], facts["chords"])
+    text = drop_false_mediant(text, facts["mediants"], facts["chords"])
+    text = drop_false_pedal(text, facts["pedal"])
     return tidy_hebrew(text) if hebrew else text
 
 

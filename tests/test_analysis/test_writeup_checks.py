@@ -136,3 +136,56 @@ def test_word_forms_seen_live_on_ein_li_eretz():
 
     assert tidy_hebrew("אקורדים שמיפתרים, המהלכים המטעמים.") == "אקורדים שנפתרים, המהלכים המטעים."
     assert tidy_hebrew("ו‑פתיחה ו‑מלנכוליה ו‑מתח, ב‑Am.") == "ופתיחה ומלנכוליה ומתח, ב‑Am."
+
+
+def test_claims_the_analysis_does_not_make_are_dropped():
+    from caspian.analysis.writeup_checks import drop_false_mediant, drop_false_pedal
+
+    # Live 13 Dec 2026, יושב על הגדר: Ab (VII in Bb minor) called a chromatic mediant.
+    text = "Ab שהיא אקורד מדיה כרומטית של F. Db הוא אקורד ששורשו במרחק טרצה מ‑F."
+    assert drop_false_mediant(text, {"Db"}, {"Ab", "F", "Db"}) == "Db הוא אקורד ששורשו במרחק טרצה מ‑F."
+    # ...and a pedal point under three Bbm chords, which the analysis didn't find.
+    assert drop_false_pedal("הפתיחה נשענת על נקודת עוגב על A#. אחר כך Bbm חוזר.", False) == "אחר כך Bbm חוזר."
+    assert drop_false_pedal("נקודת עוגב על A.", True) == "נקודת עוגב על A."
+
+
+def test_word_forms_seen_live_at_22_30():
+    from caspian.analysis.llm_analysis import tidy_hebrew
+
+    assert tidy_hebrew("המהלכים המטועים, שהם האקורד הטוניקה.") == "המהלכים המטעים, שהם אקורד הטוניקה."
+    assert tidy_hebrew("מדיה כרומטית") == "אקורד ששורשו במרחק טרצה"
+
+
+def test_rate_limit_waits_once_then_says_busy(monkeypatch):
+    import asyncio
+
+    import pytest
+
+    from caspian.analysis import llm_analysis as L
+
+    class Limited(Exception):
+        status_code = 429
+
+    calls, slept = [], []
+
+    async def call(*a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise Limited("Rate limit reached ... Please try again in 292.5ms.")
+        return '{"sections": [], "overall_summary": "ok"}'
+
+    async def sleep(s):
+        slept.append(s)
+
+    monkeypatch.setattr(L, "get_free_llm_providers", lambda: [{"name": "groq", "api_key": "k", "model": "m", "base_url": "u"}])
+    monkeypatch.setattr(L, "_call_openai", call)
+    monkeypatch.setattr(L.asyncio, "sleep", sleep)
+    assert asyncio.run(L._generate_free("p")) == '{"sections": [], "overall_summary": "ok"}'
+    assert len(calls) == 2 and 0.29 < slept[0] < 1.0
+
+    async def always(*a, **k):
+        raise Limited("Rate limit reached ... Please try again in 40s.")
+
+    monkeypatch.setattr(L, "_call_openai", always)
+    with pytest.raises(L.LLMBusyError):
+        asyncio.run(L._generate_free("p"))

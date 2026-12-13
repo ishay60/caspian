@@ -252,3 +252,48 @@ def fix_names(text: str, names: list[str]) -> str:
 
         text = pattern.sub(repl, text)
     return text
+
+
+_MEDIANT_CLAIM = re.compile(
+    r"מדי?א?נט|מדיה\s+כרומטית|ששורש[וםה]\s+במרחק\s+טרצה|\bchromatic\s+mediants?\b",
+    re.IGNORECASE,
+)
+_PEDAL_CLAIM = re.compile(r"נקוד(?:ת|ות)\s+(?:ה)?עוגב|\bpedal(?:\s+(?:point|note|tone))?s?\b", re.IGNORECASE)
+
+
+def drop_false_mediant(text: str, mediants: set[str], chords: set[str]) -> str:
+    """Drop a sentence calling chords chromatic mediants that the analysis doesn't mark.
+
+    Live 13 Dec 2026, יושב על הגדר: Ab, the VII of Bb minor, was called a
+    chromatic mediant of F.
+    """
+
+    def keep(sentence: str) -> str:
+        if not _MEDIANT_CLAIM.search(sentence) or _NEGATION.search(sentence):
+            return sentence
+        named = {c for c in _CHORD.findall(sentence) if c in chords}
+        if not named or named & mediants:
+            return sentence
+        logger.info("Write-up sentence dropped (no chromatic mediant): %r", sentence.strip())
+        return ""
+
+    out = _SENTENCE.sub(lambda m: keep(m.group(0)), text)
+    return re.sub(r"[ \t]{2,}", " ", out).strip()
+
+
+def drop_false_pedal(text: str, has_pedal: bool) -> str:
+    """Drop sentences about a pedal point when the analysis found none.
+
+    Live 13 Dec 2026, יושב על הגדר: "נקודת עוגב על A#" under an intro of three Bbm chords.
+    """
+    if has_pedal:
+        return text
+
+    def keep(sentence: str) -> str:
+        if not _PEDAL_CLAIM.search(sentence) or _NEGATION.search(sentence):
+            return sentence
+        logger.info("Write-up sentence dropped (no pedal point): %r", sentence.strip())
+        return ""
+
+    out = _SENTENCE.sub(lambda m: keep(m.group(0)), text)
+    return re.sub(r"[ \t]{2,}", " ", out).strip()
