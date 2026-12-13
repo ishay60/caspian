@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateTempo, joinAttacks, onsetTimes, quantize, type FrameNote } from './audioExtract';
+import { backtrackStarts, estimateTempo, joinAttacks, onsetTimes, quantize, type FrameNote } from './audioExtract';
 import type { HeardNote } from './audioNotes';
 
 const h = (t: number, p = 60): HeardNote => ({ startTimeSeconds: t, durationSeconds: 0.3, pitchMidi: p, amplitude: 0.6 });
@@ -32,5 +32,22 @@ describe('joinAttacks', () => {
     const f = (s: number, d: number, p = 72): FrameNote => ({ startFrame: s, durationFrames: d, pitchMidi: p, amplitude: 0.5 });
     const out = joinAttacks([f(10, 4), f(15, 40), f(60, 4, 74)]);
     expect(out.map(x => [x.startFrame, x.durationFrames, x.pitchMidi])).toEqual([[10, 45, 72], [60, 4, 74]]);
+  });
+});
+
+describe('backtrackStarts', () => {
+  const grid = (n: number) => Array.from({ length: n }, () => new Array(88).fill(0));
+  const f = (s: number, d: number, p = 69): FrameNote => ({ startFrame: s, durationFrames: d, pitchMidi: p, amplitude: 0.5 });
+  it('moves a slow attack back to where the pitch is first heard, up to 6 frames', () => {
+    const frames = grid(60);
+    for (let t = 6; t < 40; t++) frames[t][69 - 21] = 0.8; // heard from frame 6, onset peak at 10
+    expect(backtrackStarts([f(10, 30)], frames)[0].startFrame).toBe(6);
+  });
+  it('gives a repeated note (no dip between) the lag the other notes showed', () => {
+    const frames = grid(120);
+    const notes = [f(10, 20, 60), f(40, 20, 62), f(70, 20, 64), f(90, 20, 64)];
+    for (const n of notes.slice(0, 3)) for (let t = n.startFrame - 5; t < n.startFrame + n.durationFrames; t++) frames[t][n.pitchMidi - 21] = 0.8;
+    for (let t = 90; t < 110; t++) frames[t][64 - 21] = 0.8;
+    expect(backtrackStarts(notes, frames).map(n => n.startFrame)).toEqual([5, 35, 65, 85]);
   });
 });
