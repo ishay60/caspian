@@ -65,3 +65,13 @@ def test_exact_title_first_with_ug_fuzzy_results():
     top = rank_results("i me mine", results, limit=10)
     assert [(x.artist, x.title) for x in top[:1]] == [("The Beatles", "I Me Mine")]
     assert sum(x.title == "I Me Mine" for x in top) == 1  # one best version
+
+
+def test_a_words_only_page_goes_after_equal_matches_that_have_chords():
+    """Tab4u marks a song with only its words "ללא אקורדים"; it stays in the
+    list, after the songs that match as well and have chords."""
+    words = SearchResult(source="tab4u", title="שיר א", artist="להקה", url="u1", kind="lyrics")
+    chords = SearchResult(source="tab4u", title="שיר ב", artist="להקה", url="u2")
+    assert [r.url for r in rank_results("להקה", [words, chords], limit=5)] == ["u2", "u1"]
+    # An exact title still comes first: the user asked for that song.
+    assert rank_results("שיר א", [chords, words], limit=5)[0].url == "u1"

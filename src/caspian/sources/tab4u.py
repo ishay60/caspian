@@ -104,6 +104,8 @@ def parse_search_results(html: str, page_url: str, limit: int = 10) -> list[Sear
         artist = link.select_one(".aNameI19")
         if not title or not link.get("href"):
             continue
+        # Tab4u marks a page that has only the lyrics with "ללא אקורדים".
+        no_chords = link.select_one(".noChordsWarn") is not None
         results.append(
             SearchResult(
                 source="tab4u",
@@ -112,6 +114,7 @@ def parse_search_results(html: str, page_url: str, limit: int = 10) -> list[Sear
                 artist=artist.get_text(strip=True) if artist else "Unknown",
                 url=urljoin(page_url, link["href"]),
                 has_bars=False,
+                kind="lyrics" if no_chords else "chords",
             )
         )
         if len(results) >= limit:
