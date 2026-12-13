@@ -22,7 +22,7 @@ from fastapi import HTTPException
 
 from caspian.sources.base import SearchResult, match_score, rank_results, song_query, title_guesses
 from caspian.sources.transliterate import is_latin_query, model_spellings, to_hebrew
-from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content
+from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content, read_ug_content
 from caspian.sources.tab4u import Tab4uSource
 from caspian.sources.converter import convert_raw_to_song_input, raw_to_editable_text
 from caspian.sources.sheet_scanner import scan_sheet_image, scan_result_to_input_text, SheetScanError
@@ -1255,7 +1255,7 @@ async def fetch_sheet(
         elif source_key == "ultimate_guitar" and raw.raw_text:
             # Read a cached page again with today's reader (it keeps the page text),
             # so pages cached before a reader fix (tablature, 2026-12) get it too.
-            raw.sections = parse_ug_content(raw.raw_text)
+            raw.sections = read_ug_content(raw.raw_text)
 
         # The text a user edits says only what the page says (no guessed key).
         input_text = raw_to_editable_text(raw)
