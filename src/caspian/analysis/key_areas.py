@@ -174,10 +174,12 @@ def _drop_passing_tonicizations(areas: list[KeyArea], chords: list[Chord], home:
     of the home key (Michelle's G7 → C, then B7 Am Em in E) is a
     tonicization, a passing secondary dominant, not a stay in C
     (https://en.wikipedia.org/wiki/Tonicization): drop it, so the chords keep
-    their reading in the section's key. Areas that run straight into the next
-    key (Giant Steps' D7 G | Bb7 Eb) are kept.
+    their reading in the section's key. Areas that run into the next key
+    (Giant Steps' D7 G | Bb7 Eb, or "All the Things You Are"'s G7 Cmaj7 then
+    Cm7 Fm7 Bb7 into Eb) are kept.
     """
     n = len(chords)
+    parallel = Key.from_name(home.root_name, "natural_minor" if home.mode == "major" else "major")
     kept: list[KeyArea] = []
     for idx, area in enumerate(areas):
         if area.arrival is None or (area.key.root == home.root and area.key.mode == home.mode):
@@ -187,8 +189,14 @@ def _drop_passing_tonicizations(areas: list[KeyArea], chords: list[Chord], home:
         while end + 1 <= area.end and _supports(chords[end + 1], area.key):
             end += 1
         nxt = areas[idx + 1].start if idx + 1 < len(areas) else n
-        gap = end + 1 < nxt
-        if gap and end == area.arrival:
+        after = chords[end + 1:min(end + 3, nxt)]
+        # Two home chords, or the section's last chord; fewer before the next
+        # key area means the music runs on into that key.
+        enough = len(after) == 2 or (after and nxt == n and end + 1 + len(after) == n)
+        back_home = bool(enough) and all(
+            _supports(c, home) or _supports(c, parallel) for c in after
+        )
+        if back_home and end == area.arrival:
             continue  # V7–I or ii–V–I, then straight back home
         area.end = end
         kept.append(area)
