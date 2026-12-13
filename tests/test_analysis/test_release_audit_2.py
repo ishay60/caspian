@@ -92,3 +92,14 @@ def test_two_chord_verse_takes_the_key_of_the_chorus_after_it():
     assert sections[2].key.root_name == "D" and sections[2].key.mode == "major"
     assert [c.roman_numeral for c in sections[2].chords[:2]] == ["I", "IV"]
     assert sections[3].key_change is None
+
+
+def test_related_two_of_a_secondary_dominant():
+    # Misty (Eb): Bbm7 Eb7 Abmaj7 is ii7/IV V7/IV IV.
+    chords = _section("Ebmaj7 Bbm7 Eb7 Abmaj7 Abm7 Db7 Ebmaj7", "Eb", "major")
+    bbm7 = _chord(chords, "Bbm7")
+    assert bbm7.interpretations[0].type == "related_ii"
+    assert bbm7.interpretations[0].detail.startswith("ii7/IV")
+    # Just the Way You Are (D): Am7 D7 Gmaj7.
+    chords = _section("D Bm6 Gmaj7 Gm7 D/F# Am7 D7 Gmaj7 Gm7 D/F#", "D", "major")
+    assert _chord(chords, "Am7").interpretations[0].detail.startswith("ii7/IV")

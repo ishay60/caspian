@@ -185,7 +185,38 @@ def analyze_section(section: SectionInput, key: Key) -> SectionAnalysis:
     result.line_cliches = detect_line_cliches(chords)
     result.cadences = detect_cadences(chords, key)
     _apply_key_areas(result, chords, key)
+    _mark_related_twos(result, key)
     return result
+
+
+_RELATED_TWO_QUALITIES = (ChordQuality.MINOR7, ChordQuality.MINOR, ChordQuality.HALF_DIMINISHED)
+
+
+def _mark_related_twos(result: SectionAnalysis, key: Key) -> None:
+    """Name the ii that goes with a secondary dominant (its "related ii").
+
+    Bbm7 Eb7 Abmaj7 in "Misty" (Eb) is a ii–V into IV: Bbm7 is ii7/IV, not a
+    v7 borrowed from somewhere: an "applied" ii–V that briefly tonicizes the
+    chord it leads to (https://en.wikipedia.org/wiki/Ii%E2%80%93V%E2%80%93I_progression).
+    """
+    chords = result.chords
+    for i, ca in enumerate(chords):
+        if ca.is_diatonic or ca.local_diatonic or ca.chord.quality not in _RELATED_TWO_QUALITIES:
+            continue
+        nxt = next((c for c in chords[i + 1:] if c.chord.symbol != ca.chord.symbol), None)
+        if nxt is None or not nxt.secondary_dominant or nxt.chord.root != (ca.chord.root + 5) % 12:
+            continue
+        target = nxt.secondary_dominant.split("/", 1)[1]
+        seven = "7" if ca.chord.quality == ChordQuality.MINOR7 else (
+            "ø7" if ca.chord.quality == ChordQuality.HALF_DIMINISHED else "")
+        two = f"ii{seven}/{target}"
+        # It is part of the applied ii–V, not a borrowing.
+        ca.interpretations = [it for it in ca.interpretations if it.type != "borrowed"]
+        ca.interpretations.insert(0, AnalysisInterpretation(
+            type="related_ii",
+            detail=f"{two}: with {nxt.chord.symbol} it makes a ii–V into {target}",
+            confidence=0.9,
+        ))
 
 
 def _apply_key_areas(result: SectionAnalysis, chords: list[Chord], key: Key) -> None:

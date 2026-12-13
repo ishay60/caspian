@@ -19,6 +19,7 @@ function getTypeLabel(type: string, t: Translations): string {
     secondary_dominant: t.secondary_dominant,
     tritone_substitution: t.tritone_substitution,
     backdoor_dominant: t.backdoor_dominant,
+    related_ii: t.related_ii,
     dominant: t.dominant_interp,
     chromatic_mediant: t.chromatic_mediant,
     dominant_augmented: t.dominant_augmented,

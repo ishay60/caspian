@@ -9,7 +9,8 @@ const DIM_TYPES = ['chromatic_approach_from', 'chromatic_approach_to', 'rootless
 /** Classify a chord. Order matters: the most specific reading wins. */
 export function getChordFunction(chord: ChordAnalysis): HarmonicFunction {
   if (chord.deceptive_resolution) return 'deceptive';
-  if (chord.interpretations.some(i => i.type === 'secondary_dominant')) return 'secondary_dominant';
+  // A related ii belongs to the applied ii–V, so it takes its colour.
+  if (chord.interpretations.some(i => i.type === 'secondary_dominant' || i.type === 'related_ii')) return 'secondary_dominant';
   if (chord.interpretations.some(i => DIM_TYPES.includes(i.type))) return 'diminished';
   if (chord.interpretations.some(i => i.type === 'borrowed')) return 'borrowed';
   // In a section that moves through keys, a chord in its own local key is diatonic there.
