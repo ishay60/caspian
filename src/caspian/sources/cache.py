@@ -434,8 +434,9 @@ class SearchCache:
 
     Tab4u took 7-23 s to answer a search from the live server on 13 Dec 2026
     (a fraction of a second from a home connection), so a query someone has
-    already asked is answered from here. Empty answers are not kept: the
-    site may have been down, and a song added today should show up.
+    already asked is answered from here, an empty answer too (a Latin-letter
+    query for a Hebrew song is often empty on Tab4u). A failed search is not
+    kept: the caller only stores answers the site gave.
     """
 
     def __init__(self, cache_dir: str | Path, ttl_hours: int = 24, max_entries: int = 5000):
@@ -460,8 +461,6 @@ class SearchCache:
             return None
 
     def set(self, site: str, query: str, results: list[dict]) -> None:
-        if not results:
-            return
         try:
             files = list(self.dir.glob("*.json"))
             if len(files) >= self.max_entries:

@@ -6,6 +6,8 @@ Always Late / Moshcheini / Refaeinu, the Hebrew one returns the song first.
 """
 
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -134,9 +136,54 @@ def test_a_search_is_answered_from_the_cache_the_second_time(monkeypatch):
     assert first == {**second, "query": first["query"]}
 
 
-def test_an_empty_answer_is_not_kept(monkeypatch):
-    asked = _fake_sources(monkeypatch, {})
+def test_a_failed_search_is_not_kept(monkeypatch):
+    asked = []
+
+    class Failing:
+        def __init__(self):
+            self.client = self
+
+        async def aclose(self):
+            pass
+
+        async def search(self, text, limit=10):
+            asked.append(text)
+            raise RuntimeError("site down")
+
+    monkeypatch.setattr(api, "Tab4uSource", Failing)
     client = TestClient(api.app)
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
     assert asked == ["שיר חדש", "שיר חדש"]
+
+
+def test_a_loose_match_still_tries_the_hebrew_spelling(monkeypatch):
+    # Live 13 Dec 2026: Tab4u answered "ahava rishona" with אהבה ממבט ראשון
+    # (a loose match), so אהבה ראשונה was never searched for. The rules spell
+    # it אהבה רישונה, which tab4u.com doesn't find (checked that day); the
+    # model's spelling does.
+    asked = _fake_sources(monkeypatch, {
+        "ahava rishona": [r("tab4u", "אהבה ממבט ראשון", "אריק איינשטיין")],
+        "אהבה ראשונה": [r("tab4u", "אהבה ראשונה", "נדב חנציס"), r("tab4u", "אהבה ממבט ראשון", "אריק איינשטיין")],
+        "אהבה רישונה": [r("tab4u", "אהבה ממבט ראשון", "אריק איינשטיין")],
+    })
+
+    async def spelled(text):
+        return "אהבה ראשונה"
+
+    monkeypatch.setattr(api, "model_spelling", spelled)
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "ahava rishona", "source": "tab4u"}).json()
+    assert sorted(asked) == sorted(["ahava rishona", "אהבה ראשונה", "אהבה רישונה"])
+    titles = [x["title"] for x in body["results"]]
+    assert titles[0] == "אהבה ראשונה"
+    assert titles.count("אהבה ממבט ראשון") == 1  # found by every spelling, listed once
+    assert body["results"][1]["versions"] == []
+
+
+def test_without_a_model_the_rules_spell_it(monkeypatch):
+    from caspian.sources import transliterate
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    transliterate._spelled.clear()
+    assert asyncio.run(transliterate.model_spelling("ahava rishona")) is None
