@@ -12,7 +12,8 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.input import Bar, ChordLyricsLine, SectionInput, SongInput
 from caspian.models.key import Key
 from caspian.parsing.chord_parser import parse_chord
-from caspian.analysis.key_detector import detect_key, detect_section_key
+from caspian.analysis.key_detector import detect_key, detect_section_key, score_keys
+from caspian.analysis.key_split import line_openings, transposed_repeat_key
 from caspian.analysis.line_cliche import detect_line_cliches
 from caspian.analysis.harmonic_function import detect_cadences, harmonic_function
 from caspian.analysis.chromatic_mediant import chromatic_mediant_interpretation
@@ -62,9 +63,12 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
     analyzed_sections: list[SectionAnalysis] = []
     prev_key = key
     prev_chords: list[Chord] = []
+    sung: list[tuple[str, Chord, Key]] = []   # lines analysed so far, for repeats
     for section in song_input.sections:
         chords = _section_chords(section)
         section_key = detect_section_key(chords, key) if chords else prev_key
+        section_key = _repeat_key(section, chords, section_key, sung)
+        sung.extend((w, c, section_key) for w, c in line_openings(section))
         section_analysis = analyze_section(section, section_key)
         if chords and not _same_key(section_key, prev_key):
             section_analysis.key_change = describe_key_change(
@@ -80,6 +84,33 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
         key=key,
         sections=analyzed_sections,
     )
+
+
+# A key change shown by a repeated line wins over the chord count when the
+# chords leave the two keys this close (the bar a section's own key must
+# clear to count as a key change at all).
+_REPEAT_KEY_MARGIN = 2.0
+
+
+def _repeat_key(section: SectionInput, chords: list[Chord], found: Key, sung) -> Key:
+    """The section's key, corrected when it sings an earlier line in another key.
+
+    Chords alone can leave a passage between close keys (Bb minor, Ab major
+    and Db major share six notes); a line of the song coming back on the same
+    chord moved up a half step settles it.
+    """
+    if len(chords) < 4 or not sung:
+        return found
+    moved = transposed_repeat_key(section, sung)
+    if moved is None or _same_key(moved, found):
+        return found
+    scores = score_keys(chords)
+    mode = moved.mode if moved.mode in ("major", "natural_minor") else None
+    if mode is None:
+        return found
+    if max(scores.values()) - scores[(moved.root, mode)] > _REPEAT_KEY_MARGIN:
+        return found
+    return moved
 
 
 def _section_chords(section: SectionInput) -> list[Chord]:

@@ -16,6 +16,7 @@ import { BottomSheet } from './BottomSheet';
 import { TabNotes } from './TabNotes';
 import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
+import { ColourKey } from './ColourKey';
 import { usePopover } from '../lib/usePopover';
 import { analyzeSectionChords } from '../api';
 import { harmonicFunctions, getChordFunction, countFunctions, FUNCTION_VAR } from '../lib/chordColor';
@@ -142,6 +143,17 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const [showFretboard, setShowFretboard] = useState(false);
   const [viewMode, setViewMode] = useState<'play' | 'standard'>('play');
   const playText = usePlayTextScale();
+  // Height of the sticky colour key, so the inspector sticks just below it.
+  const colourKeyRef = useRef<HTMLDivElement>(null);
+  const [colourKeyHeight, setColourKeyHeight] = useState(0);
+  useEffect(() => {
+    const el = colourKeyRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setColourKeyHeight(el.offsetHeight));
+    ro.observe(el);
+    setColourKeyHeight(el.offsetHeight);
+    return () => ro.disconnect();
+  });
   const [selection, setSelection] = useState<Selection>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -525,7 +537,15 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
           {/* Inspector: one place for the selected chord (desktop) */}
           {isWide && (
             <aside aria-label={selectedChord ? selectedChord.symbol : t.inspectorEmpty} className="pt-8">
-              <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pb-8 pe-1">
+              {/* The colour key sticks on its own, so it stays in view even where
+                  the inspector below runs out of room at the end of the song. */}
+              <div ref={colourKeyRef} className="sticky top-20 z-10 pb-4" style={{ backgroundColor: 'var(--color-bg)' }}>
+                <ColourKey counts={counts} active={selectedChord ? getChordFunction(selectedChord) : null} />
+              </div>
+              <div
+                className="sticky overflow-y-auto pb-8 pe-1"
+                style={{ top: `calc(5rem + ${colourKeyHeight}px)`, maxHeight: `calc(100vh - 6rem - ${colourKeyHeight}px)` }}
+              >
                 {inspector}
               </div>
             </aside>
