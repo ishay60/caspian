@@ -171,4 +171,13 @@ def detect_section_key(chords: list[Chord], home: Key) -> Key:
     home_fit = sum(1 for c in chords if _fits(c, home)) / n
     if best_fit - home_fit < _SECTION_FIT_GAIN:
         return home
+    # A section that comes home to the tonic through chords borrowed from the
+    # parallel key is mixture, not a new key: the
+    # bridge of "Every Breath You Take" (G) is Eb F Eb F Eb G, bVI–bVII–I
+    # from G minor, not a move to Eb
+    # (https://en.wikipedia.org/wiki/Borrowed_chord).
+    parallel = Key.from_name(home.root_name, "natural_minor" if home_mode == "major" else "major")
+    if chords[-1].root == home.root and \
+            sum(1 for c in chords if _fits(c, parallel) or _fits(c, home)) / n >= best_fit:
+        return home
     return best

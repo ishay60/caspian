@@ -103,3 +103,15 @@ def test_related_two_of_a_secondary_dominant():
     # Just the Way You Are (D): Am7 D7 Gmaj7.
     chords = _section("D Bm6 Gmaj7 Gm7 D/F# Am7 D7 Gmaj7 Gm7 D/F#", "D", "major")
     assert _chord(chords, "Am7").interpretations[0].detail.startswith("ii7/IV")
+
+
+def test_parallel_minor_bridge_is_mixture_not_a_key_change():
+    # Every Breath You Take (UG, G shapes): bridge Eb F Eb F Eb G is bVI-bVII-I.
+    song = SongInput(title="t", artist="a", key="", key_mode="", sections=[
+        SectionInput(name="Verse", chords=[ChordInput(symbol=c) for c in "G Em C D G G Em C D G".split()]),
+        SectionInput(name="Chorus", chords=[ChordInput(symbol=c) for c in "C G A7 D G Em C D G".split()]),
+        SectionInput(name="Bridge", chords=[ChordInput(symbol=c) for c in "Eb F Eb F Eb G".split()]),
+    ])
+    bridge = analyze_song(song).sections[2]
+    assert bridge.key.root_name == "G" and bridge.key_change is None
+    assert [c.roman_numeral for c in bridge.chords[:2]] == ["bVI", "bVII"]
