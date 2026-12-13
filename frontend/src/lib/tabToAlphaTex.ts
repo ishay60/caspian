@@ -2,59 +2,72 @@
  * A pasted tab as alphaTex, the text format alphaTab renders and plays
  * (https://alphatab.net/docs/alphatex/introduction).
  *
- * A text tab has the notes but almost never the rhythm. Its spacing is a rough
- * guide to which notes are long and which are short
- * (https://www.oocities.org/yesmusic/whatistab.htm), so each note starts where
- * its column sits in the bar (event.position, 0 to 1), on a 16th-note grid of
- * a 4/4 bar, and lasts until the next one. Without positions, or when the
- * spacing can't be fitted to the grid, the bar's columns share it evenly
- * ("practice timing"). Either way it is a way to hear the notes, not the
- * song's real rhythm.
+ * A text tab has the notes but not the rhythm. Guessing the rhythm from the
+ * spacing was tried against 48,000 Guitar Pro songs and still sounded wrong
+ * by ear (2026-12-13), so the notes play on a steady pulse instead: one
+ * column per beat, each bar as long as its columns. It says "no rhythm"
+ * rather than play a wrong one; a Guitar Pro file plays its real rhythm.
  */
 
 import type { TabStaff } from '../types';
 
-const SLOTS = [1, 2, 4, 8, 16];
-const GRID = 16; // 16th notes in a 4/4 bar
+const MAX_BEATS = 16; // alphaTab refuses very long bars (40 beats fails), so a long one is split
+
+/** A bar of one beat per column, its time signature fitted to them. */
+function pulseBarTex(columns: string[]): string {
+  if (columns.length === 0) return '\\ts (4 4) r.1';
+  const bars: string[] = [];
+  for (let i = 0; i < columns.length; i += MAX_BEATS) {
+    const part = columns.slice(i, i + MAX_BEATS);
+    bars.push(`\\ts (${part.length} 4) ${part.map(c => `${c}.4`).join(' ')}`);
+  }
+  return bars.join(' | ');
+}
 
 /** A length in 16ths as alphaTex durations, longest first (5 = a quarter and a 16th). */
 function pieces(len: number): number[] {
   const out: number[] = [];
-  for (const p of [16, 8, 4, 2, 1]) while (len >= p) { out.push(GRID / p); len -= p; }
+  for (const p of [16, 8, 4, 2, 1]) while (len >= p) { out.push(16 / p); len -= p; }
   return out;
 }
 
-/** Where each column starts on the 16th grid, or null if they can't all fit in order. */
-function gridSlots(positions: number[]): number[] | null {
-  const slots: number[] = [];
-  for (const pos of positions) {
-    let slot = Math.min(GRID - 1, Math.max(0, Math.round(pos * GRID)));
-    const prev = slots[slots.length - 1];
-    if (prev !== undefined && slot <= prev) slot = prev + 1;
-    if (slot >= GRID) return null;
-    slots.push(slot);
-  }
-  return slots;
-}
+const MAX_SIXTEENTHS = 32;
 
-/** Each column at its place in the bar, lasting until the next one; the gaps rest. */
-function spacedBarTex(columns: string[], positions: number[]): string | null {
-  const slots = gridSlots(positions);
-  if (!slots) return null;
-  const beats: string[] = pieces(slots[0]).map(d => `r.${d}`);
-  slots.forEach((slot, i) => {
-    const [first, ...rest] = pieces((slots[i + 1] ?? GRID) - slot);
-    beats.push(`${columns[i]}.${first}`, ...rest.map(d => `r.${d}`));
+/** A bar played with the lengths someone tapped: each column then rests out its length. */
+function tappedBarTex(columns: string[], lengths: number[]): string {
+  if (columns.length === 0) return '\\ts (4 4) r.1';
+  const bars: string[] = [];
+  let beats: string[] = [];
+  let total = 0;
+  const flush = () => { if (beats.length) bars.push(`\\ts (${total} 16) ${beats.join(' ')}`); beats = []; total = 0; };
+  columns.forEach((c, i) => {
+    const len = lengths[i];
+    if (total + len > MAX_SIXTEENTHS) flush();
+    const [first, ...rest] = pieces(len);
+    beats.push(`${c}.${first}`, ...rest.map(d => `r.${d}`));
+    total += len;
   });
-  return beats.join(' ');
+  flush();
+  return bars.join(' | ');
 }
 
-function evenBarTex(columns: string[]): string {
-  if (columns.length === 0) return ':1 r';
-  const slots = SLOTS.find(s => s >= columns.length) ?? 16;
-  const beats = columns.slice(0, slots);
-  while (beats.length < slots) beats.push('r');
-  return `:${slots} ${beats.join(' ')}`;
+/**
+ * Tap times (ms, one per column) as lengths in 16ths, and the tempo that keeps
+ * them as tapped: the middle gap is a quarter note, every gap rounds to the
+ * nearest 16th of it (1 to 16), and the last note lasts as long as the middle gap.
+ */
+export function tapRhythm(times: number[]): { lengths: number[]; bpm: number } {
+  const gaps = times.slice(1).map((t, i) => t - times[i]).filter(g => g > 0);
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const quarter = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 500;
+  const lengths = gaps.map(g => Math.min(16, Math.max(1, Math.round((g / quarter) * 4))));
+  while (lengths.length < times.length) lengths.push(4);
+  return { lengths, bpm: Math.min(300, Math.max(30, 60000 / quarter)) };
+}
+
+/** How many columns a tab has as written (repeats not counted): one tap each. */
+export function columnCount(tabs: TabStaff[]): number {
+  return tabs.reduce((n, staff) => n + staff.events.filter(ev => ev.bar < Math.max(staff.bars, 1) && columnTex(ev.frets)).length, 0);
 }
 
 function columnTex(frets: string[]): string | null {
@@ -67,24 +80,23 @@ function columnTex(frets: string[]): string | null {
   return notes.length === 1 ? notes[0] : `(${notes.join(' ')})`;
 }
 
-export function tabToAlphaTex(tabs: TabStaff[], bpm = 90): string {
+/** `lengths`: tapped lengths in 16ths, one per column as written (see tapRhythm); without them, one beat each. */
+export function tabToAlphaTex(tabs: TabStaff[], bpm = 90, lengths?: number[]): string {
+  let at = 0;
   const tuning = tabs[0]?.tuning ?? ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'];
   const bars: string[] = [];
   for (const staff of tabs) {
     const n = Math.max(staff.bars, 1);
     const byBar: string[][] = Array.from({ length: n }, () => []);
-    const posByBar: number[][] = Array.from({ length: n }, () => []);
     for (const ev of staff.events) {
       const col = columnTex(ev.frets);
-      if (col && ev.bar < byBar.length) {
-        byBar[ev.bar].push(col);
-        posByBar[ev.bar].push(ev.position ?? NaN);
-      }
+      if (col && ev.bar < byBar.length) byBar[ev.bar].push(col);
     }
-    const staffBars = byBar.map((cols, b) => {
-      const pos = posByBar[b];
-      const spaced = cols.length > 0 && pos.every(Number.isFinite) && (cols.length === 1 || pos.some(p => p !== pos[0]));
-      return (spaced && spacedBarTex(cols, pos)) || evenBarTex(cols);
+    const staffBars = byBar.map(cols => {
+      if (!lengths) return pulseBarTex(cols);
+      const mine = lengths.slice(at, at + cols.length);
+      at += cols.length;
+      return tappedBarTex(cols, mine);
     });
     for (let r = 0; r < Math.max(staff.repeat, 1); r++) bars.push(...staffBars);
   }
@@ -93,7 +105,6 @@ export function tabToAlphaTex(tabs: TabStaff[], bpm = 90): string {
     '\\track "Guitar"',
     '\\staff {tabs}',
     `\\tuning (${tuning.join(' ')})`,
-    '\\ts (4 4)',
     bars.join(' | '),
   ].join('\n');
 }
