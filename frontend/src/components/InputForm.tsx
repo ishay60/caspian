@@ -169,7 +169,7 @@ export function InputForm({ onAnalyze, loading, text, onTextChange: setText, ext
 
       {emptyHint && (
         <p role="alert" className="text-sm" style={{ color: 'var(--color-diminished)' }}>
-          Paste a chord sheet above first.
+          {t.pasteFirst}
         </p>
       )}
 
