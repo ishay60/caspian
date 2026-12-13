@@ -169,7 +169,25 @@ def stated_key_is_plausible(
     stated_at = (stated.root % 12, mode)
     if scores[best] - scores.get(stated_at, 0.0) >= _STATED_KEY_GAP:
         return False
+    if _tonic_is_power(chords, stated_at[0]) and _mode_by_fit(chords, scores, stated_at) != stated_at:
+        # A key that power chords never show the third of: UG's "E" for Iron
+        # Man, whose E is always E5 and whose chords fit E minor (B5 D5 E5 G5).
+        return False
     return not _relative_rules_instead(chords, stated_at, best, section_ends or [])
+
+
+def _tonic_is_power(chords: list[Chord], pitch: int) -> bool:
+    """Whether chords on this root are mostly power chords (no third).
+
+    Then neither the stated key nor the chords on the tonic say major or
+    minor, and the scale the other chords fit decides. Where the tonic chord
+    shows its third (Michelle's E, with many borrowed minor chords), the
+    stated mode stands.
+    """
+    on_root = [c for c in chords if c.root % 12 == pitch]
+    if not on_root:
+        return False
+    return sum(1 for c in on_root if c.is_power) * 3 >= len(on_root) * 2
 
 
 def _relative_rules_instead(
