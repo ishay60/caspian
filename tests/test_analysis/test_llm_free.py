@@ -43,7 +43,7 @@ class TestCompactPrompt:
         digest = compact_analysis(analyze("yom_shishi.txt"))
         verses = [s for s in digest["sections"] if s["name"] == "verse"]
         assert "chords" in verses[0]
-        assert any(s.get("same_as") for s in digest["sections"])
+        assert any(s.get("repeats") for s in digest["sections"])
 
     def test_chord_carries_roman_and_borrowing(self):
         chord = {
@@ -55,12 +55,75 @@ class TestCompactPrompt:
         assert digest["sections"][0]["chords"] == ["Gm7b5=#viø7 (Borrowed from Bb Melodic Minor)"]
 
     def test_drops_repeated_progressions_keeps_pedal_points(self):
-        section = {"name": "v", "chords": [], "patterns": [
+        section = {"name": "v", "chords": [{"symbol": "A", "roman_numeral": "I"}], "patterns": [
             {"type": "repeated_progression", "detail": "Repeated: Am → D"},
-            {"type": "pedal_point", "detail": "Pedal A"},
+            {"type": "pedal_point", "detail": "Pedal on C (positions 17-19)"},
         ]}
         digest = compact_analysis({"sections": [section]})
-        assert digest["sections"][0]["patterns"] == ["Pedal A"]
+        # Chord positions meant nothing to readers when the model repeated them.
+        assert digest["sections"][0]["patterns"] == ["Pedal on C"]
+
+
+class TestWriteUpWording:
+    """Thread 2026-12-13: Groq's write-up leaked field names, called D/F#→Em7 a
+    deceptive cadence and named chromatic mediants without their pair."""
+
+    def test_unnamed_and_empty_sections(self):
+        a = {"title": "אהבתיה", "artist": "שלמה ארצי", "sections": [
+            {"name": "פזמון", "chords": [{"symbol": "G", "roman_numeral": "I"}]},
+            {"name": "", "chords": []},
+            {"name": "", "chords": [{"symbol": "C", "roman_numeral": "IV"}]},
+            {"name": "", "chords": [{"symbol": "G", "roman_numeral": "I"}]},
+        ]}
+        sections = compact_analysis(a)["sections"]
+        assert [s["name"] for s in sections] == ["פזמון", "קטע 3", "קטע 4"]
+        assert sections[2]["repeats"] == "פזמון"
+        assert "same_as" not in build_user_prompt(a)
+
+    def test_english_unnamed_section(self):
+        a = {"title": "Let It Be", "sections": [{"name": "", "chords": [{"symbol": "C"}]}]}
+        assert compact_analysis(a)["sections"][0]["name"] == "Section 1"
+
+    def test_inverted_dominant_is_not_deceptive(self):
+        d_over_f_sharp = {
+            "symbol": "D/F#", "roman_numeral": "V", "is_diatonic": True, "is_inverted": True,
+            "deceptive_resolution": "Deceptive: D/F# expected → G, got → Em7",
+        }
+        b7 = {
+            "symbol": "B7", "roman_numeral": "III7", "is_diatonic": True, "is_inverted": False,
+            "secondary_dominant": "V7/vi",
+            "deceptive_resolution": "Deceptive: B7 expected → E, got → Cadd9",
+        }
+        chords = compact_analysis({"sections": [{"name": "v", "chords": [d_over_f_sharp, b7]}]})[
+            "sections"][0]["chords"]
+        assert chords[0] == "D/F#=V"
+        assert "Deceptive" in chords[1]
+
+    def test_chromatic_mediant_names_its_pair(self):
+        g = {"symbol": "G", "roman_numeral": "VII", "is_diatonic": True, "interpretations": [
+            {"type": "chromatic_mediant", "detail": "Chromatic mediant of E7: roots a minor third apart, sharing only B"},
+        ]}
+        chords = compact_analysis({"sections": [{"name": "v", "chords": [g]}]})["sections"][0]["chords"]
+        assert chords == ["G=VII (chromatic mediant of E7)"]
+
+    def test_descending_run_spelled_with_flats(self):
+        section = {"name": "v", "chords": [{"symbol": "C"}], "chromatic_runs": [
+            {"direction": "descending", "notes": ["A#", "A", "G#", "G"]},
+            {"direction": "ascending", "notes": ["D", "Eb"]},
+        ]}
+        runs = compact_analysis({"sections": [section]})["sections"][0]["chromatic_bass_runs"]
+        assert runs == ["descending Bb-A-Ab-G", "ascending D-D#"]
+
+    def test_run_keeps_notes_of_the_key(self):
+        g_major = {"scale_pitches": [7, 9, 11, 0, 2, 4, 6]}
+        section = {"name": "v", "key": g_major, "chords": [{"symbol": "G"}],
+                   "chromatic_runs": [{"direction": "descending", "notes": ["G", "F#"]}]}
+        runs = compact_analysis({"sections": [section]})["sections"][0]["chromatic_bass_runs"]
+        assert runs == ["descending G-F#"]
+
+    def test_prompt_asks_for_hebrew_terms(self):
+        assert "קדנצה מדומה" in llm_analysis.SYSTEM_PROMPT
+        assert "נקודת עוגב" in llm_analysis.SYSTEM_PROMPT
 
 
 class TestFreeProviders:

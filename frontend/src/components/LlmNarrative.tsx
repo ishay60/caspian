@@ -17,7 +17,7 @@ export function LlmNarrative({ result }: Props) {
       <h3 className="text-lg font-bold" style={{ fontFamily: 'var(--font-display)', letterSpacing: '-0.02em' }}>Harmonic Narrative</h3>
 
       {result.overall_summary && (
-        <div dir="rtl" style={{ whiteSpace: 'pre-wrap' }}>
+        <div dir="auto" style={{ whiteSpace: 'pre-wrap' }}>
           {result.overall_summary}
         </div>
       )}
@@ -26,10 +26,10 @@ export function LlmNarrative({ result }: Props) {
         <div className="space-y-3 mt-4">
           {result.sections.map((section, i) => (
             <div key={i}>
-              <h4 className="font-semibold" dir="rtl">
+              <h4 className="font-semibold" dir="auto">
                 {section.name}
               </h4>
-              <p dir="rtl" style={{ whiteSpace: 'pre-wrap', color: 'var(--color-neutral)' }}>
+              <p dir="auto" style={{ whiteSpace: 'pre-wrap', color: 'var(--color-neutral)' }}>
                 {section.narrative}
               </p>
             </div>
