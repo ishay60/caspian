@@ -206,3 +206,24 @@ def test_a_stated_key_that_fits_is_kept(tmp_path):
          patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(return_value=sheet)):
         r = _get(TestClient(api.app))
     assert r.json()["analysis"]["key"]["root_name"] == "C"
+
+
+def test_a_cached_page_gets_the_chords_ugs_tagger_missed(tmp_path):
+    """Desafinado (UG 33755) was cached before the fix; reading it again kept 4 rows."""
+    from caspian.sources.ultimate_guitar import parse_ug_content
+    content = (
+        "[ch]D7M/F#[/ch]                  E7/9\nwords of the first line here\n"
+        "Em7/9              Fo       [ch]F#m7/5b[/ch]   [ch]F#m6[/ch]\nwords of the second line here\n"
+        "B7/9       Em7/9 F#7/5+  Bm7/9   G#m7/5b\nwords of the third line here\n"
+        "  [ch]Em7[/ch]    [ch]Cm6[/ch]    [ch]Bm6[/ch]  G/A A7/9b  [ch]D6/9[/ch]\nwords of the fourth line here\n"
+    )
+    cache = DiskCache(tmp_path)
+    cache.set(UG_URL, "ultimate_guitar",
+              RawChordSheet(title="Y", artist="X", source_url=UG_URL,
+                            sections=parse_ug_content(content), raw_text=content))
+    with patch.object(api, "cache", cache), \
+         patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(side_effect=_blocked())):
+        body = _get(TestClient(api.app)).json()
+    symbols = [c["symbol"] for s in body["analysis"]["sections"] for c in s["chords"]]
+    assert symbols[:2] == ["D7M/F#", "E7/9"]
+    assert len(symbols) == 17
