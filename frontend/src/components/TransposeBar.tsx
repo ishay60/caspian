@@ -10,10 +10,14 @@ interface Props {
   onTranspose: (semitones: number) => void;
   /** The capo fret the fetched sheet is written for. */
   sheetCapo?: number;
+  /** The capo in use after the smart-capo suggestion was applied (shown instead of the computed one). */
+  capoOverride?: number;
+  /** Back to the song as it came (key and capo). */
+  onReset?: () => void;
 }
 
 /** Compact transpose control: half-step down/up, jump to any key, reset, capo hint. */
-export function TransposeBar({ currentKey, onTranspose, sheetCapo = 0 }: Props) {
+export function TransposeBar({ currentKey, onTranspose, sheetCapo = 0, capoOverride, onReset }: Props) {
   const { t } = useSettings();
   const [originalRoot] = useState(currentKey.root);
 
@@ -70,7 +74,7 @@ export function TransposeBar({ currentKey, onTranspose, sheetCapo = 0 }: Props) 
         <button
           type="button"
           className="ui-btn ui-btn-quiet"
-          onClick={() => toPitch(originalRoot)}
+          onClick={() => (onReset ? onReset() : toPitch(originalRoot))}
           title={`${t.reset} (${keyRootName(originalRoot, currentKey.mode)})`}
         >
           <RotateCcw size={14} aria-hidden />
@@ -78,7 +82,9 @@ export function TransposeBar({ currentKey, onTranspose, sheetCapo = 0 }: Props) 
         </button>
       )}
       <span className="text-sm tabular" style={{ color: 'var(--color-neutral)' }}>
-        {changed
+        {capoOverride !== undefined
+          ? (capoOverride > 0 ? `${t.capoFret} ${capoOverride}` : t.noCap)
+          : changed
           ? (capo > 0 ? `${t.capoFret} ${capo}` : t.noCap)
           : (sheetCapo > 0 ? `${t.capoFret} ${sheetCapo}` : t.noCap)}
       </span>
