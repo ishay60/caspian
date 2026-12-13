@@ -1007,6 +1007,11 @@ async def uberchord_proxy(chord_name: str):
 # --- Search & Fetch endpoints ---
 
 
+# Longest wait for Tab4u when the query is in English letters (seconds).
+# Hebrew queries took 0.6-0.9 s live; a stuck Tab4u search took 19.6 s.
+LATIN_TAB4U_TIMEOUT = 4.0
+
+
 @app.get("/api/search-songs", response_model=SearchSongsResponse)
 async def search_songs(
     q: str = Query(..., description="Search query", min_length=1),
@@ -1023,14 +1028,19 @@ async def search_songs(
     def note(name: str, started: float) -> None:
         waited[name] = max(waited.get(name, 0.0), time.monotonic() - started)
 
-    async def from_site(site: str, make, text: str, n: int) -> list[SearchResult]:
+    async def from_site(site: str, make, text: str, n: int,
+                        timeout: float | None = None) -> list[SearchResult]:
         kept = search_cache.get(site, f"{n}:{text}")
         if kept is not None:
             return [SearchResult(**r) for r in kept]
         src = make()
         started = time.monotonic()
         try:
-            found = await src.search(text, limit=n)
+            found = await asyncio.wait_for(src.search(text, limit=n), timeout)
+        except asyncio.TimeoutError:
+            # Not cached: the next search asks the site again.
+            logger.warning(f"{site} search gave up after {timeout}s: {text!r}")
+            return []
         except Exception as e:
             logger.warning(f"{site} search failed: {e}")
             return []
@@ -1040,6 +1050,12 @@ async def search_songs(
         search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
         return found
 
+    # A query typed in English letters is mostly answered by UG; Tab4u is asked
+    # too in case it is a Hebrew title, but it must not hold the answer back:
+    # "so what miles davis" waited 19.6 s for Tab4u while UG took 0.23 s (live,
+    # 13 Dec 2026). Hebrew queries need Tab4u, so they still wait for it.
+    tab4u_timeout = LATIN_TAB4U_TIMEOUT if is_latin_query(q) and source == "all" else None
+
     async def ask(text: str, tab4u: bool = True) -> list[SearchResult]:
         # Both sites at once: one after the other, a search waited for UG and
         # then for Tab4u (seconds from Fly), every time.
@@ -1048,7 +1064,7 @@ async def search_songs(
             # Ask for every version: the ranking below picks the best and keeps the rest.
             jobs.append(from_site("ug", UltimateGuitarSource, text, 50))
         if source in ["all", "tab4u"] and tab4u:
-            jobs.append(from_site("tab4u", Tab4uSource, text, limit))
+            jobs.append(from_site("tab4u", Tab4uSource, text, limit, tab4u_timeout))
         return [r for found in await asyncio.gather(*jobs) for r in found]
 
     async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:
@@ -1056,13 +1072,18 @@ async def search_songs(
         # The letter-by-letter spelling needs no model: search it while the model thinks.
         plain = to_hebrew(wanted)
         plain_search = asyncio.ensure_future(ask(plain)) if plain else None
-        started = time.monotonic()
-        guessed = await model_spellings(wanted)
-        note("spelling", started)
-        spellings = [s for s in dict.fromkeys([*guessed, plain]) if s]
-        answers = await asyncio.gather(*(ask(s) for s in spellings if s != plain))
-        if plain_search is not None:
-            answers.append(await plain_search)
+        try:
+            started = time.monotonic()
+            guessed = await model_spellings(wanted)
+            note("spelling", started)
+            spellings = [s for s in dict.fromkeys([*guessed, plain]) if s]
+            answers = await asyncio.gather(*(ask(s) for s in spellings if s != plain))
+            if plain_search is not None:
+                answers.append(await plain_search)
+        except asyncio.CancelledError:
+            if plain_search is not None:
+                plain_search.cancel()
+            raise
         return spellings, [r for a in answers for r in a]
 
     try:
@@ -1074,8 +1095,13 @@ async def search_songs(
             # Tab4u search takes seconds from Fly, and used only when no title
             # is what was typed: "ahava rishona" matched אהבה ממבט ראשון
             # loosely and missed אהבה ראשונה (live, 13 Dec 2026).
-            results, (spellings, hebrew) = await asyncio.gather(ask(q), hebrew_spellings(q))
-            if not any(match_score(q, r) == 2 for r in results):
+            hebrew_search = asyncio.ensure_future(hebrew_spellings(q))
+            results = await ask(q)
+            if any(match_score(q, r) == 2 for r in results):
+                # The typed title was found: don't wait for the Hebrew spellings.
+                hebrew_search.cancel()
+            else:
+                spellings, hebrew = await hebrew_search
                 searched_as = spellings
                 results.extend(hebrew)
                 # Two spellings can find the same page: keep it once.
