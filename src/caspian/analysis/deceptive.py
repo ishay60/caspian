@@ -63,6 +63,12 @@ def detect_deceptive_resolution(
     step = (next_chord.root - chord.root) % 12
     if step not in (1, 2, 10):
         return None
+    # A dominant seventh a whole step below a major chord is the backdoor
+    # dominant: bVII7 -> I (Db7 -> Ebmaj7 in "Misty", Ab7 -> Bbmaj7 in "Stella
+    # by Starlight"). It resolves home through the back door, it doesn't dodge
+    # (https://en.wikipedia.org/wiki/Backdoor_progression).
+    if is_backdoor_resolution(chord, next_chord):
+        return None
     # V → IV with a major IV is the blues turnaround (E7 → D7 in A) and the
     # rock "backwards" move (D → C in G), not a resolution that was dodged.
     # V → iv in a minor key (E → Dm in A minor) still reads as one.
@@ -73,6 +79,21 @@ def detect_deceptive_resolution(
     return (
         f"Deceptive: {chord.symbol} expected → {expected_name}, "
         f"got → {next_chord.symbol}"
+    )
+
+
+_MAJOR_TONIC_FAMILY = frozenset({
+    ChordQuality.MAJOR, ChordQuality.MAJOR7, ChordQuality.MAJOR6,
+})
+
+
+def is_backdoor_resolution(chord: Chord, next_chord: Chord | None) -> bool:
+    """A dominant seventh moving up a whole step to a major chord: bVII7 -> I."""
+    return (
+        next_chord is not None
+        and chord.quality == ChordQuality.DOMINANT7
+        and (next_chord.root - chord.root) % 12 == 2
+        and next_chord.quality in _MAJOR_TONIC_FAMILY
     )
 
 

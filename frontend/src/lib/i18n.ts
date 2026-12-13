@@ -151,6 +151,14 @@ const en = {
   yourPick: 'Your pick',
   resetPick: 'Reset',
   secondary_dominant: 'Secondary dominant',
+  tritone_substitution: 'Tritone substitute',
+  backdoor_dominant: 'Backdoor dominant',
+  dominant_interp: 'Dominant',
+  chromatic_mediant: 'Chromatic mediant',
+  dominant_augmented: 'Augmented dominant',
+  secondary_dominant_aug: 'Augmented secondary dominant',
+  common_tone_aug: 'Common-tone augmented',
+  chromatic_approach: 'Chromatic approach',
 
   // Bass line
   bassLine: 'Bass line',
@@ -383,6 +391,14 @@ const he: Translations = {
   yourPick: 'הבחירה שלך',
   resetPick: 'איפוס',
   secondary_dominant: 'דומיננטה משנית',
+  tritone_substitution: 'תחליף טריטון',
+  backdoor_dominant: 'דומיננטת דלת אחורית',
+  dominant_interp: 'דומיננטה',
+  chromatic_mediant: 'מדיאנטה כרומטית',
+  dominant_augmented: 'דומיננטה מוגדלת',
+  secondary_dominant_aug: 'דומיננטה משנית מוגדלת',
+  common_tone_aug: 'מוגדל צליל משותף',
+  chromatic_approach: 'גישה כרומטית',
 
   // Bass line
   bassLine: 'קו בס',

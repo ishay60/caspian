@@ -28,7 +28,7 @@ from caspian.analysis.borrowed_chords import (
 )
 from caspian.analysis.augmented import analyze_augmented
 from caspian.analysis.diminished import analyze_diminished
-from caspian.analysis.deceptive import detect_deceptive_resolution
+from caspian.analysis.deceptive import detect_deceptive_resolution, is_backdoor_resolution
 from caspian.analysis.bass_line import extract_bass_line, detect_chromatic_runs
 from caspian.analysis.patterns import detect_patterns
 from caspian.theory.scales import is_diatonic
@@ -505,6 +505,23 @@ def _analyze_chord(
             detail=(
                 f"Tritone substitute for {spell((chord.root + 6) % 12)}7: it slides down a half step "
                 f"to {target} instead of {spell((chord.root + 6) % 12)}7 falling a fifth to {target}"
+            ),
+            confidence=0.85,
+        ))
+
+    # Backdoor dominant: bVII7 -> I, the dominant borrowed from the parallel
+    # minor that reaches the tonic from a whole step below
+    # (https://en.wikipedia.org/wiki/Backdoor_progression).
+    if (
+        not analysis.is_diatonic and sec_dom is None and not tritone_sub
+        and is_backdoor_resolution(chord, moves_to)
+    ):
+        spell = lambda p: note_name_in_key(p, key.scale_pitches, key.mode, key_root_name=key.root_name)
+        analysis.interpretations.append(AnalysisInterpretation(
+            type="backdoor_dominant",
+            detail=(
+                f"Backdoor dominant: bVII7 of {spell(moves_to.root)}, resolving up a whole step "
+                f"instead of {spell((moves_to.root + 7) % 12)}7 falling a fifth"
             ),
             confidence=0.85,
         ))

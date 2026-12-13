@@ -17,6 +17,14 @@ function getTypeLabel(type: string, t: Translations): string {
     common_tone_dim: t.common_tone_dim,
     borrowed: t.borrowedChord,
     secondary_dominant: t.secondary_dominant,
+    tritone_substitution: t.tritone_substitution,
+    backdoor_dominant: t.backdoor_dominant,
+    dominant: t.dominant_interp,
+    chromatic_mediant: t.chromatic_mediant,
+    dominant_augmented: t.dominant_augmented,
+    secondary_dominant_aug: t.secondary_dominant_aug,
+    common_tone_aug: t.common_tone_aug,
+    chromatic_approach: t.chromatic_approach,
   };
   return labels[type] ?? type;
 }
