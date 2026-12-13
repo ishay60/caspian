@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanNotes, notesToTab, placeChord, type HeardNote } from './audioNotes';
+import { cleanNotes, gridStarts, notesToTab, octaveShift, placeChord, type HeardNote } from './audioNotes';
 
 const n = (t: number, p: number, a = 0.6, d = 0.4): HeardNote => ({ startTimeSeconds: t, durationSeconds: d, pitchMidi: p, amplitude: a });
 
@@ -34,5 +34,20 @@ describe('notesToTab', () => {
   });
   it('is empty with no notes', () => {
     expect(notesToTab([])).toBe('');
+  });
+});
+
+describe('recording grid', () => {
+  it('writes notes at their 16th, 16 to a bar, and gives each column its place in the bar', () => {
+    const notes = [n(0, 64), n(0.3, 66), n(0.3, 59), n(1.2, 67)];
+    const tab = notesToTab(notes, { steps: [0, 2, 2, 17] });
+    const e = tab.split('\n')[0];
+    expect(e.startsWith('e|-0-----2--')).toBe(true);
+    expect(e.split('|').length - 2).toBe(2); // two bars
+    expect(gridStarts([0, 2, 2, 17])).toEqual([0, 2, 1]);
+  });
+  it('moves a whole tune by octaves into the guitar, keeping its shape', () => {
+    expect(octaveShift([88, 91, 93])).toBe(-12);
+    expect(octaveShift([64, 67])).toBe(0);
   });
 });

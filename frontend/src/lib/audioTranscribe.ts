@@ -9,6 +9,7 @@
  */
 
 import type { HeardNote } from './audioNotes';
+import { extractNotes } from './audioExtract';
 
 /** Basic Pitch reads 22,050 Hz mono audio. */
 const SAMPLE_RATE = 22050;
@@ -32,6 +33,10 @@ async function toMono22k(file: Blob): Promise<{ buffer: AudioBuffer; seconds: nu
 
 export interface Transcription {
   notes: HeardNote[];
+  /** Tempo found from the note starts, or null when there are too few notes. */
+  bpm: number | null;
+  /** Each note's place in 16ths from the first note, at that tempo. */
+  steps?: number[];
   seconds: number;
   cut: boolean;
 }
@@ -48,7 +53,7 @@ export async function transcribeAudio(file: Blob, onProgress: (pct: number) => v
     (f, o, c) => { frames.push(...f); onsets.push(...o); contours.push(...c); },
     p => onProgress(Math.round(p * 100)),
   );
-  // Thresholds from the package's own example (README): onset 0.25, frame 0.25, min length 5 frames.
-  const notes = bp.noteFramesToTime(bp.addPitchBendsToNoteEvents(contours, bp.outputToNotesPoly(frames, onsets, 0.25, 0.25, 5)));
-  return { notes, seconds, cut };
+  // Thresholds, attack joining and tempo from scripts/audio-eval (see audioExtract).
+  const { notes, bpm, steps } = extractNotes(frames, onsets, contours);
+  return { notes, bpm, steps, seconds, cut };
 }

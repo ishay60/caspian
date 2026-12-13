@@ -35,20 +35,33 @@ export function cleanNotes(notes: HeardNote[], minAmplitude = 0.15): HeardNote[]
 
 const STRINGS = [64, 59, 55, 50, 45, 40]; // high e first, as a tab draws them
 const NAMES = ['e', 'B', 'G', 'D', 'A', 'E'];
-const MAX_FRET = 15;
+// Classical guitars usually have 19 frets (https://equipboard.com/posts/how-many-frets-on-a-guitar): E2 to B5.
+const MAX_FRET = 19;
+const LOWEST = 40, HIGHEST = 64 + MAX_FRET;
 
-/** Move a pitch by octaves into the guitar's range (E2 to G5). */
-function inRange(p: number): number {
-  while (p < 40) p += 12;
-  while (p > 40 + 39) p -= 12;
+/** Move a pitch by octaves into the guitar's range (E2 to B5). */
+export function fitPitch(p: number): number {
+  while (p < LOWEST) p += 12;
+  while (p > HIGHEST) p -= 12;
   return p;
+}
+
+/** Octaves to move the whole tune by so the fewest notes fall outside the guitar (a flute line an octave
+ *  up keeps its shape this way, instead of single notes folding down). */
+export function octaveShift(pitches: number[]): number {
+  let best = 0, bestOut = Infinity;
+  for (const shift of [0, -12, 12, -24, 24]) {
+    const out = pitches.filter(p => p + shift < LOWEST || p + shift > HIGHEST).length;
+    if (out < bestOut) { best = shift; bestOut = out; }
+  }
+  return best;
 }
 
 /** String index and fret for each pitch of a chord, highest pitch first, each on the free string with the lowest fret
  *  (first position and open strings, the easiest to play). */
 export function placeChord(pitches: number[]): Map<number, number> {
   const out = new Map<number, number>(); // string index -> fret
-  for (const p of [...new Set(pitches.map(inRange))].sort((a, b) => b - a)) {
+  for (const p of [...new Set(pitches.map(fitPitch))].sort((a, b) => b - a)) {
     let best: [number, number] | null = null;
     for (let s = 0; s < STRINGS.length; s++) {
       const fret = p - STRINGS[s];
@@ -67,16 +80,25 @@ export interface TabOptions {
   stepsPerBar?: number;
   /** Bars per staff line. */
   barsPerLine?: number;
+  /** Each note's place in grid steps (16ths at the recording's tempo, see audioExtract), in place of its time. */
+  steps?: number[];
+}
+
+/** Each column's step within its bar, in the order the tab writes them: what the player needs to keep the
+ *  recording's timing (tabToAlphaTex `starts`). */
+export function gridStarts(steps: number[], stepsPerBar = 16): number[] {
+  return [...new Set(steps)].sort((a, b) => a - b).map(s => s % stepsPerBar);
 }
 
 /** A tab staff (or several) for the notes, one grid step per column group of 3 characters. */
 export function notesToTab(notes: HeardNote[], opts: TabOptions = {}): string {
-  const { stepsPerSecond = 8, stepsPerBar = 16, barsPerLine = 4 } = opts;
+  const { stepsPerSecond = 8, stepsPerBar = 16, barsPerLine = 4, steps } = opts;
   if (notes.length === 0) return '';
+  const shift = octaveShift(notes.map(n => n.pitchMidi));
   const byStep = new Map<number, number[]>();
-  for (const n of notes) {
-    const step = Math.round(n.startTimeSeconds * stepsPerSecond);
-    (byStep.get(step) ?? byStep.set(step, []).get(step)!).push(n.pitchMidi);
+  for (const [i, n] of notes.entries()) {
+    const step = steps ? steps[i] : Math.round(n.startTimeSeconds * stepsPerSecond);
+    (byStep.get(step) ?? byStep.set(step, []).get(step)!).push(n.pitchMidi + shift);
   }
   const lastStep = Math.max(...byStep.keys());
   const bars = Math.floor(lastStep / stepsPerBar) + 1;

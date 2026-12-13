@@ -57,3 +57,10 @@ test('a tab played with tapped lengths: each bar as long as its taps', () => {
   // 6 16ths = a quarter note then an eighth rest
   expect(tex.split('\n').pop()).toBe('\\ts (12 16) (7.6 9.5 8.4 8.3 7.2).4 5.1.8 7.2.4 r.8 | \\ts (4 4) r.1');
 });
+
+test('a tab from a recording keeps its timing in 4/4 bars: a rest before the first note, each note until the next', () => {
+  // columns at 16ths 2, 4 and 10 of the bar
+  const tex = tabToAlphaTex([staff], 100, { starts: [2, 4, 10] });
+  expect(tex.split('\n')[0]).toBe('\\tempo 100');
+  expect(tex.split('\n').pop()).toBe('\\ts (4 4) r.8 (7.6 9.5 8.4 8.3 7.2).8 5.1.4 r.8 7.2.4 r.8 | \\ts (4 4) r.1');
+});
