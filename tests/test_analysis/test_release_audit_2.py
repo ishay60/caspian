@@ -136,3 +136,14 @@ def test_minor_key_with_major_dominant_is_found():
     ])
     bridge = analyze_song(song).sections[1]
     assert (bridge.key.root_name, bridge.key.mode) == ("C", "natural_minor")
+
+
+def test_parallel_minor_arrival_is_not_a_key_area():
+    # Michelle (UG, E shapes) still showed 13 key areas after the first fix,
+    # flipping between E major and E minor: B7 -> Em is the parallel minor,
+    # mixture on the same tonic (https://en.wikipedia.org/wiki/Parallel_key).
+    chords = _section("E Am C D C B7 C B7 E Am C D C B7 C B7 Em E7 Am G C B7 Em E7 Am G C B7 E", "E", "major")
+    song = SongInput(title="t", artist="a", key="E", key_mode="major", sections=[
+        SectionInput(name="A", chords=[ChordInput(symbol=c.chord.symbol) for c in chords]),
+    ])
+    assert analyze_song(song).sections[0].key_areas == []
