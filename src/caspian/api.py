@@ -1061,7 +1061,7 @@ async def search_songs(
         else:
             results = await ask(q)
 
-        results = rank_results(q, results, limit)
+        results = rank_results(q, results, limit, tuple(searched_as))
 
         return SearchSongsResponse(
             query=q,

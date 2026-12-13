@@ -86,7 +86,15 @@ def _word_to_hebrew(word: str) -> str:
 
 def to_hebrew(text: str) -> str:
     """A likely Hebrew spelling of a name typed in Latin letters."""
-    return " ".join(w for w in (_word_to_hebrew(w) for w in re.findall(r"[A-Za-z']+", text.replace("'", ""))) if w)
+    words = [w for w in (_word_to_hebrew(w) for w in re.findall(r"[A-Za-z']+", text.replace("'", ""))) if w]
+    out: list[str] = []
+    for w in words:
+        # "ani ve ata": "and" is written on the next word, אני ואתה.
+        if out and out[-1] == "ו":
+            out[-1] = "ו" + w
+        else:
+            out.append(w)
+    return " ".join(out)
 
 
 _SKELETON = str.maketrans({
