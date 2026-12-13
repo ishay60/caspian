@@ -20,6 +20,7 @@ from caspian.analysis.chromatic_mediant import chromatic_mediant_interpretation
 from caspian.analysis.modulation import describe_key_change
 from caspian.analysis.key_areas import find_key_areas, find_key_cycle, local_key_for
 from caspian.analysis.modal_color import modal_color
+from caspian.analysis.modes import detect_mode, signature_positions
 from caspian.analysis.roman_numerals import assign_roman_numeral
 from caspian.analysis.secondary_dominants import detect_secondary_dominant
 from caspian.analysis.borrowed_chords import (
@@ -143,13 +144,43 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
         if s.key is None or _same_key(s.key, key)
         for ca in s.chords
     ]
+    song_mode = detect_mode(home_chords, key)
+    _mark_modes(analyzed_sections, key, song_mode)
     return SongAnalysis(
         title=song_input.title,
         artist=song_input.artist,
         key=key,
         sections=analyzed_sections,
         modal_color=modal_color(home_chords, key),
+        mode=song_mode,
     )
+
+
+def _mark_modes(sections: list[SectionAnalysis], key: Key, song_mode) -> None:
+    """Each section's own mode, and the chords that show the mode it is heard in.
+
+    A section in the song's key and mode shows the song's signature chords; a
+    section with a mode of its own (a Freygish verse in a minor song) shows
+    its own and names it.
+    """
+    for s in sections:
+        chords = [ca.chord for ca in s.chords]
+        own = detect_mode(chords, s.key or key)
+        in_home = s.key is None or _same_key(s.key, key)
+        if own is not None and own.mode == "aeolian" and in_home:
+            # Aeolian is the natural minor the key already names: a section
+            # says it only when it is in a key of its own.
+            own = None
+        if own is not None and not (song_mode and in_home and own.mode == song_mode.mode
+                                    and own.tonic == song_mode.tonic):
+            s.mode = own
+            reading, positions = own, own.positions
+        elif song_mode is not None and in_home:
+            reading, positions = song_mode, signature_positions(chords, song_mode)
+        else:
+            continue
+        for i in positions:
+            s.chords[i].mode_signature = reading.mode
 
 
 # A key change shown by a repeated line wins over the chord count when the
