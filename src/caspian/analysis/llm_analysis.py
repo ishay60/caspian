@@ -13,6 +13,8 @@ from caspian.analysis.writeup_checks import (
     check_intervals,
     display_symbol,
     drop_false_borrowed,
+    fix_false_secondary,
+    fix_names,
     interval_fact,
 )
 
@@ -78,7 +80,9 @@ describe the harmonic language, notable progressions, and any emotional or styli
 Then provide an overall summary covering the song's harmonic character, genre conventions, \
 and songwriter style.
 
-Respond in the same language as the song title and artist name. \
+Respond in the same language as the song title and artist name, and write the title and \
+artist exactly as given. Call a chord a secondary dominant only where its entry names one \
+(e.g. "V7/IV"); the V of the key (A or Asus4 in D minor) is the dominant itself. \
 For Israeli songs, respond in Hebrew.
 
 When writing in Hebrew, write the way an Israeli music teacher explains a song to a student: \
@@ -576,6 +580,12 @@ _HEBREW_FIXES = [
     # אקורד is masculine: "מופיע האקורד", not "מופיעה".
     (re.compile(r"(?<![\u05d0-\u05ea])(מופיע|חוזר|נשמע|מגיע|נכנס)ת?ה?\s+(ה?אקורד(?![\u05d0-\u05ea]))"),
      lambda m: m.group(1) + " " + m.group(2)),
+    # Live, 13 Dec 22:05 UTC, on אין לי ארץ אחרת.
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{0,3})מיפתר(ים|ות|ת)?(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + "נפתר" + (m.group(2) or "")),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{0,3})מטעמים(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "מטעים"),
+    # "ו‑פתיחה": a prefix letter takes a hyphen only before Latin letters or digits (ב‑Am).
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{1,3})[\-\u2011\u05be](?=[\u05d0-\u05ea])"), lambda m: m.group(1)),
     # Again at the end: "קאדנצאות" only becomes "קדנצאות" above.
     (re.compile(r"קדנצ(?:א|י)ות"), lambda m: "קדנצות"),
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
@@ -613,10 +623,11 @@ _CHORDISH = re.compile(
 )
 
 
-def _chord_facts(analysis_json: dict[str, Any]) -> tuple[set[str], set[str]]:
-    """(every chord symbol, the symbols the analysis marks borrowed), as the model saw them."""
+def _chord_facts(analysis_json: dict[str, Any]) -> dict[str, Any]:
+    """What the write-up may say about chords and names, as the model saw them."""
     chords: set[str] = set()
     borrowed: set[str] = set()
+    secondary: set[str] = set()
     for section in analysis_json.get("sections") or []:
         for c in section.get("chords") or []:
             sym = display_symbol(c.get("symbol") or "")
@@ -627,25 +638,30 @@ def _chord_facts(analysis_json: dict[str, Any]) -> tuple[set[str], set[str]]:
                 i.get("type") == "borrowed" for i in c.get("interpretations") or []
             ):
                 borrowed.add(sym)
-    return chords, borrowed
+            if c.get("secondary_dominant"):
+                secondary.add(sym)
+    names = [n.strip() for n in (analysis_json.get("title"), analysis_json.get("artist")) if n and n.strip()]
+    return {"chords": chords, "borrowed": borrowed, "secondary": secondary, "names": names}
 
 
-def _check(text: str, hebrew: bool, chords: set[str], borrowed: set[str]) -> str:
+def _check(text: str, hebrew: bool, facts: dict[str, Any]) -> str:
     text = display_symbol(text)
+    text = fix_names(text, facts["names"])
     text = check_intervals(text, hebrew)
-    text = drop_false_borrowed(text, borrowed, chords)
+    text = drop_false_borrowed(text, facts["borrowed"], facts["chords"])
+    text = fix_false_secondary(text, facts["secondary"], facts["chords"])
     return tidy_hebrew(text) if hebrew else text
 
 
 def _tidy(result: dict[str, Any], analysis_json: dict[str, Any]) -> dict[str, Any]:
     """Check the write-up against the analysis's facts, and fix Hebrew slips."""
     hebrew = _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}")
-    chords, borrowed = _chord_facts(analysis_json)
+    facts = _chord_facts(analysis_json)
     for section in result.get("sections") or []:
         if isinstance(section.get("narrative"), str):
-            section["narrative"] = _check(section["narrative"], hebrew, chords, borrowed)
+            section["narrative"] = _check(section["narrative"], hebrew, facts)
     if isinstance(result.get("overall_summary"), str):
-        result["overall_summary"] = _check(result["overall_summary"], hebrew, chords, borrowed)
+        result["overall_summary"] = _check(result["overall_summary"], hebrew, facts)
     return result
 
 
