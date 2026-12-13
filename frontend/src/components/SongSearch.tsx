@@ -82,6 +82,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const best = Math.max(0, ...results.map(r => r.match ?? 0));
   const anyTab = results.some(r => (best === 0 || (r.match ?? 0) === best)
     && (r.kind === 'tab' || (r.tabs?.length ?? 0) > 0));
+  const noTabNoteShown = finished && results.length > 0 && !anyTab;
 
   /** Open a sheet. `remember` makes it the user's pick for its song. */
   const openSheet = async (url: string, remember: { source: string; artist?: string; title?: string } | null) => {
@@ -89,7 +90,9 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
     setError(null);
 
     try {
-      const analysis = await fetchSheet(url);
+      let analysis = await fetchSheet(url);
+      // The search said a Tab4u sheet would show its tab if it had one: say so when it hasn't.
+      if (noTabNoteShown && !(analysis.tabs?.length)) analysis = { ...analysis, no_tab_found: true };
       if (remember) {
         const artist = remember.artist ?? analysis.artist;
         const title = remember.title ?? analysis.title;
@@ -191,7 +194,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
               {(results.length === 1 ? t.ssFoundOne : t.ssFoundMany).replace('{n}', String(results.length))}
             </p>
           </div>
-          {finished && !anyTab && (
+          {noTabNoteShown && (
             <p className="no-results-hint" data-testid="no-tab-note" style={{ marginBottom: 12 }}>
               {t.ssNoTabNote}
             </p>

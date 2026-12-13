@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from fastapi import HTTPException
 
 from caspian.sources.base import SearchResult, match_score, rank_results, song_query
-from caspian.sources.transliterate import is_latin_query, model_spelling, to_hebrew
+from caspian.sources.transliterate import is_latin_query, model_spellings, to_hebrew
 from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content
 from caspian.sources.tab4u import Tab4uSource
 from caspian.sources.converter import convert_raw_to_song_input
@@ -1035,7 +1035,7 @@ async def search_songs(
 
     async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:
         wanted = song_query(text)
-        spellings = [s for s in dict.fromkeys([await model_spelling(wanted), to_hebrew(wanted)]) if s]
+        spellings = [s for s in dict.fromkeys([*await model_spellings(wanted), to_hebrew(wanted)]) if s]
         answers = await asyncio.gather(*(ask(s) for s in spellings))
         return spellings, [r for a in answers for r in a]
 

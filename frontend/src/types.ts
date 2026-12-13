@@ -250,6 +250,8 @@ export interface AnalysisResult {
   chords_from_tab?: boolean;
   /** A tab page with no chords and no stated key: the key is a guess from its notes. */
   key_estimated?: boolean;
+  /** Set by the app, not the server: the search found no tab and this sheet has none either. */
+  no_tab_found?: boolean;
   /** The capo fret a fetched sheet is written for; the song sounds this much higher. */
   capo?: number;
 }
