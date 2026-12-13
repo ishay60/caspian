@@ -61,11 +61,16 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
     }
   };
 
-  const sources = Object.keys(bySource) as Source[];
   // Songs that match what was typed come first, whichever site found them, so one
   // site's loose matches don't sit above the other's exact song.
-  const results: ChosenResult[] = sources.flatMap(s => (Array.isArray(bySource[s]) ? bySource[s] as SearchResult[] : []))
-    .sort((a, b) => (b.match ?? 0) - (a.match ?? 0))
+  const sources = Object.keys(bySource) as Source[];
+  // Ties keep a fixed site order (the order the sites are asked in), never the
+  // order their answers arrived, so the list doesn't reshuffle between searches.
+  const results: ChosenResult[] = sources.filter(s => Array.isArray(bySource[s]))
+    .flatMap(s => bySource[s] as SearchResult[])
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => ((b.r.match ?? 0) - (a.r.match ?? 0)) || (a.i - b.i))
+    .map(({ r }) => r)
     .map(applySheetChoice);
   const link = sheetLinkSource(query);
   const pending = sources.filter(s => bySource[s] === null);

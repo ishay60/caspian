@@ -151,15 +151,27 @@ def song_query(query: str) -> str:
     return " ".join(kept) if kept else query
 
 
+_MAX_SUBTITLE_WORDS = 3
+
+
+def _subtitled(title: list[str], name: list[str]) -> bool:
+    """Whether `title` is `name` followed by a subtitle of at most three words."""
+    return (len(name) >= 2 and len(name) < len(title) <= len(name) + _MAX_SUBTITLE_WORDS
+            and title[:len(name)] == name)
+
+
 def match_score(query: str, r: "SearchResult") -> int:
     """2: the title is the query; 1: every query word is in the title or artist; 0: neither.
 
+    A title that is the query plus a short subtitle also counts as the title
+    (UG lists Hendrix's song as "Voodoo Child Slight Return" and Pink Floyd's as
+    "Another Brick In The Wall Part 2"), when the query has two words or more.
     A query in Latin letters is also compared by sound with Hebrew titles,
     so "ein li eretz acheret" finds אין לי ארץ אחרת.
     """
     q = _words(song_query(query))
     title = _words(r.title)
-    if title == q:
+    if title == q or _subtitled(title, q):
         return 2
     plain = 1 if all(w in title + _words(r.artist) for w in q) else 0
     if not plain and is_latin_query(query) and HEBREW.search(r.title + r.artist):
@@ -193,6 +205,24 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
     for r in ranked:
         key = (r.source, tuple(_words(r.title)), tuple(_words(r.artist)))
         songs.setdefault(key, []).append(r.model_copy(update={"versions": [], "tabs": []}))
+    # A song's tablature is often filed under a longer title ("Shine On You
+    # Crazy Diamond Part I - V"): a chord sheet with no tab of its own also
+    # lists the same artist's tabs whose title is its title plus a subtitle.
+    # A tab-only song taken in that way is no longer listed on its own card.
+    absorbed: set[tuple] = set()
+    for (src, title, artist), group in songs.items():
+        if any(r.kind == "tab" for r in group) or not any(r.kind != "tab" for r in group):
+            continue
+        for key2, other in songs.items():
+            src2, title2, artist2 = key2
+            if src2 == src and artist2 == artist and _subtitled(list(title2), list(title)):
+                group.extend(r.model_copy() for r in other if r.kind == "tab")
+                if all(r.kind == "tab" for r in other):
+                    absorbed.add(key2)
+        tabs = sorted((r for r in group if r.kind == "tab"), key=lambda r: r.quality_score(), reverse=True)
+        group[:] = [r for r in group if r.kind != "tab"] + tabs
+    for key in absorbed:
+        del songs[key]
     out: list[SearchResult] = []
     for group in songs.values():
         chords = [r for r in group if r.kind != "tab"]
