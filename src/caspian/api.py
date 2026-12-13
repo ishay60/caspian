@@ -298,6 +298,8 @@ class AnalyzeResponse(BaseModel):
     # The capo fret the fetched sheet names. The key and chords are the shapes
     # played; the song sounds this many half steps higher.
     capo: int = 0
+    # "mixolydian" or "dorian": the mode the song sounds in, within its major/minor key.
+    modal_color: str | None = None
 
 
 class LlmSectionNarrative(BaseModel):
@@ -408,6 +410,7 @@ def _serialize_analysis(analysis: SongAnalysis) -> AnalyzeResponse:
             scale_pitches=list(key.scale_pitches),
         ),
         sections=[_serialize_section(s, key) for s in analysis.sections],
+        modal_color=analysis.modal_color,
     )
 
 

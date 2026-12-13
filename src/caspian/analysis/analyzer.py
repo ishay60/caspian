@@ -19,6 +19,7 @@ from caspian.analysis.harmonic_function import detect_cadences, harmonic_functio
 from caspian.analysis.chromatic_mediant import chromatic_mediant_interpretation
 from caspian.analysis.modulation import describe_key_change
 from caspian.analysis.key_areas import find_key_areas, find_key_cycle, local_key_for
+from caspian.analysis.modal_color import modal_color
 from caspian.analysis.roman_numerals import assign_roman_numeral
 from caspian.analysis.secondary_dominants import detect_secondary_dominant
 from caspian.analysis.borrowed_chords import (
@@ -114,11 +115,19 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
                 prev_key = section_analysis.key_areas[-1].key
         analyzed_sections.append(section_analysis)
 
+    # Chords of the sections in the song's own key only: a chorus moved up a
+    # step would otherwise count as chords outside the key.
+    home_chords = [
+        ca.chord for s in analyzed_sections
+        if s.key is None or _same_key(s.key, key)
+        for ca in s.chords
+    ]
     return SongAnalysis(
         title=song_input.title,
         artist=song_input.artist,
         key=key,
         sections=analyzed_sections,
+        modal_color=modal_color(home_chords, key),
     )
 
 
