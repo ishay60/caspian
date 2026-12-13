@@ -10,6 +10,7 @@ import { harmonicRoleName } from '../lib/harmonicRole';
 import { choiceKey, orderByChoice, setBorrowedChoice, useBorrowedChoice } from '../lib/borrowedChoice';
 import { chordWhy, plainChord } from '../lib/chordWhy';
 import { playChordsInTurn } from '../lib/playbackEngine';
+import { learnAnchor } from '../lib/learnContent';
 
 interface Props {
   chord: ChordAnalysis;
@@ -68,6 +69,9 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
           )}
         </p>
         {fnInfo && <p className="text-sm mt-1" style={{ color: 'var(--color-neutral)' }}>{fnInfo.def}</p>}
+        <a href={learnAnchor(fn)} className="text-xs underline" style={{ color: 'var(--color-text-secondary)' }} data-testid="chord-learn-more">
+          {t.learnMore.replace('{name}', fnName)}
+        </a>
         {chord.deceptive_resolution && (
           <p className="text-sm mt-2" style={{ color: 'var(--color-text-secondary)' }}>{chord.deceptive_resolution}</p>
         )}
