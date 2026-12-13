@@ -105,3 +105,16 @@ test('chords in a section that modulated name its key; a section with chords add
   const v: Section = { name: 'Verse', chords: ['C', 'Cmaj7', 'C7', 'F'].map(x => chord(x)) };
   expect(buildTeacherNotes([m1, v, m2], key).form.map(p => p.letter)).toEqual(['A', 'B', 'A']);
 });
+
+// Live check (13 Dec 2026), Something on Ultimate Guitar (version 2): a two-chord "Middle 8: A C" sketch
+// near the top, then the full Middle 8; they got letters B and E.
+test('a part named like an earlier one, whose chords hold the earlier ones, gets its letter', () => {
+  const ch = (xs: string) => xs.split(' ').map(x => chord(x));
+  const sketch: Section = { name: 'Middle 8', chords: ch('A C') };
+  const verse: Section = { name: 'Verse 1', chords: ch('C Cmaj7 C7 F') };
+  const full: Section = { name: 'Middle 8', chords: ch('A C#m/G# F#m7 A/E D G A A C#m/G# F#m7 A/E D G C') };
+  const other: Section = { name: 'Outro', chords: ch('A C') };
+  expect(buildTeacherNotes([sketch, verse, full], key).form.map(p => p.letter)).toEqual(['A', 'B', 'A']);
+  // The name matters: an Outro on A C is not the Middle 8 just because its chords fit inside it.
+  expect(buildTeacherNotes([full, verse, other], key).form.map(p => p.letter)).toEqual(['A', 'B', 'C']);
+});

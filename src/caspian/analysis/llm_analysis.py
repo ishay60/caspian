@@ -293,6 +293,9 @@ def _key_name(root: str | None, mode: str | None, hebrew: bool) -> str:
     return f"{name} {_HEBREW_MODE.get(mode or '', mode or '')}".strip()
 
 
+_AUTO_SECTION = re.compile(r"^section_\d+$")
+
+
 def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
     """Shrink the full analysis to what the model needs to write the narrative.
 
@@ -310,14 +313,19 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
         "sections": [],
     }
     seen: dict[tuple[str, ...], str] = {}
-    for number, section in enumerate(analysis_json.get("sections") or [], start=1):
+    untitled = 0
+    for section in analysis_json.get("sections") or []:
         chords = tuple(_chord_label(c) for c in section.get("chords") or [])
         if not chords:
             continue  # a lyrics-only block: nothing to say about its harmony
         # Sheets leave many blocks unnamed; the narrative still needs a heading.
-        name = (section.get("name") or "").strip() or (
-            f"קטע {number}" if hebrew else f"Section {number}"
-        )
+        # Named the way the page names them (teacher notes, Play view): "חלק 1",
+        # "חלק 2"... counted among the unnamed blocks that have chords. The
+        # write-up said "קטע 3" where the notes said "חלק 2" (13 Dec 2026).
+        name = (section.get("name") or "").strip()
+        if not name or _AUTO_SECTION.match(name):
+            untitled += 1
+            name = f"חלק {untitled}" if hebrew else f"Part {untitled}"
         if chords in seen:
             out["sections"].append({"name": name, "repeats": seen[chords]})
             continue
