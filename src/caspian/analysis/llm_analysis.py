@@ -507,6 +507,12 @@ _HEBREW_FIXES = [
      lambda m: m.group(1) + ("אקורדים ששורשם" if m.group(2) else "אקורד ששורשו") + " במרחק טרצה"),
     (re.compile(r"ריצות בתחתית"), lambda m: "קווים כרומטיים בבס"),
     (re.compile(r"ריצה בתחתית"), lambda m: "קו כרומטי בבס"),
+    # Live, 13 Dec 19:05 UTC, on הללויה: English and transliterated terms.
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)(?:פרי?גיאן|פריגיאני)(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "פריגי"),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)דוריאן(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "דורי"),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ו?ב?ה?)מפתחות(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "סולמות"),
+    (re.compile(r"(?:ב?[\-\u2011])?line\s+clich[eé]s?", re.IGNORECASE), lambda m: "קווים כרומטיים מעל צליל קבוע"),
+    (re.compile(r"(?:ב?[\-\u2011])?backdoor\s+dominants?", re.IGNORECASE), lambda m: "דומיננטה מהמעלה השביעית המונמכת (bVII7)"),
     (re.compile(r"(?<![\u05d0-\u05ea])הקדנצית(?![\u05d0-\u05ea])"), lambda m: "הקדנצה"),
     # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
