@@ -498,7 +498,7 @@ const he: Translations = {
   natural_minor: 'מינור טבעי',
   harmonic_minor: 'מינור הרמוני',
   melodic_minor: 'מינור מלודי',
-  dorian: 'דוריאן',
+  dorian: 'דורי',
   phrygian: 'פריגי',
   phrygian_dominant: 'פריגי דומיננטי',
   major: 'מז\'ור',

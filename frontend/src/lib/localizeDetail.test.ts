@@ -4,7 +4,7 @@ import { bassMotionLabel, localizeDetail, subTypeLabel } from './localizeDetail'
 // Strings as the analysis server writes them (src/caspian/analysis, substitution/engine.py).
 const CASES: [string, string][] = [
   ['Borrowed from E Natural Minor', 'שאול מ-E מינור טבעי'],
-  ['Borrowed from A Dorian', 'שאול מ-A דוריאני'],
+  ['Borrowed from A Dorian', 'שאול מ-A דורי'],
   ['ii7/IV: with Eb7 it makes a ii–V into IV', 'ii7/IV: יחד עם Eb7 הוא יוצר ii–V אל IV'],
   ['V7 in C major (V7–I)', 'V7 ב-C מז׳ור (V7–I)'],
   ['i7 in Bb minor (ii–V–I)', 'i7 ב-Bb מינור (ii–V–I)'],

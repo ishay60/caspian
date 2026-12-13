@@ -28,8 +28,11 @@ export function ScrollToolbox({ textIndex, onTextIndex }: {
     <div
       role="toolbar"
       aria-label={t.playingTools}
-      className="pop fixed z-40 bottom-4 flex items-center gap-1 p-1.5"
-      style={{ insetInlineEnd: '1rem', border: '1px solid var(--color-border)' }}
+      // On a wide screen the chord inspector is pinned on the end side, and the bar
+      // covered its bottom (Substitutions) where scrolling can't reach it; the
+      // song column scrolls under the bar, so it sits on the start side there.
+      className="pop fixed z-40 bottom-4 end-4 lg:end-auto lg:start-4 flex items-center gap-1 p-1.5"
+      style={{ border: '1px solid var(--color-border)' }}
     >
       <button
         type="button"

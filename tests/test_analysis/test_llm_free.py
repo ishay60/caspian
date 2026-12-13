@@ -252,6 +252,11 @@ def test_tidy_hebrew_names_the_chromatic_mediant():
     assert tidy_hebrew("האקורד הכרומטי המדינט (E7)") == "האקורד ששורשו במרחק טרצה (E7)"
     assert tidy_hebrew("המדיאנטים הכרומטיים (E ביחס ל‑C)") == "האקורדים ששורשם במרחק טרצה (E ביחס ל‑C)"
     assert tidy_hebrew("מוסיף אקורד מדיאנט כרומטי E") == "מוסיף אקורד ששורשו במרחק טרצה E"
+    # Live, 13 Dec 18:40 UTC, יום שישי חזר.
+    assert tidy_hebrew("האקורדים הכרומטיים ממדיים (E כמקשר של C)") == "האקורדים ששורשם במרחק טרצה (E כמקשר של C)"
+    assert tidy_hebrew("קוונטות יורדות") == "קווינטות יורדות"
+    assert tidy_hebrew("הקאדנציות העיקריות") == "הקדנצות העיקריות"
+    assert tidy_hebrew("ו‑ריצה בתחתית של E‑F") == "ו‑קו כרומטי בבס של E‑F"
 
 
 def test_english_song_keeps_english_key_names():
