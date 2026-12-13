@@ -52,7 +52,7 @@ def assign_roman_numeral(chord: Chord, key: Key) -> str:
 
     # Case: lowercase for minor/diminished, uppercase for major/dominant/augmented
     if chord.quality in (
-        ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6,
+        ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6, ChordQuality.MINOR_MAJOR7,
         ChordQuality.DIMINISHED, ChordQuality.HALF_DIMINISHED, ChordQuality.DIMINISHED7,
     ):
         numeral = numeral.lower()
@@ -79,6 +79,8 @@ def assign_roman_numeral(chord: Chord, key: Key) -> str:
         suffix = "6"
     elif chord.quality == ChordQuality.MINOR6:
         suffix = "6"
+    elif chord.quality == ChordQuality.MINOR_MAJOR7:
+        suffix = "(maj7)"
 
     return accidental + numeral + suffix
 

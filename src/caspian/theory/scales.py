@@ -59,6 +59,7 @@ _SUS_AND_ADDED = frozenset({
 _SEVENTHS_AND_SIXTHS = frozenset({
     ChordQuality.MAJOR7, ChordQuality.DOMINANT7, ChordQuality.MINOR7,
     ChordQuality.HALF_DIMINISHED, ChordQuality.MAJOR6, ChordQuality.MINOR6,
+    ChordQuality.MINOR_MAJOR7,
 })
 
 

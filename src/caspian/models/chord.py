@@ -21,6 +21,7 @@ class ChordQuality(Enum):
     DOMINANT7SUS4 = "dominant7sus4"
     MINOR6 = "minor6"
     MAJOR6 = "major6"
+    MINOR_MAJOR7 = "minor_major7"
 
 
 # Intervals from root for each quality (semitones)
@@ -39,6 +40,9 @@ QUALITY_INTERVALS: dict[ChordQuality, list[int]] = {
     ChordQuality.DOMINANT7SUS4: [0, 5, 7, 10],
     ChordQuality.MINOR6: [0, 3, 7, 9],
     ChordQuality.MAJOR6: [0, 4, 7, 9],
+    # 1, b3, 5, 7: the tonic seventh chord of harmonic minor
+    # (https://en.wikipedia.org/wiki/Minor_major_seventh_chord).
+    ChordQuality.MINOR_MAJOR7: [0, 3, 7, 11],
 }
 
 

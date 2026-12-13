@@ -30,7 +30,7 @@ DOMINANT = "dominant"
 _MAJOR_FAMILY = {
     ChordQuality.MAJOR, ChordQuality.DOMINANT7, ChordQuality.MAJOR7, ChordQuality.MAJOR6,
 }
-_MINOR_FAMILY = {ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6}
+_MINOR_FAMILY = {ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6, ChordQuality.MINOR_MAJOR7}
 _DOMINANT_SHAPES = {
     ChordQuality.MAJOR, ChordQuality.DOMINANT7, ChordQuality.DOMINANT7SUS4,
     ChordQuality.SUSPENDED4, ChordQuality.AUGMENTED,

@@ -60,7 +60,7 @@ def _preferred_name(pitch: int, chords: list[Chord]) -> str:
     return note_name(pitch)
 
 
-_MINOR_QUALITIES = {ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6}
+_MINOR_QUALITIES = {ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6, ChordQuality.MINOR_MAJOR7}
 _MAJOR_QUALITIES = {
     ChordQuality.MAJOR, ChordQuality.MAJOR7, ChordQuality.MAJOR6,
     ChordQuality.SUSPENDED2, ChordQuality.SUSPENDED4,

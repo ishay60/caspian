@@ -99,8 +99,8 @@ def test_invalid_chord_raises():
     ("Cadd9", ChordQuality.MAJOR),
     ("A7b9", ChordQuality.DOMINANT7),
     ("Csus", ChordQuality.SUSPENDED4),
-    ("AmM7", ChordQuality.MINOR),
-    ("Am(maj7)", ChordQuality.MINOR),
+    ("AmM7", ChordQuality.MINOR_MAJOR7),
+    ("Am(maj7)", ChordQuality.MINOR_MAJOR7),
 ])
 def test_extensions_keep_base_quality(symbol, quality):
     assert parse_chord(symbol).quality == quality
@@ -110,3 +110,17 @@ def test_extensions_keep_base_quality(symbol, quality):
 def test_unknown_suffix_rejected(symbol):
     with pytest.raises(ValueError):
         parse_chord(symbol)
+
+
+@pytest.mark.parametrize("symbol", ["Cm(maj7)", "CmM7", "Cmmaj7", "CmMaj7", "C-Δ7", "C−maj7", "Cminmaj7"])
+def test_minor_major_seventh(symbol):
+    # 1, b3, 5, 7 (https://en.wikipedia.org/wiki/Minor_major_seventh_chord)
+    c = parse_chord(symbol)
+    assert c.quality == ChordQuality.MINOR_MAJOR7
+    assert set(c.pitches) == {0, 3, 7, 11}
+
+
+def test_minor_major_seventh_numeral():
+    from caspian.analysis.roman_numerals import assign_roman_numeral
+    from caspian.models.key import Key
+    assert assign_roman_numeral(parse_chord("Am(maj7)"), Key.from_name("A", "natural_minor")) == "i(maj7)"
