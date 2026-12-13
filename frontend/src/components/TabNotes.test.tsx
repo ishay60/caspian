@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { test, expect } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { test, expect, vi } from 'vitest';
 import { SettingsProvider } from '../lib/settingsContext';
 import { TabNotes } from './TabNotes';
 import type { TabStaff } from '../types';
@@ -32,4 +32,21 @@ test('one line says how the melody sits in each bar’s key', () => {
   const line = screen.getByTestId('melody-fit').textContent ?? '';
   expect(line).toContain('3 of 4 notes in the key');
   expect(line).toContain('Eb over D7 (bar 2, b9)');
+});
+
+test('a staff can be edited as text and sent back for analysis', () => {
+  const onEditStaff = vi.fn();
+  render(<SettingsProvider><TabNotes tabs={[staff]} onEditStaff={onEditStaff} /></SettingsProvider>);
+  fireEvent.click(screen.getByTestId('tab-edit'));
+  const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+  expect(box.value).toBe('e|--7--|\nB|-----|');
+  fireEvent.change(box, { target: { value: 'e|--5--|\nB|-----|' } });
+  fireEvent.click(screen.getByTestId('tab-edit-apply'));
+  expect(onEditStaff).toHaveBeenCalledWith(['e|--7--|', 'B|-----|'], 'e|--5--|\nB|-----|');
+  expect(screen.queryByTestId('tab-staff-editor')).toBeNull();
+});
+
+test('no edit button where the song has no text to edit', () => {
+  render(<SettingsProvider><TabNotes tabs={[staff]} /></SettingsProvider>);
+  expect(screen.queryByTestId('tab-edit')).toBeNull();
 });

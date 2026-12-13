@@ -85,6 +85,9 @@ in major and minor (רה מינור to רה מז'ור), say "אותה טוניק
 קדנצה מדומה for a deceptive cadence (and "מהלך מדומה" when it is not at the end). \
 Plural: קדנצות.
 - "נקודת עוגב" means only a held bass note (pedal); never use it for anything else.
+- Secondary dominants are "דומיננטות שניוניות"; a chain of falling fifths is "קווינטות \
+יורדות" (as in מעגל הקווינטות). Never write made-up words such as "סעקונדרי", "מדנט", \
+"פדלי", "כרומטיקה".
 - A pivot chord is "אקורד ציר", or in plain words "אקורד המשותף לשני הסולמות"; a borrowed \
 chord is "אקורד שאול מהסולם המינורי" (or from the mode the data names); a chromatic mediant \
 is "אקורד ששורשו במרחק טרצה ויש לו צליל משותף אחד בלבד עם X"; a line cliché is \
@@ -467,6 +470,20 @@ _HEBREW_FIXES = [
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)משאול(ים|ות|ה)?(?![\u05d0-\u05ea])"),
      lambda m: m.group(1) + "שאול" + (m.group(2) or "")),
     (re.compile(r"קנדצ"), lambda m: "קדנצ"),  # a typo the model makes: קנדצה
+    # Seen live on שיר לשלום, 13 Dec 2026 18:20 UTC:
+    # "ב‑A מינור": a key named in Latin letters gets its Hebrew name.
+    # A Hebrew prefix takes the Hebrew name without the hyphen: "בלה מינור".
+    (re.compile(r"(?:(?<=[\u05d0-\u05ea])[\-\u2011\u05be])?(?<![A-Za-z])([A-G])([#b]?)\s+(מינור|מז'ור)"),
+     lambda m: _key_name(m.group(1) + m.group(2), "major", True).split(" מז'ור")[0] + " " + m.group(3)),
+    # "אקורד כרומטי מדנט של C": mediant transliterated.
+    (re.compile(r"(?:אקורד\s+)?כרומטי\s+מד(?:י?א)?נט(?:ה)?\s+של\s+(\S+)"),
+     lambda m: "אקורד ששורשו במרחק טרצה מ‑" + m.group(1)),
+    (re.compile(r"(?:ו?י[\-\u2011]?)?סעקונדרי(?:ים)?"), lambda m: "דומיננטות שניוניות"),
+    (re.compile(r"קו הבס הפדלי"), lambda m: "נקודת העוגב"),
+    (re.compile(r"(?<![\u05d0-\u05ea])הקדנצית(?![\u05d0-\u05ea])"), lambda m: "הקדנצה"),
+    # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
+    (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
+     lambda m: "בקווינטות " + ("יורדות" if m.group(1) == "יורדים" else "עולות")),
 ]
 
 
