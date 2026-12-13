@@ -66,6 +66,15 @@ export interface LlmStatus {
   free_per_day: number;
 }
 
+/** A narrative failure the server names by code, for the page to word. */
+export class LlmError extends Error {
+  code: string;
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
+}
+
 /** Whether the server can write narratives on its free models, without the visitor's key. */
 export async function getLlmStatus(): Promise<LlmStatus> {
   const resp = await fetch('/api/llm-status');
@@ -88,7 +97,11 @@ export async function requestLlmAnalysis(
   });
   if (!resp.ok) {
     const body = await resp.json().catch(() => ({ detail: 'LLM analysis failed' }));
-    throw new Error(body.detail ?? 'LLM analysis failed');
+    // {code: 'llm_busy' | 'llm_failed'}: the page words it in the visitor's language.
+    if (body?.detail && typeof body.detail === 'object' && typeof body.detail.code === 'string') {
+      throw new LlmError(body.detail.code);
+    }
+    throw new Error(typeof body?.detail === 'string' ? body.detail : 'LLM analysis failed');
   }
   return resp.json();
 }

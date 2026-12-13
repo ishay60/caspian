@@ -394,10 +394,10 @@ class UGHTMLParser:
         if "[/ch]" in text:
             from caspian.sources.base import RawChordSheet
             from caspian.sources.converter import convert_raw_to_song_input
-            from caspian.sources.ultimate_guitar import parse_ug_content
+            from caspian.sources.ultimate_guitar import read_ug_content
 
             sheet = RawChordSheet(title="", artist="", source_url="", raw_text=text,
-                                  sections=parse_ug_content(text))
+                                  sections=read_ug_content(text))
             return convert_raw_to_song_input(sheet)
 
         from caspian.parsing.input_parser import parse_format_a

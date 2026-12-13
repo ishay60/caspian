@@ -118,7 +118,7 @@ def parse_tab_page(html: str, url: str) -> RawChordSheet:
         key=_shape_key(tonality, capo),
         capo=capo,
         tuning=_tuning(meta),
-        sections=parse_ug_content(_mark_plain_chords(content)),
+        sections=read_ug_content(content),
         source_url=url,
         raw_text=content,
     )
@@ -193,29 +193,53 @@ def _strip_markup(line: str) -> str:
 _PLAIN_CHORD_TOKEN = re.compile(r"\S+")
 
 
-def _mark_plain_chords(content: str) -> str:
-    """Wrap plain-text chord rows in [ch] tags on a page that left them bare.
+def read_ug_content(content: str) -> list[RawSection]:
+    """The page's sections, chords UG left untagged included. Used for a fresh
+    page and for a cached page read again, so both read the same."""
+    return parse_ug_content(_mark_plain_chords(content))
 
-    Old UG sheets (Desafinado, tab 33755) tag only a chord-diagram legend at
-    the top; the song's chord rows over the lyrics are plain text, so only
-    the legend was read, as an 11-chord "Tab" section. When the page reads as
-    chords over lyrics without its tags and has more bare chord rows than
-    tagged ones, every bare chord row is tagged the way UG tags the others.
+
+def _mark_plain_chords(content: str) -> str:
+    """Tag the chords UG's own tagger left bare.
+
+    UG wraps only the chord names it recognises in [ch] tags. Old sheets in
+    Brazilian cifras (Desafinado, tab 33755: D7M/F#, Fo, F#m7/5b) get a few
+    tags, often only some names on a line, so the reader, which takes only
+    tagged chords, kept 4 rows of the song. A line that is all chords once its
+    tags are stripped is re-tagged in full. Lines with no tags at all are
+    tagged too when the page shows UG missed names (a partly tagged chord
+    line), or when it reads as chords over lyrics and has more bare chord rows
+    than tagged ones. Chord-diagram legends and tablature are left alone.
     """
     from caspian.parsing.chords_over_lyrics import looks_like_chords_over_lyrics
     from caspian.sources.converter import _is_chord_line
 
     lines = content.split("\n")
-    bare = [i for i, ln in enumerate(lines)
-            if "[ch]" not in ln and not _is_legend(ln) and _is_chord_line(ln)
-            and not is_staff_line(ln)]
+
+    def chord_line(ln: str) -> bool:
+        plain = _strip_markup(ln)
+        return not _is_legend(ln) and not is_staff_line(plain) and _is_chord_line(plain)
+
+    def has_bare_chord(ln: str) -> bool:
+        return any(t[:1] in "ABCDEFG" for t in _strip_tagged(ln).split())
+
+    partial = [i for i, ln in enumerate(lines) if "[ch]" in ln and chord_line(ln) and has_bare_chord(ln)]
+    bare = [i for i, ln in enumerate(lines) if "[ch]" not in ln and chord_line(ln)]
     tagged = sum(1 for ln in lines if "[ch]" in ln and not _is_legend(ln))
-    if len(bare) <= tagged or not looks_like_chords_over_lyrics(_strip_markup(content)):
-        return content
-    for i in bare:
+    retag = list(partial)
+    if bare and (partial or (len(bare) > tagged
+                             and looks_like_chords_over_lyrics(_strip_markup(content)))):
+        retag += bare
+    for i in retag:
         lines[i] = _PLAIN_CHORD_TOKEN.sub(
-            lambda m: f"[ch]{m.group(0)}[/ch]" if m.group(0)[:1] in "ABCDEFG" else m.group(0), lines[i])
+            lambda m: f"[ch]{m.group(0)}[/ch]" if m.group(0)[:1] in "ABCDEFG" else m.group(0),
+            _strip_markup(lines[i]))
     return "\n".join(lines)
+
+
+def _strip_tagged(line: str) -> str:
+    """The line without its tagged chords: what UG's tagger left bare."""
+    return re.sub(r"\[ch\].*?\[/ch\]", " ", line)
 
 
 def parse_ug_content(content: str) -> list[RawSection]:

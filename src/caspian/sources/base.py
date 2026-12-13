@@ -196,6 +196,11 @@ def match_score(query: str, r: "SearchResult", spellings: tuple[str, ...] = ()) 
     if title == q or _subtitled(title, q):
         return 2
     plain = 1 if all(w in title + _words(r.artist) for w in q) else 0
+    if not plain and 2 <= len(title) < len(q) and title in (q[:len(title)], q[-len(title):]):
+        # The title typed with the wrong artist: "אגדת דשא שלמה ארצי" is Arik
+        # Einstein's song on Tab4u, and was listed 29th behind Artzi's songs
+        # (live sweep, 13 Dec 2026). The whole title, in order, beats loose matches.
+        return 1
     if not plain and is_latin_query(query) and HEBREW.search(r.title + r.artist):
         return sounds_like(" ".join(q), r.title, r.artist)
     return plain
@@ -229,7 +234,17 @@ def rank_results(
         return match_score(query, r, spellings)
 
     # A lyrics-only page has nothing to analyze: it goes after the matches that have chords.
-    ranked = sorted(results, key=lambda r: (match(r), r.kind != "lyrics", r.quality_score()), reverse=True)
+    typed = set(_words(query))
+
+    def by_artist(r: "SearchResult") -> bool:
+        # Among equal matches, the artist that was typed: "So What Miles Davis"
+        # is Davis's, not Pink's, though both titles are "So What".
+        artist = _words(r.artist)
+        return bool(artist) and all(w in typed for w in artist)
+
+    ranked = sorted(
+        results, key=lambda r: (match(r), by_artist(r), r.kind != "lyrics", r.quality_score()), reverse=True
+    )
     # Guitar Pro files are not cards of their own: each joins its song's card (below).
     gp: dict[tuple, list[SearchResult]] = {}
     songs: dict[tuple, list[SearchResult]] = {}
@@ -273,10 +288,10 @@ def rank_results(
         out.append(best)
     if wants_tab:
         # Stable: keeps the order above within each group.
-        out.sort(key=lambda r: (match(r), r.kind == "tab" or bool(r.tabs)), reverse=True)
+        out.sort(key=lambda r: (match(r), by_artist(r), r.kind == "tab" or bool(r.tabs)), reverse=True)
     else:
         # A song's chord sheet before another site's tab-only page of it when no tab
         # was asked for (live sweep 13 Dec 2026: יש לי סיכוי listed UG's tab above
         # Tab4u's chords).
-        out.sort(key=lambda r: (match(r), r.kind != "tab"), reverse=True)
+        out.sort(key=lambda r: (match(r), by_artist(r), r.kind != "tab"), reverse=True)
     return out[:limit]

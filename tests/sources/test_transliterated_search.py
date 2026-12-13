@@ -267,3 +267,16 @@ def test_every_result_on_the_tab4u_page_is_read(monkeypatch):
     assert asked == ["רק בשבילה"]  # no second search: a Tab4u search takes seconds from Fly
     assert set(limits) == {api.TAB4U_RESULTS}
     assert body["results"][0]["title"] == "רק בשבילה"
+
+
+def test_title_typed_with_the_wrong_artist_comes_first():
+    # Live sweep 13 Dec 2026: the songs exist on Tab4u under other artists.
+    from caspian.sources.base import rank_results
+
+    results = [r("tab4u", f"שיר {i} של ארצי", "שלמה ארצי") for i in range(5)] + [
+        r("tab4u", "אגדת 21", "שלמה ארצי"),
+        r("tab4u", "אגדת דשא", "אריק איינשטיין"),
+    ]
+    assert rank_results("אגדת דשא שלמה ארצי", results, 3)[0].title == "אגדת דשא"
+    results = [r("tab4u", "באה מאהבה", "יהודית רביץ"), r("tab4u", "שיר אהבה בדואי", "דיויד ברוזה")]
+    assert rank_results("שיר אהבה בדואי יהודית רביץ", results, 3)[0].title == "שיר אהבה בדואי"
