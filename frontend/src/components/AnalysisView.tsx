@@ -4,6 +4,7 @@ import { requestLlmAnalysis, getLlmStatus } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { PlayView } from './PlayView';
+import { SongChords } from './SongChords';
 import { TeacherNotes } from './TeacherNotes';
 import { ScrollToolbox } from './ScrollToolbox';
 import { usePlayTextScale } from '../hooks/useAutoScroll';
@@ -635,6 +636,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
               </section>
             )}
 
+            {/* Every chord of the song as a guitar diagram (follows transpose and simplify). */}
+            <SongChords sections={displaySections} />
             {/* A pasted riff with no chords has no sections: just its tab below. */}
             {displaySections.length === 0 ? null : viewMode === 'play' ? (
               <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} onEditStaff={onEditStaff} />

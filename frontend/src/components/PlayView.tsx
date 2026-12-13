@@ -6,6 +6,8 @@ import { HEBREW, lineSegments } from '../lib/leadSheet';
 import { SectionKeyLine } from './SectionTheory';
 import { sectionHeading } from '../lib/sectionName';
 import { useWords } from '../lib/settingsContext';
+import { LoopButton, LoopControls } from './SectionLoop';
+import { useSectionLoop } from '../lib/useSectionLoop';
 
 /** A line's chords in reading (playing) order, as LeadSheetLine shows them. */
 function readingChords(line: ChordLyricsLine): string[] {
@@ -30,6 +32,8 @@ interface Pick {
   indices: number[];
   selected: number | null;
   onSelect: (c: number) => void;
+  /** The chord sounding now while the section loops. */
+  playing?: number | null;
 }
 
 /** A chord name; a button when it can be tapped to see what it's doing. */
@@ -37,12 +41,15 @@ function ChordName({ sym, k, pick, style }: { sym: string; k: number; pick?: Pic
   const c = pick?.indices[k] ?? -1;
   if (!pick || c < 0) return <span data-testid="play-chord" dir="ltr" style={style}>{sym}</span>;
   const pressed = pick.selected === c;
+  const now = pick.playing === c;
   return (
     <button
       type="button"
       data-testid="play-chord"
       dir="ltr"
       aria-pressed={pressed}
+      aria-current={now ? 'true' : undefined}
+      data-playing={now ? 'true' : undefined}
       onClick={() => pick.onSelect(c)}
       className="font-bold cursor-pointer"
       style={{
@@ -50,6 +57,9 @@ function ChordName({ sym, k, pick, style }: { sym: string; k: number; pick?: Pic
         background: 'none', border: 0, font: 'inherit', fontWeight: 700,
         // a bigger tap target without moving the layout
         padding: '0.2em 0.25em', margin: '-0.2em -0.25em',
+        borderRadius: '6px',
+        backgroundColor: now ? 'color-mix(in srgb, currentColor 18%, transparent)' : undefined,
+        transition: 'background-color 80ms',
         textDecoration: pressed ? 'underline' : undefined,
         textDecorationThickness: '2px',
         textUnderlineOffset: '4px',
@@ -141,6 +151,7 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
   onEditStaff?: (lines: string[], text: string) => void;
 }) {
   const t = useWords();
+  const loop = useSectionLoop();
   return (
     <div className="pt-6 pb-24 space-y-8" style={{ ['--play-scale' as string]: textScale }}>
       {sections.map((section, i) => {
@@ -151,13 +162,18 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
           indices,
           selected: selected?.s === i ? selected.c : null,
           onSelect: c => onSelect(i, c),
+          playing: loop.state?.s === i ? loop.state.c : null,
         };
         const chordStyle = { fontSize: 'calc(1.1rem * var(--play-scale, 1))', lineHeight: 1.3 };
         return (
           <section key={i} className="space-y-3">
-            {sectionHeading(section.name, t) && (
-              <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{sectionHeading(section.name, t)}</h3>
-            )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {sectionHeading(section.name, t) && (
+                <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{sectionHeading(section.name, t)}</h3>
+              )}
+              <LoopButton loop={loop} s={i} chords={section.chords} />
+            </div>
+            {loop.state?.s === i && <LoopControls loop={loop} />}
             {section.key_change && <SectionKeyLine section={section} />}
             {section.lines?.length && tabs.some(tab => tab.line === 0) ? (
               <TabNotes tabs={tabs.filter(tab => tab.line === 0)} inline onEditStaff={onEditStaff} />
