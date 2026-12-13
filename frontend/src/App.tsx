@@ -16,6 +16,7 @@ import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
 import { SongTitleContext } from './lib/songTitle';
+import { cleanNotes, notesToTab } from './lib/audioNotes';
 
 const TabPlayer = lazy(() => import('./components/TabPlayer'));
 const GP_FILES = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -52,6 +53,26 @@ function AppContent() {
   const [inputOpen, setInputOpen] = useState(false);
   const [gpFile, setGpFile] = useState<{ name: string; data: Uint8Array } | null>(null);
   const gpInputRef = useRef<HTMLInputElement>(null);
+
+  // Notes from a recording (beta): read in the browser, written as a tab, then analysed like a pasted tab.
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const [audioStatus, setAudioStatus] = useState<{ pct: number } | { message: string } | null>(null);
+  async function openAudioFile(file: File | undefined) {
+    if (!file) return;
+    setAudioStatus({ pct: 0 });
+    try {
+      const { transcribeAudio } = await import('./lib/audioTranscribe');
+      const { notes, cut } = await transcribeAudio(file, pct => setAudioStatus({ pct }));
+      const tab = notesToTab(cleanNotes(notes));
+      if (!tab) { setAudioStatus({ message: t.audioNoNotes }); return; }
+      setAudioStatus(cut ? { message: t.audioCut } : null);
+      setPasteText(tab);
+      await handleAnalyze(tab);
+    } catch (e) {
+      console.error(e);
+      setAudioStatus({ message: t.audioFailed });
+    }
+  }
 
   async function openGpFile(file: File | undefined) {
     if (!file) return;
@@ -381,6 +402,22 @@ function AppContent() {
                     ref={gpInputRef} type="file" accept={GP_FILES} hidden data-testid="gp-input"
                     onChange={e => { void openGpFile(e.target.files?.[0]); e.target.value = ''; }}
                   />
+                  <button
+                    type="button" onClick={() => audioInputRef.current?.click()} className="ui-btn ui-btn-quiet"
+                    data-testid="audio-open" title={t.audioCredit} disabled={audioStatus !== null && 'pct' in audioStatus}
+                  >
+                    {t.audioOpen} <span className="text-xs uppercase tracking-wide" style={{ color: 'var(--color-accent)' }}>{t.beta}</span>
+                  </button>
+                  <input
+                    ref={audioInputRef} type="file" accept="audio/*" hidden data-testid="audio-input"
+                    onChange={e => { void openAudioFile(e.target.files?.[0]); e.target.value = ''; }}
+                  />
+                  {audioStatus && (
+                    <p className="basis-full text-sm" dir="auto" role="status" data-testid="audio-status" style={{ color: 'var(--color-text-secondary)' }}>
+                      {'pct' in audioStatus ? t.audioWorking.replace('{pct}', String(audioStatus.pct)) : audioStatus.message}
+                    </p>
+                  )}
+                  <p className="basis-full text-xs" dir="auto" style={{ color: 'var(--color-neutral)' }}>{t.audioHelp}</p>
                 </>
               }
             />
