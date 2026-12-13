@@ -253,6 +253,9 @@ def test_tidy_hebrew_fixes_the_models_slips():
     # Live, 13 Dec 17:05 UTC: "אקורד G (IV משאול)", "משאולים מהמודוס הדורי".
     assert tidy_hebrew("אקורד G (IV משאול)") == "אקורד G (IV שאול)"
     assert tidy_hebrew("G ו‑Gm משאולים מהמודוס") == "G ו‑Gm שאולים מהמודוס"
+    # Live, 13 Dec 17:15 UTC.
+    assert tidy_hebrew("האקורד G המשאול מהמודוס הדורי") == "האקורד G השאול מהמודוס הדורי"
+    assert tidy_hebrew("וקנדצה פלגאלית") == "וקדנצה פלגאלית"
     # Chord symbols are left alone.
     assert tidy_hebrew("Dm – Gm – A4") == "Dm – Gm – A4"
 
