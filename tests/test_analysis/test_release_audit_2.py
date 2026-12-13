@@ -221,3 +221,22 @@ def test_repeated_section_keeps_its_key():
     a = analyze_song(song)
     first, again = a.sections[0].key, a.sections[3].key
     assert (again.root_name, again.mode) == (first.root_name, first.mode) == ("A", "natural_minor")
+
+
+def test_section_moved_up_takes_the_earlier_key_moved_up():
+    """שבט אחים ואחיות: verse Am Dm C F (A minor) returns as A#m D#m C# F#.
+
+    The block read F# major (iii vi V I); it is i iv III VI a half step up.
+    """
+    from caspian.analysis.analyzer import analyze_song
+    from caspian.models.input import SongInput
+
+    secs = [("v", "Am Dm C F"), ("v", "Am Dm C F"),
+            ("b", "F Dm Dm C Am/C B Esus4 F"),
+            ("v2", "A#m D#m C# F#"), ("v2", "A#m D#m C# F#")]
+    song = SongInput(title="t", key="Am", sections=[
+        {"name": n, "chords": [{"symbol": c} for c in cs.split()]} for n, cs in secs])
+    a = analyze_song(song)
+    k = a.sections[3].key
+    assert (k.root % 12, k.mode) == (10, "natural_minor")
+    assert [c.roman_numeral for c in a.sections[3].chords] == ["i", "iv", "III", "VI"]
