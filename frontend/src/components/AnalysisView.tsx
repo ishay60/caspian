@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AnalysisResult, LlmAnalysisResult, Section, Key, ChordAnalysis, TabStaff } from '../types';
-import { requestLlmAnalysis, getLlmStatus, LlmError } from '../api';
+import { requestLlmAnalysis, getLlmStatus, LlmError, llmErrorText } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { sectionHeadings } from '../lib/sectionName';
@@ -360,7 +360,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
       });
       setLlmResult(res);
     } catch (err) {
-      if (err instanceof LlmError) setLlmError(err.code === 'llm_busy' ? t.llmBusy : t.llmFailed);
+      if (err instanceof LlmError) setLlmError(llmErrorText(err, t));
       else setLlmError(err instanceof Error ? err.message : 'LLM analysis failed');
     } finally {
       setLlmLoading(false);
