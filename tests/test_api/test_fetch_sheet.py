@@ -108,3 +108,43 @@ def test_each_staff_knows_the_line_it_follows():
     raw = RawChordSheet(title="Y", artist="X", source_url=UG_URL, sections=parse_ug_content(content))
     tabs = api._section_tabs(raw, Key.from_name("B", "major"))
     assert [(t.section, t.line) for t in tabs] == [(0, 1), (0, 2)]
+
+
+# 2026-12-13: an Ultimate Guitar "Tab" page has staves and no chord rows. It
+# opens with its staves, and when the page names no key the key is a guess
+# from the notes and is flagged as one. (Made-up tab: a G major scale run.)
+_STAFF = [
+    "e|-----------------0-2-3-2-0-----------------|",
+    "B|-----------0-1-3-----------3-1-0-----------|",
+    "G|-------0-2---------------------2-0---------|",
+    "D|-0-2-4-----------------------------4-2-0---|",
+    "A|-------------------------------------------|",
+    "E|-3---------------------------------------3-|",
+]
+TAB_URL = "https://tabs.ultimate-guitar.com/tab/x/y-tabs-2"
+
+
+def _tab_sheet(key=None):
+    return RawChordSheet(title="Y", artist="X", source_url=TAB_URL, key=key,
+                         sections=[RawSection(name="Solo", tabs=list(_STAFF), tab_anchors=[0])])
+
+
+def _open_tab(tmp_path, sheet):
+    with patch.object(api, "cache", DiskCache(tmp_path)), \
+         patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(return_value=sheet)):
+        return TestClient(api.app).get("/api/fetch-sheet", params={"url": TAB_URL},
+                                       headers={"Fly-Client-IP": "fetch-tab-test"})
+
+
+def test_a_tab_page_opens_with_its_staves_and_a_flagged_key_guess(tmp_path):
+    r = _open_tab(tmp_path, _tab_sheet())
+    assert r.status_code == 200
+    analysis = r.json()["analysis"]
+    assert len(analysis["tabs"]) == 1 and analysis["tabs"][0]["section"] == 0
+    assert analysis["key_estimated"] is True
+    assert analysis["key"]["root_name"] == "G"
+
+
+def test_a_key_named_by_the_page_is_not_flagged_as_a_guess(tmp_path):
+    r = _open_tab(tmp_path, _tab_sheet(key="Em"))
+    assert r.json()["analysis"]["key_estimated"] is False

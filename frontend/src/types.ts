@@ -248,6 +248,8 @@ export interface AnalysisResult {
   tabs?: TabStaff[];
   /** No chord symbols in the paste: the chords come from the tab's stacked notes. */
   chords_from_tab?: boolean;
+  /** A tab page with no chords and no stated key: the key is a guess from its notes. */
+  key_estimated?: boolean;
   /** The capo fret a fetched sheet is written for; the song sounds this much higher. */
   capo?: number;
 }
@@ -273,6 +275,12 @@ export interface SearchResult {
   version?: number;
   /** The song's other versions on the same site, best first. */
   versions?: SearchResult[];
+  /** A chord sheet, or a tablature page (UG "Tab"). */
+  kind?: 'chords' | 'tab';
+  /** For a tab: the part of the song it covers ("solo", "intro"); "" for the whole song. */
+  part?: string;
+  /** The song's tablature pages on the same site, best first. */
+  tabs?: SearchResult[];
 }
 
 export interface PreviewSection {

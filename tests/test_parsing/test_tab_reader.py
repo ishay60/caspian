@@ -231,3 +231,67 @@ def test_a_staff_without_bar_lines_is_one_bar_by_its_spacing():
         "E|-----------------",
     ])
     assert [ev.position for ev in staff.events] == [0.0, 0.5]
+
+
+# Staff spellings met on real Ultimate Guitar tab pages (2026-12-13); the tabs
+# below are made up for the tests.
+
+def test_colon_bars_and_no_string_names():
+    # ":---" bars and no string names: six strings read as standard tuning.
+    staff = read_staff([
+        ":------0-:",
+        ":-----0--:",
+        ":----0---:",
+        ":---0----:",
+        ":--0-----:",
+        ":-0------:",
+    ])
+    assert staff is not None
+    assert names(staff) == [["E2"], ["A2"], ["D3"], ["G3"], ["B3"], ["E4"]]
+
+
+def test_string_name_without_a_bar():
+    staff = read_staff([
+        "e--------0--",
+        "B------0----",
+        "G----0------",
+        "D--0--------",
+        "A-----------",
+        "E-----------",
+    ])
+    assert staff is not None
+    assert names(staff) == [["D3"], ["G3"], ["B3"], ["E4"]]
+
+
+def test_a_note_after_the_last_bar_is_not_part_of_the_string():
+    staff = read_staff([
+        "e|-----0-|  let ring",
+        "B|----0--|",
+        "G|---0---|",
+        "D|--0----|",
+        "A|-0-----|",
+        "E|0------|",
+    ])
+    assert staff is not None
+    assert names(staff) == [["E2"], ["A2"], ["D3"], ["G3"], ["B3"], ["E4"]]
+
+
+def test_run_together_two_digit_frets_are_split():
+    # "1517" is frets 15 and 17 typed with no dash between them.
+    staff = read_staff([
+        "e|-1517-|",
+        "B|------|",
+        "G|------|",
+        "D|------|",
+        "A|------|",
+        "E|------|",
+    ])
+    assert staff is not None
+    assert [n.fret for ev in staff.events for n in ev.notes] == [15, 17]
+
+
+def test_a_lyric_line_is_not_a_staff_line():
+    from caspian.parsing.tab_reader import is_staff_line
+    assert not is_staff_line("E - and the tide goes out again")
+    assert not is_staff_line("A|  see the night heron fly  |")
+    assert is_staff_line("e|--0--2--3--|")

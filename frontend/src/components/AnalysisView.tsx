@@ -183,6 +183,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const modeLabel = currentKey && (MODE_KEYS as readonly string[]).includes(currentKey.mode)
     ? t[currentKey.mode as typeof MODE_KEYS[number]]
     : currentKey?.mode || '';
+  const tabOnly = (result.tabs?.length ?? 0) > 0 && (result.sections ?? []).every(s => s.chords.length === 0);
   // A fetched sheet's tablature sits in its section; a pasted tab goes under the song.
   const tabsBySection: TabStaff[][] = [];
   const looseTabs: TabStaff[] = [];
@@ -368,6 +369,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
               <dd className="display text-[1.75rem] sm:text-[2.75rem] m-0 whitespace-nowrap">
                 {currentKey ? `${currentKey.root_name} ${modeLabel}` : 'Unknown'}
               </dd>
+              {result.key_estimated && (
+                <dd className="m-0 text-xs sm:text-sm" dir="auto" style={{ color: 'var(--color-on-cover-muted)' }} data-testid="key-estimated">
+                  {t.keyEstimated}
+                </dd>
+              )}
               {currentKey && transposeSemitones === 0 && (result.capo ?? 0) > 0 && (
                 <dd className="m-0 mt-1 text-sm sm:text-base text-end" style={{ color: 'var(--color-on-cover-muted)' }}>
                   {t.soundsIn
@@ -378,6 +384,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
             </dl>
           </div>
 
+          {/* A tab page has no chords: no harmony band or function counts to show. */}
+          {!tabOnly && <>
           <div ref={coverBandRef} className="mt-3 sm:mt-7 h-7 sm:h-14 ribbon-in">
             <HarmonyBand sections={displaySections} onJump={jumpTo} label={t.harmonyMap} />
           </div>
@@ -400,6 +408,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
               </li>
             )}
           </ul>
+          </>}
         </div>
       </section>
 

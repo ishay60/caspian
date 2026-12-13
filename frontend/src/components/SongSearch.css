@@ -424,3 +424,22 @@
 .versions-list button:hover:not(:disabled) {
   border-color: var(--color-accent);
 }
+
+/* The song's tablature pages, shown on the card so a tab is one tap away. */
+.tab-versions {
+  margin-top: 10px;
+  cursor: default;
+}
+
+.tab-versions-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.tab-versions .versions-toggle {
+  margin-top: 8px;
+}

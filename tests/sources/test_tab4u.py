@@ -147,3 +147,28 @@ def test_duet_title_is_just_the_song_name():
     sheet = parse_song_page(html, "https://www.tab4u.com/x")
     assert sheet.title == "לקחת את ידי בידך"
     assert sheet.artist == "מתי כספי ויהודית רביץ"
+
+
+# Tab4u puts tablature in td.tabs rows, one string per row (seen on 9 of 15
+# real pages, 2026-12-13). The page below is made up.
+_TAB_PAGE = """<html><body><h1>אקורדים לשיר גאות שקטה של <a class="artistTitle">להקת הבדיקה</a></h1>
+<div id="songContentTPL">
+<table><tr><td class="song">פתיחה:</td></tr>
+<tr><td class="tabs">e|--0--2--3--|</td></tr><tr><td class="tabs">B|--1--3--0--|</td></tr>
+<tr><td class="tabs">G|--0--2--0--|</td></tr><tr><td class="tabs">D|--2--0--0--|</td></tr>
+<tr><td class="tabs">A|--3-----2--|</td></tr><tr><td class="tabs">E|--------3--|</td></tr></table>
+<br>
+<table><tr><td class="song">בית:</td></tr>
+<tr><td class="chords">G&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;C</td></tr><tr><td class="song">הים חוזר אל החוף</td></tr></table>
+</div></body></html>"""
+
+
+def test_tablature_rows_stay_with_their_section():
+    sheet = parse_song_page(_TAB_PAGE, "https://www.tab4u.com/tabs/songs/1_x.html")
+    intro = sheet.sections[0]
+    assert intro.name == "פתיחה"
+    assert intro.tabs[0] == "e|--0--2--3--|" and len(intro.tabs) == 6
+    assert intro.tab_anchors == [0]
+    verse = sheet.sections[1]
+    assert verse.name == "בית" and not verse.tabs
+    assert any("G" in line for line in verse.lines)
