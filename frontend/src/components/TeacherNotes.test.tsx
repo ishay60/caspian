@@ -59,3 +59,16 @@ test('untitled sections are numbered among themselves', () => {
   expect(form).toContain('Part 2');
   expect(form).not.toContain('Part 4');
 });
+
+// Live check (13 Dec 2026), אין לי ארץ אחרת on Tab4u: a lyrics-only untitled block made the parts read 1, 2, 4, 5.
+test('untitled sections without chords, or with reader-made names, do not leave gaps', () => {
+  const sd = verse.chords[1];
+  const u = (x: string, name = ''): Section => ({ name, chords: [chord(x), sd] });
+  const lyricsOnly: Section = { name: '', chords: [] };
+  render(<SettingsProvider><TeacherNotes sections={[u('C'), lyricsOnly, u('D'), u('E', 'section_7')]} songKey={key} onShow={() => {}} /></SettingsProvider>);
+  const form = screen.getByTestId('tn-form').textContent ?? '';
+  expect(form).toContain('Part 2');
+  expect(form).toContain('Part 3');
+  expect(form).not.toContain('Part 4');
+  expect(form).not.toContain('Part 7');
+});
