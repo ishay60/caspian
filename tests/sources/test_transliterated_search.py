@@ -166,7 +166,7 @@ def test_a_failed_search_is_not_kept(monkeypatch):
     client = TestClient(api.app)
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
-    assert asked.count("שיר חדש") == 2
+    assert asked == ["שיר חדש", "שיר חדש"]
 
 
 def test_a_loose_match_still_tries_the_hebrew_spelling(monkeypatch):
@@ -249,31 +249,21 @@ def test_common_words_spelled_from_the_table():
     assert to_hebrew("shir lashalom") == "שיר לשלום"
 
 
-def test_a_common_word_does_not_hide_the_song(monkeypatch):
-    # Live 13 Dec 2026: "רק בשבילו" listed אם רק תדברי and other songs with רק.
-    # Without the exact title, the longest word is searched alone, and every
-    # result on the page is read (not only the first `limit`).
+def test_every_result_on_the_tab4u_page_is_read(monkeypatch):
+    # "רק בשבילו" gives 442 loose matches on tab4u.com (13 Dec 2026): the exact
+    # title must not be cut off by the request's limit before ranking.
     limits = []
-    crowd = [r("tab4u", f"שיר רק {i}", "זמר") for i in range(30)]
-    asked = _fake_sources(monkeypatch, {
-        "רק בשבילו": crowd,
-        "בשבילו": [r("tab4u", "רק בשבילו", "אמן")],
-    })
+    crowd = [r("tab4u", f"שיר רק {i}", "זמר") for i in range(30)] + [r("tab4u", "רק בשבילה", "אמן")]
+    asked = _fake_sources(monkeypatch, {"רק בשבילה": crowd})
     original = api.Tab4uSource
 
     class Counting(original):
         async def search(self, text, limit=10):
             limits.append(limit)
-            return await super().search(text, limit)
+            return (await super().search(text, limit))[:limit]
 
     monkeypatch.setattr(api, "Tab4uSource", Counting)
-    body = TestClient(api.app).get("/api/search-songs", params={"q": "רק בשבילו", "source": "tab4u"}).json()
-    assert asked == ["רק בשבילו", "בשבילו"]
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "רק בשבילה", "source": "tab4u"}).json()
+    assert asked == ["רק בשבילה"]  # no second search: a Tab4u search takes seconds from Fly
     assert set(limits) == {api.TAB4U_RESULTS}
-    assert body["results"][0]["title"] == "רק בשבילו"
-
-
-def test_the_exact_title_needs_no_second_search(monkeypatch):
-    asked = _fake_sources(monkeypatch, {"רק בשבילו": [r("tab4u", "רק בשבילו", "אמן")]})
-    TestClient(api.app).get("/api/search-songs", params={"q": "רק בשבילו", "source": "tab4u"})
-    assert asked == ["רק בשבילו"]
+    assert body["results"][0]["title"] == "רק בשבילה"
