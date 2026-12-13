@@ -12,6 +12,7 @@
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { SongTitleContext } from '../lib/songTitle';
+import { RecordingRhythmContext } from '../lib/recordingRhythm';
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type { TabStaff } from '../types';
 import { columnCount, tabToAlphaTex, tapRhythm } from '../lib/tabToAlphaTex';
@@ -93,8 +94,11 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
     }).then(r => (r.ok ? r.json() : null)).then(j => { if (!gone && j?.rhythm) setArchive(j.rhythm); }).catch(() => {});
     return () => { gone = true; };
   }, [tabs, title]);
-  const rhythm = tapped ?? archive;
   const needed = tabs ? columnCount(tabs) : 0;
+  // A tab written from a recording keeps the timing heard in it, while the tab is the one written.
+  const heard = useContext(RecordingRhythmContext);
+  const recorded = heard && heard.starts.length === needed ? heard : null;
+  const rhythm = tapped ?? archive;
   const tap = () => {
     if (!tapping) return;
     const next = [...tapping, performance.now()];
@@ -140,7 +144,9 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       a.error.on(() => setFailed(true));
       a.scoreLoaded.on(score => { setTracks(score.tracks.map((tr, i) => tr.name || `${i + 1}`)); setTrack(0); });
       if (file) a.load(file);
-      else a.tex(rhythm ? tabToAlphaTex(tabs ?? [], rhythm.bpm, rhythm.lengths) : tabToAlphaTex(tabs ?? [], bpm));
+      else if (rhythm) a.tex(tabToAlphaTex(tabs ?? [], rhythm.bpm, rhythm.lengths));
+      else if (recorded) a.tex(tabToAlphaTex(tabs ?? [], recorded.bpm, { starts: recorded.starts }));
+      else a.tex(tabToAlphaTex(tabs ?? [], bpm));
       api.current = a;
     }).catch(() => setFailed(true));
     return () => {
@@ -148,7 +154,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       api.current?.destroy();
       api.current = null;
     };
-  }, [tabs, file, bpm, rhythm]);
+  }, [tabs, file, bpm, rhythm, recorded]);
 
   const button = 'px-2 py-1 text-xs rounded-[var(--radius-md)] border';
   return (
@@ -208,7 +214,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
         </div>
       ) : (
         <p dir="auto" className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>
-          {file ? t.gpRealRhythm : tapped ? t.tapYours : archive ? t.archiveRhythm.replace('{pct}', String(Math.round(archive.aligned * 100))) : t.tabPracticeTiming}
+          {file ? t.gpRealRhythm : tapped ? t.tapYours : archive ? t.archiveRhythm.replace('{pct}', String(Math.round(archive.aligned * 100))) : recorded ? t.recordingRhythm.replace('{bpm}', String(Math.round(recorded.bpm))) : t.tabPracticeTiming}
         </p>
       )}
       <div ref={host} className="tab-player-score" style={{ background: '#fff', color: '#000', borderRadius: 'var(--radius-md)' }} />

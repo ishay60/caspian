@@ -52,6 +52,24 @@ function tappedBarTex(columns: string[], lengths: number[]): string {
 }
 
 /**
+ * A 4/4 bar from a recording: `starts` gives each column's place in 16ths
+ * from the bar line (0-15), so the notes keep the timing they were played
+ * with; the gap before the first note rests, and each note lasts until the next.
+ */
+function gridBarTex(columns: string[], starts: number[]): string {
+  if (columns.length === 0) return '\\ts (4 4) r.1';
+  const beats: string[] = [];
+  const at = starts.map(s => Math.min(15, Math.max(0, s)));
+  if (at[0] > 0) beats.push(...pieces(at[0]).map(d => `r.${d}`));
+  columns.forEach((c, i) => {
+    const len = Math.max(1, (i + 1 < at.length ? at[i + 1] : 16) - at[i]);
+    const [first, ...rest] = pieces(len);
+    beats.push(`${c}.${first}`, ...rest.map(d => `r.${d}`));
+  });
+  return `\\ts (4 4) ${beats.join(' ')}`;
+}
+
+/**
  * Tap times (ms, one per column) as lengths in 16ths, and the tempo that keeps
  * them as tapped: the middle gap is a quarter note, every gap rounds to the
  * nearest 16th of it (1 to 16), and the last note lasts as long as the middle gap.
@@ -80,8 +98,12 @@ function columnTex(frets: string[]): string | null {
   return notes.length === 1 ? notes[0] : `(${notes.join(' ')})`;
 }
 
-/** `lengths`: tapped lengths in 16ths, one per column as written (see tapRhythm); without them, one beat each. */
-export function tabToAlphaTex(tabs: TabStaff[], bpm = 90, lengths?: number[]): string {
+/** How a tab should be timed: tapped lengths in 16ths, one per column as written (see tapRhythm), or each
+ *  column's 16th within its bar (a tab written from a recording, see audioNotes). Without either, one beat each. */
+export type TabRhythm = { lengths: number[] } | { starts: number[] };
+
+export function tabToAlphaTex(tabs: TabStaff[], bpm = 90, rhythm?: number[] | TabRhythm): string {
+  const r: TabRhythm | undefined = Array.isArray(rhythm) ? { lengths: rhythm } : rhythm;
   let at = 0;
   const tuning = tabs[0]?.tuning ?? ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'];
   const bars: string[] = [];
@@ -93,10 +115,10 @@ export function tabToAlphaTex(tabs: TabStaff[], bpm = 90, lengths?: number[]): s
       if (col && ev.bar < byBar.length) byBar[ev.bar].push(col);
     }
     const staffBars = byBar.map(cols => {
-      if (!lengths) return pulseBarTex(cols);
-      const mine = lengths.slice(at, at + cols.length);
+      if (!r) return pulseBarTex(cols);
+      const mine = ('lengths' in r ? r.lengths : r.starts).slice(at, at + cols.length);
       at += cols.length;
-      return tappedBarTex(cols, mine);
+      return 'lengths' in r ? tappedBarTex(cols, mine) : gridBarTex(cols, mine);
     });
     for (let r = 0; r < Math.max(staff.repeat, 1); r++) bars.push(...staffBars);
   }
