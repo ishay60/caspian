@@ -100,6 +100,8 @@ function AppContent() {
     setInputOpen(false);
     setShowSplitter(false);
     setError(null);
+    // Open the song at its title, not at the scroll position of the search list.
+    window.scrollTo({ top: 0 });
   }
 
   function handleScanComplete(inputText: string) {

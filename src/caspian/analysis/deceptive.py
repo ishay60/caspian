@@ -10,7 +10,11 @@ from __future__ import annotations
 
 from caspian.models.chord import Chord, ChordQuality
 from caspian.models.key import Key
-from caspian.theory.pitch import note_name
+from caspian.theory.pitch import note_name_in_key
+
+_MINOR_FAMILY = frozenset({
+    ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6,
+})
 
 _DOMINANT_QUALITIES = frozenset({
     ChordQuality.MAJOR,
@@ -34,8 +38,8 @@ def detect_deceptive_resolution(
     if next_chord is None:
         return None
 
-    # A repeated chord hasn't resolved anywhere yet.
-    if next_chord.root == chord.root and next_chord.quality == chord.quality:
+    # The same root again (A → A7, A7 → Asus4) hasn't resolved anywhere yet.
+    if next_chord.root == chord.root:
         return None
 
     if chord.quality not in _DOMINANT_QUALITIES:
@@ -51,7 +55,21 @@ def detect_deceptive_resolution(
     if next_chord.root == expected_target:
         return None  # Normal resolution
 
-    expected_name = note_name(expected_target)
+    # A deceptive resolution puts a stand-in where the tonic was expected:
+    # V → vi (VI in minor), a step above the dominant; V → bVI; or V → IV
+    # (https://musictheory.pugetsound.edu/mt21c/cadences.html,
+    # https://en.wikipedia.org/wiki/Cadence#Interrupted_(deceptive)_cadence).
+    # Any other move (V → ii, V → iii, D7 → A7) is just a chord change.
+    step = (next_chord.root - chord.root) % 12
+    if step not in (1, 2, 10):
+        return None
+    # V → IV with a major IV is the blues turnaround (E7 → D7 in A) and the
+    # rock "backwards" move (D → C in G), not a resolution that was dodged.
+    # V → iv in a minor key (E → Dm in A minor) still reads as one.
+    if step == 10 and next_chord.quality not in _MINOR_FAMILY:
+        return None
+
+    expected_name = note_name_in_key(expected_target, key.scale_pitches, key.mode, key_root_name=key.root_name)
     return (
         f"Deceptive: {chord.symbol} expected → {expected_name}, "
         f"got → {next_chord.symbol}"
