@@ -9,7 +9,7 @@
  */
 
 import type { HeardNote } from './audioNotes';
-import { extractNotes } from './audioExtract';
+import { extractNotes, frameLoudness } from './audioExtract';
 
 /** Basic Pitch reads 22,050 Hz mono audio. */
 const SAMPLE_RATE = 22050;
@@ -54,6 +54,7 @@ export async function transcribeAudio(file: Blob, onProgress: (pct: number) => v
     p => onProgress(Math.round(p * 100)),
   );
   // Thresholds, attack joining and tempo from scripts/audio-eval (see audioExtract).
-  const { notes, bpm, steps } = extractNotes(frames, onsets, contours);
+  // Loudness per model frame: a smooth repeat of the same note shows as a dip (see splitAtDips).
+  const { notes, bpm, steps } = extractNotes(frames, onsets, contours, 'best', frameLoudness(buffer.getChannelData(0)));
   return { notes, bpm, steps, seconds, cut };
 }
