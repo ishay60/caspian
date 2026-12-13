@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -16,6 +17,9 @@ if _ENV_FILE.exists():
         if line and not line.startswith("#") and "=" in line:
             key, _, value = line.partition("=")
             os.environ.setdefault(key.strip(), value.strip())
+
+
+logger = logging.getLogger(__name__)
 
 
 class LLMNotConfiguredError(Exception):
@@ -509,10 +513,15 @@ _HEBREW_FIXES = [
     (re.compile(r"ריצה בתחתית"), lambda m: "קו כרומטי בבס"),
     # Live, 13 Dec 19:05 UTC, on הללויה: English and transliterated terms.
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)(?:פרי?גיאן|פריגיאני)(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "פריגי"),
-    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)דוריאן(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "דורי"),
-    (re.compile(r"(?<![\u05d0-\u05ea])(ו?ב?ה?)מפתחות(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "סולמות"),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})דוריא[נן](?:י|ית)?(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "דורי"),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})פירי(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "פריגי"),
+    (re.compile(r"קרומטי"), lambda m: "כרומטי"),
+    (re.compile(r"קווי (?:ה)?קו (ה?כרומטי)(?:ים)?"), lambda m: "קווים " + m.group(1) + "ים"),
+    # A key is סולם; "מפתח" in a write-up is always the English "key" translated.
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})מפתח(ות)?(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + ("סולמות" if m.group(2) else "סולם")),
     (re.compile(r"(?:ב?[\-\u2011])?line\s+clich[eé]s?", re.IGNORECASE), lambda m: "קווים כרומטיים מעל צליל קבוע"),
-    (re.compile(r"(?:ב?[\-\u2011])?backdoor\s+dominants?", re.IGNORECASE), lambda m: "דומיננטה מהמעלה השביעית המונמכת (bVII7)"),
+    (re.compile(r"(?:ה?[\-\u2011])?back[\-\u2011\s]?door\s+dominants?", re.IGNORECASE), lambda m: "דומיננטה מהמעלה השביעית המונמכת (bVII7)"),
     (re.compile(r"(?<![\u05d0-\u05ea])הקדנצית(?![\u05d0-\u05ea])"), lambda m: "הקדנצה"),
     # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
@@ -524,7 +533,16 @@ def tidy_hebrew(text: str) -> str:
     """Fix the free model's known slips in a Hebrew write-up (English mode names, made-up words)."""
     for pattern, repl in _HEBREW_FIXES:
         text = pattern.sub(repl, text)
+    # English words still left (chords and numerals aside) are logged, so the
+    # next ones can be added here.
+    left = [w for w in re.findall(r"[A-Za-z][A-Za-z'\-]{3,}", text) if not _CHORDISH.fullmatch(w)]
+    if left:
+        logger.info("English left in Hebrew write-up: %s", ", ".join(sorted(set(left))))
     return text
+
+
+# Chord symbols and roman numerals that look like words: "Gmaj7", "sus4", "Bbm7b5".
+_CHORDISH = re.compile(r"[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|M)?[0-9b#/A-Ga-z]*|[ivIV]+[0-9a-z]*|sus[0-9]*|add[0-9]*")
 
 
 def _tidy(result: dict[str, Any], analysis_json: dict[str, Any]) -> dict[str, Any]:
