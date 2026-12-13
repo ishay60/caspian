@@ -60,3 +60,11 @@ export function countFunctions(sections: Section[]): Record<HarmonicFunction, nu
   for (const s of sections) for (const c of s.chords) counts[getChordFunction(c)]++;
   return counts;
 }
+
+/** The five functions plus the neutral colour, for a key that explains every colour on the sheet. */
+export function colourKeyEntries(t: Translations) {
+  return [
+    ...harmonicFunctions(t),
+    { id: 'other' as const, name: t.otherNonDiatonic, def: t.otherDef, color: FUNCTION_VAR.other },
+  ];
+}
