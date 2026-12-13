@@ -307,3 +307,31 @@ def test_auto_key_follows_sections_that_rest_in_another_key():
     ])
     key = analyze_song(song).key
     assert (key.root_name, key.mode) == ("E", "natural_minor")
+
+
+def _song_key(progs, key=""):
+    song = SongInput(title="t", artist="a", key=key, sections=[
+        SectionInput(name=f"P{i}", chords=[ChordInput(symbol=c) for c in p.split()])
+        for i, p in enumerate(progs)
+    ])
+    k = analyze_song(song).key
+    return k.root_name, k.mode
+
+
+def test_song_dwelling_on_iv_reads_the_key_a_fifth_up():
+    # Time After Time (Tab4u): verse F C F C ... F G Em F; Em fits neither F
+    # major nor F minor. Hooktheory has the song in C major.
+    verse = "F C " * 8 + "F G Em F F G Em F"
+    chorus = "G Am F G C G Am F G C"
+    assert _song_key(["F G Em F", verse, verse, chorus, "F G Em F", verse, chorus, "F F F F"]) == ("C", "major")
+
+
+def test_blues_whose_lines_end_on_iv7_reads_the_i_key():
+    # Sweet Home Chicago (UG): a 12-bar blues in E, B7 -> A7 is V7 -> IV7.
+    verse = "E5 A5 E5 A7 E5 B7 A7"
+    assert _song_key(["A Am E7 B7", verse, verse, "E5 A5 E5 B7 A7 E5", verse, "E5 A5 E5 B7 A7"]) == ("E", "major")
+
+
+def test_song_with_v_of_v_keeps_its_key():
+    # A plain I IV V song with a V/V (D in G) stays in G.
+    assert _song_key(["G C G D", "G Em C D", "A D G G", "G C D G"]) == ("G", "major")
