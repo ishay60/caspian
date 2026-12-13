@@ -68,8 +68,10 @@ export interface LlmStatus {
 
 /** A narrative failure the server names by code, for the page to word. */
 export class LlmError extends Error {
-  constructor(public code: string) {
+  code: string;
+  constructor(code: string) {
     super(code);
+    this.code = code;
   }
 }
 
