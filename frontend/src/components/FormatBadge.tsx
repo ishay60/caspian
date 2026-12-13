@@ -1,3 +1,5 @@
+import { useTranslations } from '../lib/settingsContext';
+
 interface FormatBadgeProps {
   format: string;
   confidence: 'high' | 'medium' | 'low';
@@ -15,14 +17,11 @@ const formatLabels: Record<string, string> = {
   unknown: 'Unknown format',
 };
 
-const confidenceText: Record<FormatBadgeProps['confidence'], string> = {
-  high: 'sure',
-  medium: 'likely',
-  low: 'unsure',
-};
 
 export function FormatBadge({ format, confidence, isManual, onClick }: FormatBadgeProps) {
+  const t = useTranslations();
   const label = formatLabels[format] || formatLabels.unknown;
+  const confidenceText = { high: t.fmtSure, medium: t.fmtLikely, low: t.fmtUnsure };
 
   return (
     <button
@@ -30,9 +29,8 @@ export function FormatBadge({ format, confidence, isManual, onClick }: FormatBad
       onClick={onClick}
       className="ui-btn"
       style={{ minHeight: '2rem', fontSize: '0.8125rem' }}
-      aria-label={`${isManual ? 'Manually selected' : 'Auto-detected'} format: ${label}`}
     >
-      <span style={{ color: 'var(--color-neutral)' }}>{isManual ? 'Format' : 'Detected'}</span>
+      <span style={{ color: 'var(--color-neutral)' }}>{isManual ? t.fmtManual : t.fmtDetected}</span>
       <span>{label}</span>
       {!isManual && (
         <span style={{ color: 'var(--color-neutral)' }}>({confidenceText[confidence]})</span>

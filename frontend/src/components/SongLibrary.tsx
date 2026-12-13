@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AnalysisResult } from '../types';
 import { useSettings } from '../lib/settingsContext';
 import {
@@ -101,6 +101,25 @@ export function SongLibrary({
       setSongs(getSongs());
     }
   }, []);
+
+  // Escape or a press outside closes the panel; Escape puts focus back on its button.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); toggleRef.current?.focus(); }
+    };
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [open]);
 
   // Refresh the song list whenever the panel is opened
   useEffect(() => {
@@ -231,9 +250,10 @@ export function SongLibrary({
     : songs;
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       {/* Toggle button */}
       <button
+        ref={toggleRef}
         type="button"
         onClick={() => setOpen(!open)}
         className="ui-btn ui-btn-quiet"
@@ -299,7 +319,7 @@ export function SongLibrary({
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                   placeholder={t.searchPlaceholder}
-                  className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border outline-none transition-colors"
+                  className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border transition-colors"
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
                     borderColor: 'var(--color-border)',
@@ -378,17 +398,20 @@ export function SongLibrary({
                   style={{ borderColor: 'var(--color-border)' }}
                 >
                   <div
-                    className="flex items-start gap-2 px-4 py-2.5 cursor-pointer hover:brightness-125 transition-all"
+                    className="flex items-start gap-2 px-4 py-2.5 hover:brightness-125 transition-all"
                     style={{ backgroundColor: 'var(--color-surface)' }}
-                    onClick={() => handleLoad(song)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') handleLoad(song);
-                    }}
                   >
-                    {/* Song info */}
-                    <div className="flex-1 min-w-0">
+                    {/* Song info: opens the song. The delete button is its sibling,
+                        not inside it (a button inside a button can't be reached). */}
+                    <div
+                      className="flex-1 min-w-0 cursor-pointer"
+                      onClick={() => handleLoad(song)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleLoad(song); }
+                      }}
+                    >
                       <div
                         className="text-sm font-medium truncate"
                         dir="auto"
@@ -449,7 +472,9 @@ export function SongLibrary({
                         e.stopPropagation();
                         handleDelete(song.id);
                       }}
-                      className="shrink-0 mt-1 p-1 rounded transition-colors cursor-pointer opacity-0 group-hover:opacity-100"
+                      // Shown on touch screens and to the keyboard; a mouse sees it on hover.
+                      className="shrink-0 mt-1 p-1.5 rounded transition-colors cursor-pointer opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                      aria-label={confirmDeleteId === song.id ? t.libDeleteConfirm : t.libDelete}
                       style={{
                         color:
                           confirmDeleteId === song.id

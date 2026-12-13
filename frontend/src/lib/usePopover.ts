@@ -11,7 +11,12 @@ export function usePopover<T extends HTMLElement = HTMLDivElement>() {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      // Give focus back to the button that opened it, so the keyboard user isn't left on <body>.
+      if (ref.current?.contains(document.activeElement)) {
+        ref.current.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+      }
     }
     document.addEventListener('pointerdown', onPointer);
     document.addEventListener('keydown', onKey);

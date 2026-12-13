@@ -16,6 +16,7 @@ import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
 import { SongTitleContext } from './lib/songTitle';
+import { cleanNotes, notesToTab } from './lib/audioNotes';
 
 const TabPlayer = lazy(() => import('./components/TabPlayer'));
 const GP_FILES = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -52,6 +53,26 @@ function AppContent() {
   const [inputOpen, setInputOpen] = useState(false);
   const [gpFile, setGpFile] = useState<{ name: string; data: Uint8Array } | null>(null);
   const gpInputRef = useRef<HTMLInputElement>(null);
+
+  // Notes from a recording (beta): read in the browser, written as a tab, then analysed like a pasted tab.
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const [audioStatus, setAudioStatus] = useState<{ pct: number } | { message: string } | null>(null);
+  async function openAudioFile(file: File | undefined) {
+    if (!file) return;
+    setAudioStatus({ pct: 0 });
+    try {
+      const { transcribeAudio } = await import('./lib/audioTranscribe');
+      const { notes, cut } = await transcribeAudio(file, pct => setAudioStatus({ pct }));
+      const tab = notesToTab(cleanNotes(notes));
+      if (!tab) { setAudioStatus({ message: t.audioNoNotes }); return; }
+      setAudioStatus(cut ? { message: t.audioCut } : null);
+      setPasteText(tab);
+      await handleAnalyze(tab);
+    } catch (e) {
+      console.error(e);
+      setAudioStatus({ message: t.audioFailed });
+    }
+  }
 
   async function openGpFile(file: File | undefined) {
     if (!file) return;
@@ -167,13 +188,13 @@ function AppContent() {
   const functions = colourKeyEntries(t);
   const hasResult = Boolean(result);
   const legend = functions.map(f => (
-    <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
+    <li key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
       <span aria-hidden className="block h-[0.9rem] w-9 translate-y-[2px]" style={{ backgroundColor: f.color }} />
       <div className="text-[0.9375rem] leading-snug">
-        <dt className="inline-flex items-center gap-1.5 font-semibold"><FunctionMark fn={f.id} size={10} /><a href={learnAnchor(f.id)} className="underline decoration-1 underline-offset-2" style={{ color: 'inherit' }}>{f.name}</a>.</dt>
-        <dd className="inline" style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</dd>
+        <strong className="inline-flex items-center gap-1.5 font-semibold"><FunctionMark fn={f.id} size={10} /><a href={learnAnchor(f.id)} className="underline decoration-1 underline-offset-2" style={{ color: 'inherit' }}>{f.name}</a>.</strong>
+        <span style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</span>
       </div>
-    </div>
+    </li>
   ));
   const tabs = [
     { id: 'search' as const, label: t.searchOnline },
@@ -240,10 +261,10 @@ function AppContent() {
                 <p className="mt-4 text-base sm:text-lg leading-relaxed max-w-[46ch]" style={{ color: 'var(--color-on-cover-muted)' }}>
                   {t.heroLead}
                 </p>
-                <dl className="hidden lg:block mt-8 space-y-2.5">{legend}</dl>
+                <ul className="hidden lg:block mt-8 space-y-2.5">{legend}</ul>
               </div>
               <div>{renderWorkspace()}</div>
-              <dl className="cover lg:hidden space-y-2.5">{legend}</dl>
+              <ul className="cover lg:hidden space-y-2.5">{legend}</ul>
             </div>
           </section>
         )}
@@ -381,6 +402,22 @@ function AppContent() {
                     ref={gpInputRef} type="file" accept={GP_FILES} hidden data-testid="gp-input"
                     onChange={e => { void openGpFile(e.target.files?.[0]); e.target.value = ''; }}
                   />
+                  <button
+                    type="button" onClick={() => audioInputRef.current?.click()} className="ui-btn ui-btn-quiet"
+                    data-testid="audio-open" title={t.audioCredit} disabled={audioStatus !== null && 'pct' in audioStatus}
+                  >
+                    {t.audioOpen} <span className="text-xs uppercase tracking-wide" style={{ color: 'var(--color-accent)' }}>{t.beta}</span>
+                  </button>
+                  <input
+                    ref={audioInputRef} type="file" accept="audio/*" hidden data-testid="audio-input"
+                    onChange={e => { void openAudioFile(e.target.files?.[0]); e.target.value = ''; }}
+                  />
+                  {audioStatus && (
+                    <p className="basis-full text-sm" dir="auto" role="status" data-testid="audio-status" style={{ color: 'var(--color-text-secondary)' }}>
+                      {'pct' in audioStatus ? t.audioWorking.replace('{pct}', String(audioStatus.pct)) : audioStatus.message}
+                    </p>
+                  )}
+                  <p className="basis-full text-xs" dir="auto" style={{ color: 'var(--color-neutral)' }}>{t.audioHelp}</p>
                 </>
               }
             />
