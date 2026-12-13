@@ -223,3 +223,28 @@ test('the search speaks Hebrew when the app is in Hebrew', async () => {
   expect(screen.getByText(/נמצאו \d+ תוצאות/)).toBeTruthy();
   localStorage.clear();
 });
+
+// Roadmap (13 Dec 2026): the note promises a Tab4u sheet shows its tab if it
+// has one; a sheet opened without one now says it has none.
+test('a sheet opened after the no-tab note says it has no tab either', async () => {
+  vi.mocked(api.searchSongs).mockResolvedValue(answer([song('Slow Tide', 'tab4u')]));
+  vi.mocked(api.fetchSheet).mockResolvedValue({ title: 'Slow Tide', artist: 'x', key: null, tabs: [] } as never);
+  const onSongSelected = vi.fn();
+  render(<SongSearch onSongSelected={onSongSelected} />);
+  typeQuery('slow tide');
+  await debounce();
+  expect(screen.getByTestId('no-tab-note')).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getAllByText('Slow Tide')[0]); });
+  expect(onSongSelected.mock.calls[0][0].no_tab_found).toBe(true);
+});
+
+test('a sheet with a tab is not marked as having none', async () => {
+  vi.mocked(api.searchSongs).mockResolvedValue(answer([song('Slow Tide', 'tab4u')]));
+  vi.mocked(api.fetchSheet).mockResolvedValue({ title: 'Slow Tide', artist: 'x', key: null, tabs: [{}] } as never);
+  const onSongSelected = vi.fn();
+  render(<SongSearch onSongSelected={onSongSelected} />);
+  typeQuery('slow tide');
+  await debounce();
+  await act(async () => { fireEvent.click(screen.getAllByText('Slow Tide')[0]); });
+  expect(onSongSelected.mock.calls[0][0].no_tab_found).toBeUndefined();
+});

@@ -388,6 +388,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                   {t.keyEstimated}
                 </dd>
               )}
+              {result.no_tab_found && (
+                <dd className="m-0 mt-1 text-xs sm:text-sm" dir="auto" style={{ color: 'var(--color-on-cover-muted)' }} data-testid="no-tab-in-sheet">
+                  {t.noTabInSheet}
+                </dd>
+              )}
               {currentKey && (userCapo !== 0 ? capoTotal > 0 : transposeSemitones === 0 && sheetCapo > 0) && (
                 <dd className="m-0 mt-1 text-sm sm:text-base text-end" style={{ color: 'var(--color-on-cover-muted)' }} data-testid="sounds-in">
                   {t.soundsIn
