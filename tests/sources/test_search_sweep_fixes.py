@@ -39,3 +39,42 @@ def test_asking_for_a_tab_still_puts_the_tab_first():
         _r("Slow Tide", "Other Band", source="tab4u", votes=0, rating=0),
     ]
     assert rank_results("slow tide tab", results, 10)[0].kind == "tab"
+
+
+# --- 60-query search sweep (13 Dec 2026, caspian.fly.dev) ---
+
+def test_a_typo_in_a_long_word_still_matches():
+    assert match_score("yesturday beatles", _r("Yesterday", "The Beatles")) == 1
+    assert match_score("sweet home alabma", _r("Sweet Home Alabama", "Lynyrd Skynyrd")) == 2
+    # Short words and Hebrew are compared as typed.
+    assert match_score("love", _r("Live", "X")) == 0
+    assert match_score("hello", _r("Hallo", "X")) == 2  # a typo away, but...
+    top = rank_results("hello", [_r("Hallo", "X", votes=9000), _r("Hello", "Adele", votes=10)], 10)
+    assert top[0].title == "Hello"  # ...the title spelled as typed comes first
+
+
+def test_typo_query_lists_the_song_first():
+    results = [
+        _r("Let It Be", "The Beatles", source="tab4u", votes=900),
+        _r("Hey Jude", "The Beatles", source="tab4u", votes=800),
+        _r("Yesterday", "The Beatles", votes=50),
+    ]
+    assert rank_results("yesturday beatles", results, 10)[0].title == "Yesterday"
+    results = [
+        _r("Sweet Home Alabma", "Lynyrd Skynyrd", kind="tab", votes=10),
+        _r("Sweet Home Alabama", "Lynyrd Skynyrd", votes=5000),
+    ]
+    top = rank_results("sweet home alabma", results, 10)[0]
+    assert (top.title, top.kind) == ("Sweet Home Alabama", "chords")
+
+
+def test_a_mashup_is_not_the_song_with_a_subtitle():
+    results = [
+        _r("Coldplay - Yellow - Fix You", "Misc Mashups", votes=900),
+        _r("Coldplay - Yellow - The Cranberries - Linger", "Misc Mashups", votes=800),
+        _r("Yellow", "Coldplay", votes=100),
+    ]
+    top = rank_results("Coldplay Yellow", results, 10)[0]
+    assert (top.title, top.artist) == ("Yellow", "Coldplay")
+    # The subtitle rule still holds for real subtitles.
+    assert match_score("voodoo child", _r("Voodoo Child Slight Return", "Jimi Hendrix")) == 2

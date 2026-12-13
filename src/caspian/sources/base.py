@@ -176,6 +176,38 @@ def title_guesses(query: str) -> list[str]:
     return list(dict.fromkeys(" ".join(g) for g in guesses if len(g) >= 2))
 
 
+def _typo(a: str, b: str) -> bool:
+    """Whether two Latin words of five letters or more differ by one typo.
+
+    One letter added, dropped, changed or two side by side swapped
+    (Damerau-Levenshtein distance 1), first letter kept: "yesturday" is
+    "yesterday", "alabma" is "alabama" (live sweep 13 Dec 2026: both missed).
+    """
+    if a == b or min(len(a), len(b)) < 5 or abs(len(a) - len(b)) > 1 or a[0] != b[0]:
+        return False
+    if not (a.isascii() and b.isascii()):
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(diff) == 1 or (len(diff) == 2 and diff[1] == diff[0] + 1
+                                  and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]])
+    short, long_ = sorted((a, b), key=len)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def _same_word(a: str, b: str) -> bool:
+    return a == b or _typo(a, b)
+
+
+def _same_words(a: list[str], b: list[str]) -> bool:
+    return len(a) == len(b) and all(_same_word(x, y) for x, y in zip(a, b))
+
+
+# UG files medleys and mashups under these artists, titled by the songs in them
+# ("Coldplay - Yellow - Fix You"): such a title is not a song with a subtitle.
+_MEDLEY_WORDS = {"mashup", "mashups", "medley", "medleys"}
+
+
 def _subtitled(title: list[str], name: list[str]) -> bool:
     """Whether `title` is `name` followed by a subtitle of at most three words."""
     return (len(name) >= 2 and len(name) < len(title) <= len(name) + _MAX_SUBTITLE_WORDS
@@ -193,9 +225,15 @@ def match_score(query: str, r: "SearchResult", spellings: tuple[str, ...] = ()) 
     """
     q = _words(song_query(query))
     title = _words(r.title)
-    if title == q or _subtitled(title, q):
+    artist = _words(r.artist)
+    if _same_words(title, q):
         return 2
-    plain = 1 if all(w in title + _words(r.artist) for w in q) else 0
+    # "Coldplay Yellow" is not UG's mashup "Coldplay - Yellow - Fix You" (live
+    # sweep 13 Dec 2026: two mashups were listed above Coldplay's Yellow).
+    if not _MEDLEY_WORDS & set(artist) and _subtitled(title, q):
+        return 2
+    words = title + artist
+    plain = 1 if all(any(_same_word(w, x) for x in words) for w in q) else 0
     if not plain and 2 <= len(title) < len(q) and title in (q[:len(title)], q[-len(title):]):
         # The title typed with the wrong artist: "אגדת דשא שלמה ארצי" is Arik
         # Einstein's song on Tab4u, and was listed 29th behind Artzi's songs
@@ -242,8 +280,14 @@ def rank_results(
         artist = _words(r.artist)
         return bool(artist) and all(w in typed for w in artist)
 
+    def exact(r: "SearchResult") -> bool:
+        # A title spelled as typed before one that is a typo away ("hello", "hallo").
+        title = _words(r.title)
+        return title == q or all(w in title + _words(r.artist) for w in q)
+
     ranked = sorted(
-        results, key=lambda r: (match(r), by_artist(r), r.kind != "lyrics", r.quality_score()), reverse=True
+        results, key=lambda r: (match(r), by_artist(r), exact(r), r.kind != "lyrics", r.quality_score()),
+        reverse=True,
     )
     # Guitar Pro files are not cards of their own: each joins its song's card (below).
     gp: dict[tuple, list[SearchResult]] = {}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backtrackStarts, splitAtDips, estimateTempo, joinAttacks, onsetTimes, quantize, type FrameNote } from './audioExtract';
+import { backtrackStarts, dropFaint, splitAtDips, estimateTempo, joinAttacks, onsetTimes, quantize, type FrameNote } from './audioExtract';
 import type { HeardNote } from './audioNotes';
 
 const h = (t: number, p = 60): HeardNote => ({ startTimeSeconds: t, durationSeconds: 0.3, pitchMidi: p, amplitude: 0.6 });
@@ -12,6 +12,11 @@ describe('estimateTempo', () => {
   });
   it('needs at least three notes', () => {
     expect(estimateTempo([0, 0.5])).toBeNull();
+  });
+  it('writes a fast eighth-note grid as sixteenths at half the tempo', () => {
+    // chords a quarter apart at 90 bpm (0.667 s) with 16th-note runs (0.167 s)
+    const starts = [0, 0.667, 1.333, 2.0, 2.167, 2.333, 2.5, 2.667, 3.333, 4.0, 4.167, 4.333, 4.5, 4.667];
+    expect(Math.abs(estimateTempo(starts)! - 90)).toBeLessThanOrEqual(1.5);
   });
 });
 
@@ -64,5 +69,20 @@ describe('splitAtDips', () => {
     expect(splitAtDips([note], loud, on(80, [], 62))).toHaveLength(1);
     const tail = Array.from({ length: 80 }, (_, f) => (f === 72 ? 0.02 : 0.2));
     expect(splitAtDips([note], tail, on(80, [74], 62)).map(n => [n.startFrame, n.durationFrames])).toEqual([[0, 72]]);
+  });
+});
+
+describe('dropFaint', () => {
+  const note = (t: number, p: number, a: number, d = 0.4): HeardNote => ({ startTimeSeconds: t, durationSeconds: d, pitchMidi: p, amplitude: a });
+  const riff = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t, i) => note(t, 43 + (i % 3), 0.75));
+  it('drops short faint blips and faint notes under a louder one', () => {
+    const blip = note(1.02, 100, 0.34, 0.09); // a squeal over the riff
+    const hum = note(2.0, 30, 0.38, 0.26); // a low rumble under a louder chord
+    const out = dropFaint([...riff, blip, hum]);
+    expect(out).toHaveLength(riff.length);
+  });
+  it('keeps a quiet note that sounds alone', () => {
+    const fade = note(5, 45, 0.38, 0.6);
+    expect(dropFaint([...riff, fade])).toContain(fade);
   });
 });
