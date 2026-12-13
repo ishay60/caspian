@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from fastapi import HTTPException
 
-from caspian.sources.base import SearchResult, match_score, rank_results, song_query
+from caspian.sources.base import SearchResult, match_score, rank_results, song_query, title_guesses
 from caspian.sources.transliterate import is_latin_query, model_spellings, to_hebrew
 from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content
 from caspian.sources.tab4u import Tab4uSource
@@ -1060,6 +1060,19 @@ async def search_songs(
                 results = [r for r in results if not (r.url in seen or seen.add(r.url))]
         else:
             results = await ask(q)
+
+        if not any(match_score(q, r) >= 1 for r in results):
+            # The sites search titles, so a song typed with its artist can
+            # find nothing ("So What Miles Davis" gave David Guetta songs; "So
+            # What" alone finds it, live 13 Dec 2026). Try the query without
+            # its last or first words, which is where the artist usually is;
+            # the ranking below still wants every typed word in the title or
+            # artist.
+            parts = title_guesses(q)
+            if parts:
+                more = await asyncio.gather(*(ask(p) for p in parts))
+                seen = {r.url for r in results}
+                results = results + [r for a in more for r in a if not (r.url in seen or seen.add(r.url))]
 
         results = rank_results(q, results, limit, tuple(searched_as))
 

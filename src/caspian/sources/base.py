@@ -154,6 +154,20 @@ def song_query(query: str) -> str:
 _MAX_SUBTITLE_WORDS = 3
 
 
+def title_guesses(query: str) -> list[str]:
+    """The query with one or two words cut from the end or the start.
+
+    "So What Miles Davis" -> "So What Miles", "So What", "What Miles Davis",
+    "Miles Davis": one of them is the title when the artist was typed too.
+    Only for queries of three words or more, and each guess keeps two words.
+    """
+    words = song_query(query).split()
+    if len(words) < 3:
+        return []
+    guesses = [words[:-1], words[:-2], words[1:], words[2:]]
+    return list(dict.fromkeys(" ".join(g) for g in guesses if len(g) >= 2))
+
+
 def _subtitled(title: list[str], name: list[str]) -> bool:
     """Whether `title` is `name` followed by a subtitle of at most three words."""
     return (len(name) >= 2 and len(name) < len(title) <= len(name) + _MAX_SUBTITLE_WORDS
