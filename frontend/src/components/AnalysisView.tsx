@@ -417,7 +417,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
 
       {/* Compact song map, pinned under the header where the side spine doesn't fit */}
       {!coverBandVisible && (
-        <div className="cover min-[1400px]:hidden fixed inset-x-0 top-14 z-30">
+        <div className="cover min-[1400px]:hidden fixed inset-x-0 top-14 z-30" data-pinned-top>
           <div className="mx-auto max-w-[76rem] px-4 sm:px-6 h-6">
             <HarmonyBand sections={displaySections} activeSection={activeSection} onJump={jumpTo} label={t.spineLabel} thin />
           </div>
