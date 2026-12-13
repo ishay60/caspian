@@ -59,8 +59,11 @@ describe('power chords and stray notes (real riffs, 13 Dec 2026)', () => {
     expect([...powerChordShape([49, 56])!]).toEqual([[4, 4], [3, 6]]); // C#5: A4 D6
     expect([...powerChordShape([40, 47, 52])!]).toEqual([[5, 0], [4, 2], [3, 2]]); // E5 open
     expect([...powerChordShape([50, 57, 62])!]).toEqual([[3, 0], [2, 2], [1, 3]]); // D5 open, octave on B
+    expect([...powerChordShape([50, 57])!]).toEqual([[4, 5], [3, 7]]); // two-note D5: A5 D7 (Blitzkrieg)
+    expect([...powerChordShape([52, 59])!]).toEqual([[4, 7], [3, 9]]); // E5 up the neck: A7 D9
     expect(powerChordShape([48, 52, 55])).toBeNull(); // C major is not a power chord
     expect(placeChord([43, 50]).get(5)).toBe(3);
+    expect([...placeChord([40, 52, 59])].sort()).toEqual([[3, 9], [4, 7], [5, 0]]); // open E under A7 D9
   });
   it('does not move a riff an octave for one or two stray notes', () => {
     const riff = [43, 50, 42, 49, 47, 54, 45, 52, 47, 54, 49, 56];
