@@ -99,6 +99,7 @@ class FormatDetector:
     def _is_tab4u_html(text: str) -> bool:
         """Check if text is Tab4u HTML paste."""
         tab4u_indicators = [
+            'id="songContentTPL"',
             'class="song_words"',
             'tab4u.com',
             'class="chords"',
@@ -378,7 +379,15 @@ class Tab4uHTMLParser:
             normalize_website_paste,
         )
 
-        # Extract text from HTML, then normalize
+        # Today's Tab4u song page (view source / saved page): read it with the
+        # same reader as a searched Tab4u song, so both open the same.
+        if "songContentTPL" in text:
+            from caspian.sources.converter import convert_raw_to_song_input
+            from caspian.sources.tab4u import parse_song_page
+
+            return convert_raw_to_song_input(parse_song_page(text, "https://www.tab4u.com/"))
+
+        # Old site markup (song_words / pre.chords): extract text, then normalize
         extracted = parse_tab4u_html(text)
         normalized = normalize_website_paste(extracted)
         return parse_format_a(normalized)
