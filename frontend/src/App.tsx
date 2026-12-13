@@ -10,6 +10,7 @@ import { SettingsBar } from './components/SettingsBar';
 import { SongLibrary } from './components/SongLibrary';
 import { UserMenu } from './components/UserMenu';
 import { colourKeyEntries } from './lib/chordColor';
+import { learnAnchor } from './lib/learnContent';
 import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
@@ -17,6 +18,7 @@ import { SongTitleContext } from './lib/songTitle';
 
 const TabPlayer = lazy(() => import('./components/TabPlayer'));
 const GP_FILES = '.gp3,.gp4,.gp5,.gpx,.gp';
+const LearnPage = lazy(() => import('./components/LearnPage').then(m => ({ default: m.LearnPage })));
 const Tuner = lazy(() => import('./components/Tuner').then(m => ({ default: m.Tuner })));
 
 function AppContent() {
@@ -26,6 +28,21 @@ function AppContent() {
   const [error, setError] = useState<string | null>(null);
   const [showSplitter, setShowSplitter] = useState(false);
   const [showTuner, setShowTuner] = useState(false);
+  // The Learn page opens at #learn, or at one topic: #learn-borrowed.
+  const learnFromHash = () => {
+    const m = /^#learn(?:-([\w-]+))?$/.exec(window.location.hash);
+    return m ? (m[1] ?? '') : null;
+  };
+  const [learnTopic, setLearnTopic] = useState<string | null>(learnFromHash);
+  useEffect(() => {
+    const onHash = () => setLearnTopic(learnFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const closeLearn = () => {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    setLearnTopic(null);
+  };
   const [inputMode, setInputMode] = useState<'paste' | 'search'>('search');
   const [showSheetUpload, setShowSheetUpload] = useState(false);
   const [pasteText, setPasteText] = useState('');
@@ -140,7 +157,7 @@ function AppContent() {
     <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
       <span aria-hidden className="block h-[0.9rem] w-9 translate-y-[2px]" style={{ backgroundColor: f.color }} />
       <div className="text-[0.9375rem] leading-snug">
-        <dt className="inline-flex items-center gap-1.5 font-semibold"><FunctionMark fn={f.id} size={10} />{f.name}.</dt>
+        <dt className="inline-flex items-center gap-1.5 font-semibold"><FunctionMark fn={f.id} size={10} /><a href={learnAnchor(f.id)} className="underline decoration-1 underline-offset-2" style={{ color: 'inherit' }}>{f.name}</a>.</dt>
         <dd className="inline" style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</dd>
       </div>
     </div>
@@ -166,6 +183,12 @@ function AppContent() {
             <span className="display text-[2.1rem] inline-block translate-y-[3px]">{t.appName}</span>
           </a>
           <nav aria-label={t.mainNav} className="flex items-center gap-0.5 sm:gap-1">
+            <a href="#learn" className="ui-btn ui-btn-quiet no-underline" aria-label={t.learn} aria-current={learnTopic !== null ? 'page' : undefined}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" /><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
+              </svg>
+              <span className="hidden sm:inline">{t.learn}</span>
+            </a>
             <button
               type="button"
               onClick={() => setShowTuner(!showTuner)}
@@ -210,6 +233,14 @@ function AppContent() {
               <dl className="cover lg:hidden space-y-2.5">{legend}</dl>
             </div>
           </section>
+        )}
+
+        {learnTopic !== null && (
+          <div className="fixed inset-x-0 top-14 bottom-0 z-30 overflow-y-auto" style={{ backgroundColor: 'var(--color-bg)' }}>
+            <Suspense fallback={null}>
+              <LearnPage focus={learnTopic || undefined} onClose={closeLearn} />
+            </Suspense>
+          </div>
         )}
 
         {showTuner && (

@@ -56,6 +56,9 @@ export function ColourKey({ counts, active }: Props) {
           );
         })}
       </dl>
+      <a href="#learn" className="mt-2 inline-block text-xs underline" style={{ color: 'var(--color-text-secondary)' }} data-testid="colour-key-learn">
+        {t.learnColours}
+      </a>
     </section>
   );
 }
