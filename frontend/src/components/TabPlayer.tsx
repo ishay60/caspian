@@ -5,7 +5,9 @@
  * Loaded only when the player opens it, so the library (about 1.2 MB, 0.3 MB
  * gzipped), the notation font and the SoundFont (about 1 MB) are not part of
  * the main page. Text tabs have no rhythm: every bar shares its columns evenly
- * (see tabToAlphaTex), and the view says so.
+ * (see tabToAlphaTex), and the view says so. A Guitar Pro file (.gp3 to .gp)
+ * carries its real rhythm, and alphaTab reads it as it is
+ * (https://alphatab.net/docs/guides/supported-formats).
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -60,7 +62,12 @@ function revealScore(el: HTMLElement | null) {
   if (by > 0) window.scrollBy({ top: by, behavior: 'smooth' });
 }
 
-export default function TabPlayer({ tabs, bpm = 90 }: { tabs: TabStaff[]; bpm?: number }) {
+export default function TabPlayer({ tabs, file, bpm = 90 }: {
+  tabs?: TabStaff[];
+  /** A Guitar Pro file's bytes: played as written, with its real rhythm. */
+  file?: Uint8Array;
+  bpm?: number;
+}) {
   const { t } = useSettings();
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<AlphaTabApi | null>(null);
@@ -69,6 +76,8 @@ export default function TabPlayer({ tabs, bpm = 90 }: { tabs: TabStaff[]; bpm?: 
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [tracks, setTracks] = useState<string[]>([]);
+  const [track, setTrack] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +106,9 @@ export default function TabPlayer({ tabs, bpm = 90 }: { tabs: TabStaff[]; bpm?: 
       });
       a.playedBeatChanged.on(() => requestAnimationFrame(() => followCursor(host.current)));
       a.error.on(() => setFailed(true));
-      a.tex(tabToAlphaTex(tabs, bpm));
+      a.scoreLoaded.on(score => { setTracks(score.tracks.map((tr, i) => tr.name || `${i + 1}`)); setTrack(0); });
+      if (file) a.load(file);
+      else a.tex(tabToAlphaTex(tabs ?? [], bpm));
       api.current = a;
     }).catch(() => setFailed(true));
     return () => {
@@ -105,7 +116,7 @@ export default function TabPlayer({ tabs, bpm = 90 }: { tabs: TabStaff[]; bpm?: 
       api.current?.destroy();
       api.current = null;
     };
-  }, [tabs, bpm]);
+  }, [tabs, file, bpm]);
 
   const button = 'px-2 py-1 text-xs rounded-[var(--radius-md)] border';
   return (
@@ -130,10 +141,23 @@ export default function TabPlayer({ tabs, bpm = 90 }: { tabs: TabStaff[]; bpm?: 
           />
           {t.tabLoop}
         </label>
+        {tracks.length > 1 && (
+          <label className="text-xs flex items-center gap-1">
+            {t.gpTrack}
+            <select
+              value={track} data-testid="tab-track"
+              onChange={e => {
+                const i = Number(e.target.value); setTrack(i);
+                const score = api.current?.score;
+                if (score) api.current?.renderTracks([score.tracks[i]]);
+              }}
+            >{tracks.map((name, i) => <option key={i} value={i}>{name}</option>)}</select>
+          </label>
+        )}
         {!ready && !failed && <span className="text-xs" style={{ color: 'var(--color-neutral)' }}>{t.tabLoading}</span>}
         {failed && <span className="text-xs" style={{ color: 'var(--color-error, #b00)' }}>{t.tabLoadFailed}</span>}
       </div>
-      <p dir="auto" className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>{t.tabPracticeTiming}</p>
+      <p dir="auto" className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>{file ? t.gpRealRhythm : t.tabPracticeTiming}</p>
       <div ref={host} className="tab-player-score" style={{ background: '#fff', color: '#000', borderRadius: 'var(--radius-md)' }} />
     </div>
   );
