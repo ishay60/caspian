@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sectionHeading } from './sectionName';
+import { sectionHeading, sectionHeadings } from './sectionName';
 
 const he = { part: 'חלק', tabNotes: 'טאב' };
 const en = { part: 'Part', tabNotes: 'Tab' };
@@ -18,5 +18,12 @@ describe('sectionHeading', () => {
   });
   it('keeps names that came from the sheet', () => {
     expect(sectionHeading('Chorus', he)).toBe('Chorus');
+  });
+});
+
+describe('sectionHeadings', () => {
+  it('numbers untitled sections among themselves', () => {
+    expect(sectionHeadings(['', 'Chorus', '', 'section_7', ''], en))
+      .toEqual(['Part 1', 'Chorus', 'Part 2', 'Part 7', 'Part 3']);
   });
 });

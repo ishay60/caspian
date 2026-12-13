@@ -9,3 +9,11 @@ export function sectionHeading(name: string, words: { part: string; tabNotes: st
   if (n === 'Tab') return words.tabNotes;
   return name;
 }
+
+/** Every section's heading, with unnamed sections numbered in order among
+ *  themselves ("Part 1", "Part 2", ...), so a sheet of untitled blocks
+ *  doesn't show "Part 1" over and over. */
+export function sectionHeadings(names: string[], words: { part: string; tabNotes: string }): string[] {
+  let n = 0;
+  return names.map(name => sectionHeading(name, words) || `${words.part} ${++n}`);
+}
