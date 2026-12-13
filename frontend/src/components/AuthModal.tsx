@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/authContext';
+import { useSettings } from '../lib/settingsContext';
 
 export interface AuthModalProps {
   isOpen: boolean;
@@ -9,6 +11,7 @@ export interface AuthModalProps {
 
 export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalProps) {
   const { login, register } = useAuth();
+  const { t: tr } = useSettings();
   const [tab, setTab] = useState<'login' | 'signup'>(initialTab);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,7 +60,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
       await login(email, password);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : tr.authLoginFailed);
     } finally {
       setLoading(false);
     }
@@ -71,7 +74,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
       await register(email, password, displayName);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+      setError(err instanceof Error ? err.message : tr.authSignupFailed);
     } finally {
       setLoading(false);
     }
@@ -83,9 +86,13 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
     color: 'var(--color-text)',
   };
 
-  return (
+  // Rendered on <body>: inside the header it took the header's dark colours,
+  // and the tab, button and link text vanished (dark on dark, 13 Dec 2026).
+  return createPortal(
     /* Backdrop */
     <div
+      role="dialog"
+      aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -96,6 +103,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        padding: 16,
         backgroundColor: 'rgba(0,0,0,0.5)',
         backdropFilter: 'blur(4px)',
       }}
@@ -143,7 +151,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
                 transition: 'all 0.15s ease',
               }}
             >
-              {t === 'login' ? 'Sign In' : 'Create Account'}
+              {t === 'login' ? tr.signIn : tr.authCreate}
             </button>
           ))}
         </div>
@@ -163,13 +171,13 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
                   color: 'var(--color-neutral)',
                 }}
               >
-                Display name
+                {tr.authName}
               </label>
               <input
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Your name"
+                placeholder={tr.authNamePh}
                 required
                 className="rounded-xl border px-3 py-2 text-sm outline-none transition-colors"
                 style={inputStyle}
@@ -186,7 +194,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
                 color: 'var(--color-neutral)',
               }}
             >
-              Email
+              {tr.authEmail}
             </label>
             <input
               type="email"
@@ -208,7 +216,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
                 color: 'var(--color-neutral)',
               }}
             >
-              Password
+              {tr.authPassword}
             </label>
             <input
               type="password"
@@ -257,10 +265,10 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
             }}
           >
             {loading
-              ? 'Please wait...'
+              ? tr.authWait
               : tab === 'login'
-                ? 'Sign In'
-                : 'Create Account'}
+                ? tr.signIn
+                : tr.authCreate}
           </button>
 
           {/* Switch tab hint */}
@@ -274,7 +282,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
           >
             {tab === 'login' ? (
               <>
-                Don't have an account?{' '}
+                {tr.authNoAccount}{' '}
                 <button
                   type="button"
                   onClick={() => setTab('signup')}
@@ -285,15 +293,15 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
                     cursor: 'pointer',
                     fontWeight: 600,
                     fontSize: 12,
-                    padding: 0,
+                    padding: '8px 4px',
                   }}
                 >
-                  Sign up
+                  {tr.authSignUp}
                 </button>
               </>
             ) : (
               <>
-                Already have an account?{' '}
+                {tr.authHaveAccount}{' '}
                 <button
                   type="button"
                   onClick={() => setTab('login')}
@@ -304,16 +312,17 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
                     cursor: 'pointer',
                     fontWeight: 600,
                     fontSize: 12,
-                    padding: 0,
+                    padding: '8px 4px',
                   }}
                 >
-                  Sign in
+                  {tr.signIn}
                 </button>
               </>
             )}
           </p>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

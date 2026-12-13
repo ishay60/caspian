@@ -426,6 +426,7 @@ export function Tuner() {
             fill="var(--color-neutral)"
             fontSize="10"
             fontFamily="JetBrains Mono, monospace"
+            direction="ltr"
           >
             -50
           </text>
@@ -447,6 +448,7 @@ export function Tuner() {
             fill="var(--color-neutral)"
             fontSize="10"
             fontFamily="JetBrains Mono, monospace"
+            direction="ltr"
           >
             +50
           </text>
@@ -586,6 +588,7 @@ export function Tuner() {
             {t.tunerFrequency}
           </div>
           <div
+            dir="ltr"
             style={{
               fontSize: 18,
               fontFamily: 'var(--font-mono)',
@@ -610,6 +613,7 @@ export function Tuner() {
             {t.tunerCents}
           </div>
           <div
+            dir="ltr"
             style={{
               fontSize: 18,
               fontFamily: 'var(--font-mono)',

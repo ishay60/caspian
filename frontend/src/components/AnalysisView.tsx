@@ -457,7 +457,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
           )}
           {capoSuggestion && (
             <button
-              type="button" className="ui-btn ui-btn-quiet text-sm" data-testid="smart-capo"
+              type="button" className="ui-btn ui-btn-quiet text-sm max-w-full whitespace-normal text-start leading-snug py-1.5" data-testid="smart-capo"
               onClick={() => applyCapo(capoSuggestion.best.fret)}
               title={t.smartCapoHelp}
             >
