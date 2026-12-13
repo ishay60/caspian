@@ -203,8 +203,40 @@ def _auto_detect_key(chords: list[Chord]) -> Key:
     if not chords:
         return Key.from_name("C", "major")
     scores = score_keys(chords)
-    best_pitch, best_mode = max(scores, key=scores.__getitem__)
+    best_pitch, best_mode = _mode_by_fit(chords, scores, max(scores, key=scores.__getitem__))
     return Key.from_name(_preferred_name(best_pitch, chords), best_mode)
+
+
+# Parallel keys (E major / E minor) within this score of each other...
+_PARALLEL_CLOSE = 1.5
+# ...are told apart by the share of chords each scale fits, when it differs this much.
+_PARALLEL_FIT_GAP = 0.2
+
+
+def _mode_by_fit(
+    chords: list[Chord], scores: dict[tuple[int, str], float], best: tuple[int, str],
+) -> tuple[int, str]:
+    """Between a key and its parallel, the one whose scale fits the chords.
+
+    E major and E minor share the tonic, so the tonic, first/last-chord and
+    cadence terms tie, and one major triad can tip the song. Iron Man (UG:
+    "E", then B5 D5 E5 G5 riffs) came out E major though 93% of its chords
+    fit E minor and 56% fit E major; Hooktheory reads it E Dorian / B minor
+    (https://www.hooktheory.com/theorytab/view/black-sabbath/iron-man). The
+    scale is what tells a mode apart, so a much better fit wins a near tie.
+    """
+    pitch, mode = best
+    other = (pitch, "major" if mode == "natural_minor" else "natural_minor")
+    if scores[best] - scores.get(other, float("-inf")) > _PARALLEL_CLOSE:
+        return best
+    try:
+        keys = {m: Key.from_name(note_name(pitch), m) for m in ("major", "natural_minor")}
+    except ValueError:
+        return best
+    fit = {m: sum(1 for c in chords if _supports(c, k)) / len(chords) for m, k in keys.items()}
+    if fit[other[1]] - fit[mode] >= _PARALLEL_FIT_GAP:
+        return other
+    return best
 
 
 # A section needs this many chords before it can be said to be in a key of its own.

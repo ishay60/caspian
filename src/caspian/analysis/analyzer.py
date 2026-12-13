@@ -69,6 +69,7 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
     prev_chords: list[Chord] = []
     sung: list[tuple[str, Chord, Key]] = []   # lines analysed so far, for repeats
     modulated_up = False   # the last section moved up through keys
+    seen_keys: dict[tuple[str, ...], Key] = {}   # a section's chords -> its key
     section_chords = [_section_chords(section) for section in song_input.sections]
     # Each section's own key before neighbours are compared.
     own_keys = [
@@ -94,6 +95,14 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
             following = own_keys[index + 1] if index + 1 < len(own_keys) else None
             section_key = _neighbour_key(chords, section_key, key, [following, prev_key])
         section_key = _repeat_key(section, chords, section_key, sung)
+        same = tuple(c.symbol for c in chords)
+        if len(same) >= _MIN_SECTION_CHORDS and same in seen_keys:
+            # The same chords as an earlier section are in the same key: Fade to
+            # Black's second "Am C G Em" pre-verse came out C major after an
+            # instrumental, though the first one read A minor.
+            section_key = seen_keys[same]
+        elif len(same) >= _MIN_SECTION_CHORDS:
+            seen_keys[same] = section_key
         sung.extend((w, c, section_key) for w, c in line_openings(section))
         section_analysis = analyze_section(section, section_key)
         areas = section_analysis.key_areas
