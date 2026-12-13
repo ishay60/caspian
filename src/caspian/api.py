@@ -237,6 +237,8 @@ class ChordLyricPairResponse(BaseModel):
 
 class TabEventResponse(BaseModel):
     bar: int
+    # Where the notes fall in the bar, 0 to 1, from the tab's spacing.
+    position: float = 0.0
     notes: list[str]
     frets: list[str]
     chord: str | None = None
@@ -1368,6 +1370,10 @@ if _FRONTEND_DIST.exists():
     @app.get("/{path:path}")
     def serve_spa(path: str):
         file = _FRONTEND_DIST / path
-        if file.exists() and file.is_file():
+        if file.exists() and file.is_file() and file.name != "index.html":
             return FileResponse(file)
-        return FileResponse(_FRONTEND_DIST / "index.html")
+        # The page itself must be checked on every visit: it names the build's
+        # hashed files, so a phone that kept an old copy kept the old app after a
+        # deploy (2026-12-13). "no-cache" lets it keep a copy but ask first
+        # (https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control).
+        return FileResponse(_FRONTEND_DIST / "index.html", headers={"Cache-Control": "no-cache"})

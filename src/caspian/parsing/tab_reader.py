@@ -58,6 +58,10 @@ class TabEvent:
     """Notes struck together: one column of the staff."""
     column: int
     bar: int             # 0-based bar within the staff
+    # Where the column falls in its bar, 0 (the bar's start) to 1 (its end).
+    # Text tabs carry no rhythm, but their spacing roughly shows which notes
+    # are long and which are short (https://www.oocities.org/yesmusic/whatistab.htm).
+    position: float = 0.0
     notes: list[TabNote] = field(default_factory=list)
     muted_strings: list[int] = field(default_factory=list)
 
@@ -168,12 +172,19 @@ def read_staff(lines: list[str], first_line: int = 0) -> TabStaff | None:
     def bar_of(col: int) -> int:
         return sum(1 for c in bar_columns if c < col and c > 0)
 
+    def position_in_bar(col: int) -> float:
+        # Tabs pad each bar with a dash after the bar line ("|-7---"): the
+        # first note after it falls on the bar's first beat.
+        start = max([c + 1 for c in bar_columns if c < col], default=0) + 1
+        end = min([c for c in bar_columns if c > col], default=width)
+        return round(min(max(col - start, 0) / max(end - start, 1), 1.0), 4)
+
     tokens.sort(key=lambda t: (t[1], t[0]))
     events: list[TabEvent] = []
     group_end = -1
     for s, start, end, fret in tokens:
         if not events or start > group_end:
-            events.append(TabEvent(column=start, bar=bar_of(start)))
+            events.append(TabEvent(column=start, bar=bar_of(start), position=position_in_bar(start)))
             group_end = end
         else:
             group_end = max(group_end, end)

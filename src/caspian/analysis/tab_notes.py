@@ -35,6 +35,7 @@ class TabEventSummary:
     key_degree: str | None = None    # the melody note's degree in local_key
     in_key: bool | None = None       # the melody note is in local_key's scale
     chord_role: str | None = None    # "R", "3", "5", "7" for chord tones; "9", "b9", "#11", "13" ... otherwise
+    position: float = 0.0            # where the column falls in its bar, 0 to 1 (from the spacing)
 
 
 @dataclass
@@ -83,6 +84,7 @@ def summarize_staff(staff: TabStaff, key: Key | None) -> TabSummary:
             melody, degree = midi_name(top)[:-1], None
         summary.events.append(TabEventSummary(
             bar=ev.bar,
+            position=ev.position,
             notes=[midi_name(m) for m in midis],
             frets=[f"{n.string}:{n.fret}" for n in notes],
             chord=name_chord(midis, prefer_flats=flats),

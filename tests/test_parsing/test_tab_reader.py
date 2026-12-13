@@ -203,3 +203,31 @@ def test_melody_note_outside_the_key_is_named_over_its_chord():
     fit = body["tabs"][0]["melody_fit"]
     assert fit["outside"] == ["Eb over D7 (bar 2, b9)"]
     assert (fit["notes"], fit["in_key"]) == (4, 3)
+
+
+def test_each_column_knows_where_it_falls_in_its_bar():
+    # Tabs carry no rhythm, but their spacing roughly shows long and short notes
+    # (https://www.oocities.org/yesmusic/whatistab.htm); the player times notes by it.
+    staff = read_staff([
+        "e|-0-------|---3-----|",
+        "B|---1-1---|---------|",
+        "G|---------|-2-------|",
+        "D|---------|---------|",
+        "A|---------|---------|",
+        "E|---------|---------|",
+    ])
+    assert [(ev.bar, ev.position) for ev in staff.events] == [
+        (0, 0.0), (0, 0.25), (0, 0.5), (1, 0.0), (1, 0.25),
+    ]
+
+
+def test_a_staff_without_bar_lines_is_one_bar_by_its_spacing():
+    staff = read_staff([
+        "e|-----------------",
+        "B|-7---------------",
+        "G|---------7-------",
+        "D|-----------------",
+        "A|-----------------",
+        "E|-----------------",
+    ])
+    assert [ev.position for ev in staff.events] == [0.0, 0.5]
