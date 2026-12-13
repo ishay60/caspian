@@ -1029,6 +1029,8 @@ async def uberchord_proxy(chord_name: str):
 # Longest wait for Tab4u when the query is in English letters (seconds).
 # Hebrew queries took 0.6-0.9 s live; a stuck Tab4u search took 19.6 s.
 LATIN_TAB4U_TIMEOUT = 4.0
+# Results read from one Tab4u search page (it is one request either way).
+TAB4U_RESULTS = 50
 
 
 @app.get("/api/search-songs", response_model=SearchSongsResponse)
@@ -1083,7 +1085,10 @@ async def search_songs(
             # Ask for every version: the ranking below picks the best and keeps the rest.
             jobs.append(from_site("ug", UltimateGuitarSource, text, 50))
         if source in ["all", "tab4u"] and tab4u:
-            jobs.append(from_site("tab4u", Tab4uSource, text, limit, tab4u_timeout))
+            # Every result on Tab4u's page, not just the first `limit`: the page
+            # is fetched anyway, and a short common word (רק) fills it with loose
+            # matches (442 for "רק בשבילו" on tab4u.com, 13 Dec 2026). The ranking below trims to `limit`.
+            jobs.append(from_site("tab4u", Tab4uSource, text, TAB4U_RESULTS, tab4u_timeout))
         return [r for found in await asyncio.gather(*jobs) for r in found]
 
     async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:

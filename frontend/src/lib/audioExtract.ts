@@ -81,17 +81,59 @@ export function quantize(notes: HeardNote[], bpm: number): number[] {
   return notes.map(n => Math.round((n.startTimeSeconds - t0) / sixteenth));
 }
 
+/**
+ * Move each note's start back to where its pitch first sounds in the frame
+ * activations: a slow attack (flute, bowed, voice) reaches the onset peak
+ * some frames after the note is heard. At most `maxBack` frames, and never
+ * into the end of an earlier note of the same pitch.
+ */
+/** Model frames a second (Basic Pitch: 22050 Hz audio, hop 256). */
+const FPS = 22050 / 256;
+
+export function backtrackStarts(notes: FrameNote[], frames: number[][], thresh = 0.4, maxBack = 6, useTypical = true): FrameNote[] {
+  const MIDI_OFFSET = 21;
+  const ends = new Map<number, number[]>();
+  for (const n of notes) (ends.get(n.pitchMidi) ?? ends.set(n.pitchMidi, []).get(n.pitchMidi)!).push(n.startFrame + n.durationFrames);
+  const blocked: boolean[] = [];
+  const leads = notes.map((n, i) => {
+    const col = n.pitchMidi - MIDI_OFFSET;
+    const before = (ends.get(n.pitchMidi) ?? []).filter(e => e <= n.startFrame);
+    const floor = Math.max(0, ...before);
+    // A repeated note right after the same pitch: the activation never dips, so its attack can't be seen.
+    blocked[i] = before.length > 0 && n.startFrame - floor <= 1;
+    let s = n.startFrame;
+    while (s - 1 >= Math.max(floor, n.startFrame - maxBack) && (frames[s - 1]?.[col] ?? 0) >= thresh) s--;
+    return n.startFrame - s;
+  });
+  // Those get the lag the other notes showed (the same instrument attacks the same way).
+  const seen = leads.filter((l, i) => !blocked[i] && l > 0).sort((a, b) => a - b);
+  const typical = useTypical && seen.length >= 3 ? seen[Math.floor(seen.length / 2)] : 0;
+  return notes.map((n, i) => {
+    const lead = blocked[i] ? typical : leads[i];
+    return lead === 0 ? n : { ...n, startFrame: n.startFrame - lead, durationFrames: n.durationFrames + lead };
+  });
+}
+
 export function extractNotes(frames: number[][], onsets: number[][], contours: number[][], variant = 'best'): Extracted {
-  if (variant === 'best') {
+  if (variant === 'best' || variant === 'pr167' || variant.startsWith('bt')) {
     // Tuned on scripts/audio-eval (24 clips): onset 0.7, frame 0.3, 5 frames, no inferred onsets,
     // short attacks joined to their note. Splitting held notes at later onset peaks and merging
     // touching same-pitch notes were tried and lowered F1 (77.9-80.7% and 74.9%), so they're out.
     const events: FrameNote[] = joinAttacks(outputToNotesPoly(frames, onsets, 0.7, 0.3, 5, false));
-    let notes = cleanNotes(noteFramesToTime(addPitchBendsToNoteEvents(contours, events)));
-    notes = notes.sort((a, b) => a.startTimeSeconds - b.startTimeSeconds);
-    const bpm = estimateTempo(onsetTimes(notes));
+    // 'pr167' is the version released in PR 167 (start = onset peak); 'bt:th:max[:notyp]' tries other settings.
+    const [, th, mb, q] = variant.split(':');
+    const early = variant === 'pr167' ? events : backtrackStarts(events, frames, Number(th ?? 0.4), Number(mb ?? 6), q !== 'notyp');
+    // Tempo and grid from the onset peaks (steadier), note times from where each note is first heard.
+    const timed = noteFramesToTime(addPitchBendsToNoteEvents(contours, events)).map((n, i) => ({
+      ...n, heardAt: n.startTimeSeconds - (events[i].startFrame - early[i].startFrame) / FPS,
+    }));
+    const kept = cleanNotes(timed) as typeof timed;
+    const peaks = kept.map(n => ({ ...n }));
+    const notes: HeardNote[] = kept.map(({ heardAt, ...n }) => ({ ...n, startTimeSeconds: heardAt }));
+    const gridFrom = peaks;
+    const bpm = estimateTempo(onsetTimes(gridFrom));
     if (bpm === null) return { notes, bpm: null, beatOf: () => null };
-    const steps = quantize(notes, bpm);
+    const steps = quantize(gridFrom, bpm);
     return { notes, bpm, steps, beatOf: i => steps[i] / 4 };
   }
   if (variant === 'current') {

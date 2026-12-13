@@ -185,3 +185,58 @@ def test_stated_relative_minor_yields_when_song_rests_on_major():
     chords = [parse_chord(c) for s in minor for c in s]
     ends = [parse_chord(s[-1]) for s in minor]
     assert stated_key_is_plausible(chords, "Am", ends)
+
+
+def test_power_chord_riff_with_one_major_triad_reads_minor():
+    """Iron Man (UG): one "E" then B5 D5 E5 G5 riffs; 93% of chords fit E minor.
+
+    Hooktheory: E Dorian / B minor
+    (https://www.hooktheory.com/theorytab/view/black-sabbath/iron-man).
+    """
+    from caspian.analysis.key_detector import _auto_detect_key
+    from caspian.parsing.chord_parser import parse_chord
+
+    riff = "B5 D5 E5 G5 D5 E5".split()
+    bridge = "B5 D5 B5 A#5 A5 E5 A5 A#5 B5 D5 B5 A#5 A5".split()
+    chorus = "E5 D5 B5 E5 D5 B5".split()
+    song = ["E"] + riff * 8 + bridge * 2 + chorus * 2 + riff * 2
+    key = _auto_detect_key([parse_chord(c) for c in song])
+    assert (key.root_name, key.mode) == ("E", "natural_minor")
+
+
+def test_repeated_section_keeps_its_key():
+    """Fade to Black's "Am C G Em" pre-verse read A minor, then C major after an instrumental."""
+    from caspian.analysis.analyzer import analyze_song
+    from caspian.models.input import SongInput
+
+    pre = "Am C G Em " * 4
+    secs = [
+        ("Pre-verse", pre),
+        ("Verse", "Am C G Em " * 3 + "Am C G E A C A D5 E5"),
+        ("Instrumental", "C5 A C G#5 F#5 E A C A D5 E5 C5 A C G#5 F#5 E"),
+        ("Pre-verse", pre),
+    ]
+    song = SongInput(title="t", key="D", sections=[
+        {"name": n, "chords": [{"symbol": c} for c in cs.split()]} for n, cs in secs])
+    a = analyze_song(song)
+    first, again = a.sections[0].key, a.sections[3].key
+    assert (again.root_name, again.mode) == (first.root_name, first.mode) == ("A", "natural_minor")
+
+
+def test_section_moved_up_takes_the_earlier_key_moved_up():
+    """שבט אחים ואחיות: verse Am Dm C F (A minor) returns as A#m D#m C# F#.
+
+    The block read F# major (iii vi V I); it is i iv III VI a half step up.
+    """
+    from caspian.analysis.analyzer import analyze_song
+    from caspian.models.input import SongInput
+
+    secs = [("v", "Am Dm C F"), ("v", "Am Dm C F"),
+            ("b", "F Dm Dm C Am/C B Esus4 F"),
+            ("v2", "A#m D#m C# F#"), ("v2", "A#m D#m C# F#")]
+    song = SongInput(title="t", key="Am", sections=[
+        {"name": n, "chords": [{"symbol": c} for c in cs.split()]} for n, cs in secs])
+    a = analyze_song(song)
+    k = a.sections[3].key
+    assert (k.root % 12, k.mode) == (10, "natural_minor")
+    assert [c.roman_numeral for c in a.sections[3].chords] == ["i", "iv", "III", "VI"]

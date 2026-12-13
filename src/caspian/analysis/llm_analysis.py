@@ -13,6 +13,8 @@ from caspian.analysis.writeup_checks import (
     check_intervals,
     display_symbol,
     drop_false_borrowed,
+    fix_false_secondary,
+    fix_names,
     interval_fact,
 )
 
@@ -78,7 +80,9 @@ describe the harmonic language, notable progressions, and any emotional or styli
 Then provide an overall summary covering the song's harmonic character, genre conventions, \
 and songwriter style.
 
-Respond in the same language as the song title and artist name. \
+Respond in the same language as the song title and artist name, and write the title and \
+artist exactly as given. Call a chord a secondary dominant only where its entry names one \
+(e.g. "V7/IV"); the V of the key (A or Asus4 in D minor) is the dominant itself. \
 For Israeli songs, respond in Hebrew.
 
 When writing in Hebrew, write the way an Israeli music teacher explains a song to a student: \
@@ -561,10 +565,34 @@ _HEBREW_FIXES = [
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מהלך(\s+ה?)מדומה(?![\u05d0-\u05ea])"),
      lambda m: m.group(1) + "מהלך" + m.group(2) + "מטעה"),
     # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
+    # Live, 13 Dec 21:50 UTC (coordinator's check after PR 165).
+    # "ההשיר": the article written twice. Only before words that don't start
+    # with ה themselves (ההרמוניה, ההמשך are right).
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמש]?)הה(?=(?:שיר|אקורד|סולם|מהלך|בית|פזמון|חלק|בס|קדנצ|מעבר|מודוס|טוניקה|דומיננט|צליל|קו)[\u05d0-\u05ea]*(?![\u05d0-\u05ea]))"),
+     lambda m: m.group(1) + "ה"),
+    (re.compile(r"(?<![A-Za-z])mel[ae]n[ck]h?ol(?:ia|y|ic)\b", re.IGNORECASE), lambda m: "מלנכוליה"),
+    # "האפול": not a Hebrew word; in a sentence about mood the model means "האפל" (dark).
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})אפול(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "אפל"),
+    # "מפתר" is not a word: a chord "נפתר" (resolves).
+    (re.compile(r"(?<![\u05d0-\u05ea])מפתר(?![\u05d0-\u05ea])"), lambda m: "נפתר"),
+    (re.compile(r"(?<![\u05d0-\u05ea])שני\s+(חזרות|קדנצות|שורות|פעמים)(?![\u05d0-\u05ea])"),
+     lambda m: "פעמיים" if m.group(1) == "פעמים" else "שתי " + m.group(1)),
+    # אקורד is masculine: "מופיע האקורד", not "מופיעה".
+    (re.compile(r"(?<![\u05d0-\u05ea])(מופיע|חוזר|נשמע|מגיע|נכנס)ת?ה?\s+(ה?אקורד(?![\u05d0-\u05ea]))"),
+     lambda m: m.group(1) + " " + m.group(2)),
+    # Live, 13 Dec 22:05 UTC, on אין לי ארץ אחרת.
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{0,3})מיפתר(ים|ות|ת)?(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + "נפתר" + (m.group(2) or "")),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{0,3})מטעמים(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "מטעים"),
+    # "ו‑פתיחה": a prefix letter takes a hyphen only before Latin letters or digits (ב‑Am).
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמהש]{1,3})[\-\u2011\u05be](?=[\u05d0-\u05ea])"), lambda m: m.group(1)),
     # Again at the end: "קאדנצאות" only becomes "קדנצאות" above.
     (re.compile(r"קדנצ(?:א|י)ות"), lambda m: "קדנצות"),
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
      lambda m: "בקווינטות " + ("יורדות" if m.group(1) == "יורדים" else "עולות")),
+    # "מינור רה מינור": the mode said before and after the key's name.
+    (re.compile(r"(?<![\u05d0-\u05ea])(?:מינור|מז'ור)\s+((?:דו|רה|מי|פה|סול|לה|סי)(?:\s+(?:דיאז|במול))?\s+(?:מינור|מז'ור))"),
+     lambda m: m.group(1)),
 ]
 
 
@@ -574,20 +602,32 @@ def tidy_hebrew(text: str) -> str:
         text = pattern.sub(repl, text)
     # English words still left (chords and numerals aside) are logged, so the
     # next ones can be added here.
-    left = [w for w in re.findall(r"[A-Za-z][A-Za-z'\-]{3,}", text) if not _CHORDISH.fullmatch(w)]
+    left = [
+        w for w in re.findall(r"(?<![A-Za-z0-9#/])[A-Za-z][A-Za-z'\-]*(?![A-Za-z0-9#/])", text)
+        if not _CHORDISH.fullmatch(w) and (len(w) > 1 or w.islower())
+    ]
     if left:
+        # A Hebrew write-up has no English words: they are dropped (with a
+        # hyphen or prefix joined to them), and logged so a fix can be added.
         logger.info("English left in Hebrew write-up: %s", ", ".join(sorted(set(left))))
+        for w in set(left):
+            text = re.sub(r"(?:(?<=[\u05d0-\u05ea])[\-\u2011\u05be])?(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])", "", text)
+        text = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip()
     return text
 
 
 # Chord symbols and roman numerals that look like words: "Gmaj7", "sus4", "Bbm7b5".
-_CHORDISH = re.compile(r"[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|M)?[0-9b#/A-Ga-z]*|[ivIV]+[0-9a-z]*|sus[0-9]*|add[0-9]*")
+_CHORDISH = re.compile(
+    r"[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|M)?[0-9b#/A-Ga-z]*"
+    r"|[b#]?[ivIV]+[0-9a-zø°+]*(?:/[b#]?[ivIV]+[0-9]*)?|sus[0-9]*|add[0-9]*|maj[0-9]*|dim[0-9]*"
+)
 
 
-def _chord_facts(analysis_json: dict[str, Any]) -> tuple[set[str], set[str]]:
-    """(every chord symbol, the symbols the analysis marks borrowed), as the model saw them."""
+def _chord_facts(analysis_json: dict[str, Any]) -> dict[str, Any]:
+    """What the write-up may say about chords and names, as the model saw them."""
     chords: set[str] = set()
     borrowed: set[str] = set()
+    secondary: set[str] = set()
     for section in analysis_json.get("sections") or []:
         for c in section.get("chords") or []:
             sym = display_symbol(c.get("symbol") or "")
@@ -598,25 +638,30 @@ def _chord_facts(analysis_json: dict[str, Any]) -> tuple[set[str], set[str]]:
                 i.get("type") == "borrowed" for i in c.get("interpretations") or []
             ):
                 borrowed.add(sym)
-    return chords, borrowed
+            if c.get("secondary_dominant"):
+                secondary.add(sym)
+    names = [n.strip() for n in (analysis_json.get("title"), analysis_json.get("artist")) if n and n.strip()]
+    return {"chords": chords, "borrowed": borrowed, "secondary": secondary, "names": names}
 
 
-def _check(text: str, hebrew: bool, chords: set[str], borrowed: set[str]) -> str:
+def _check(text: str, hebrew: bool, facts: dict[str, Any]) -> str:
     text = display_symbol(text)
+    text = fix_names(text, facts["names"])
     text = check_intervals(text, hebrew)
-    text = drop_false_borrowed(text, borrowed, chords)
+    text = drop_false_borrowed(text, facts["borrowed"], facts["chords"])
+    text = fix_false_secondary(text, facts["secondary"], facts["chords"])
     return tidy_hebrew(text) if hebrew else text
 
 
 def _tidy(result: dict[str, Any], analysis_json: dict[str, Any]) -> dict[str, Any]:
     """Check the write-up against the analysis's facts, and fix Hebrew slips."""
     hebrew = _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}")
-    chords, borrowed = _chord_facts(analysis_json)
+    facts = _chord_facts(analysis_json)
     for section in result.get("sections") or []:
         if isinstance(section.get("narrative"), str):
-            section["narrative"] = _check(section["narrative"], hebrew, chords, borrowed)
+            section["narrative"] = _check(section["narrative"], hebrew, facts)
     if isinstance(result.get("overall_summary"), str):
-        result["overall_summary"] = _check(result["overall_summary"], hebrew, chords, borrowed)
+        result["overall_summary"] = _check(result["overall_summary"], hebrew, facts)
     return result
 
 

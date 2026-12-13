@@ -12,7 +12,7 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.input import Bar, ChordLyricsLine, SectionInput, SongInput
 from caspian.models.key import Key
 from caspian.parsing.chord_parser import parse_chord
-from caspian.analysis.key_detector import _MIN_SECTION_CHORDS, _fits, detect_key, detect_section_key, score_keys
+from caspian.analysis.key_detector import _MIN_SECTION_CHORDS, _fits, _preferred_name, detect_key, detect_section_key, score_keys
 from caspian.analysis.key_split import line_openings, transposed_repeat_key
 from caspian.analysis.line_cliche import detect_line_cliches
 from caspian.analysis.harmonic_function import detect_cadences, harmonic_function
@@ -69,6 +69,8 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
     prev_chords: list[Chord] = []
     sung: list[tuple[str, Chord, Key]] = []   # lines analysed so far, for repeats
     modulated_up = False   # the last section moved up through keys
+    # A section's chord shape -> (its first root, its key), for repeats.
+    seen_keys: dict[tuple, tuple[int, Key]] = {}
     section_chords = [_section_chords(section) for section in song_input.sections]
     # Each section's own key before neighbours are compared.
     own_keys = [
@@ -94,6 +96,17 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
             following = own_keys[index + 1] if index + 1 < len(own_keys) else None
             section_key = _neighbour_key(chords, section_key, key, [following, prev_key])
         section_key = _repeat_key(section, chords, section_key, sung)
+        shape = _chord_shape(chords)
+        if len(chords) >= _MIN_SECTION_CHORDS and shape in seen_keys:
+            # The same chords as an earlier section are in the same key: Fade to
+            # Black's second "Am C G Em" pre-verse came out C major after an
+            # instrumental, though the first one read A minor. The same chords
+            # moved up are in that key moved up: שבט אחים ואחיות's verse
+            # Am Dm C F (A minor) comes back as A#m D#m C# F#, Bb minor.
+            earlier_root, earlier_key = seen_keys[shape]
+            section_key = _transpose_key(earlier_key, (chords[0].root - earlier_root) % 12, chords)
+        elif len(chords) >= _MIN_SECTION_CHORDS:
+            seen_keys[shape] = (chords[0].root, section_key)
         sung.extend((w, c, section_key) for w, c in line_openings(section))
         section_analysis = analyze_section(section, section_key)
         areas = section_analysis.key_areas
@@ -160,6 +173,23 @@ def _repeat_key(section: SectionInput, chords: list[Chord], found: Key, sung) ->
 
 def _fit_count(chords: list[Chord], key: Key) -> int:
     return sum(1 for c in chords if _fits(c, key))
+
+
+def _chord_shape(chords: list[Chord]) -> tuple:
+    """The chords as intervals from the first root plus qualities, so a
+    section and the same section moved up a step have the same shape."""
+    if not chords:
+        return ()
+    first = chords[0].root
+    return tuple(((c.root - first) % 12, c.quality, (c.bass - first) % 12, len(c.pitches)) for c in chords)
+
+
+def _transpose_key(key: Key, steps: int, chords: list[Chord]) -> Key:
+    """The key moved up by steps half steps, spelled as the chords spell it."""
+    if steps == 0:
+        return key
+    pitch = (key.root + steps) % 12
+    return Key.from_name(_preferred_name(pitch, chords), key.mode)
 
 
 def _neighbour_key(chords: list[Chord], found: Key, home: Key, neighbours: list[Key | None]) -> Key:

@@ -189,3 +189,66 @@ _SUS4 = re.compile(r"(?<![A-Za-z0-9#])([A-G][#b]?)4(?=$|/|[^A-Za-z0-9])")
 def display_symbol(symbol: str) -> str:
     """'A4' -> 'Asus4', as sheets write a suspended fourth (same as teacherNotes.ts)."""
     return _SUS4.sub(r"\1sus4", symbol)
+
+
+_SECONDARY_HE = re.compile(
+    r"(?<![א-ת])([ובלמהשכ]{0,3})דומיננט(ה|ות)\s+(?:ה?)שניוני(?:ת|ות)(?![א-ת])"
+)
+_SECONDARY_EN = re.compile(r"\b(an?\s+)?secondary\s+(dominants?)\b", re.IGNORECASE)
+
+
+def fix_false_secondary(text: str, secondary: set[str], chords: set[str]) -> str:
+    """Call a chord a plain dominant when the analysis doesn't mark it secondary.
+
+    Live 13 Dec 2026: Asus4 in D minor (plain V) was called "הדומיננטה שניונית".
+    Only sentences whose known chords include no secondary dominant change.
+    """
+
+    def fix(sentence: str) -> str:
+        if not (_SECONDARY_HE.search(sentence) or _SECONDARY_EN.search(sentence)):
+            return sentence
+        named = {c for c in _CHORD.findall(sentence) if c in chords}
+        if not named or named & secondary:
+            return sentence
+        logger.info("Write-up: not a secondary dominant: %r", sentence.strip())
+        sentence = _SECONDARY_HE.sub(lambda m: m.group(1) + "דומיננט" + m.group(2), sentence)
+        return _SECONDARY_EN.sub(
+            lambda m: (("a " if m.group(1) else "") + m.group(2)) if m.group(1) else m.group(2), sentence
+        )
+
+    return _SENTENCE.sub(lambda m: fix(m.group(0)), text)
+
+
+def fix_names(text: str, names: list[str]) -> str:
+    """Write the song's title and artist exactly as the sheet gives them.
+
+    Live 13 Dec 2026: the sheet's "גלי עטרי" came back as "גלית עטרי". A run
+    of words that is nearly a name (each word at most one letter off) becomes
+    the name.
+    """
+    for name in names:
+        words = name.split()
+        if len(words) < 2 or not all(len(w) >= 2 for w in words):
+            continue
+        # Each word: itself, or one letter added, dropped or changed.
+        def near(w: str) -> str:
+            options = {re.escape(w)}
+            for i in range(1, len(w) + 1):  # not before the word: that is a prefix (וגלי)
+                options.add(re.escape(w[:i]) + r"[א-תA-Za-z]" + re.escape(w[i:]))
+            for i in range(len(w)):
+                options.add(re.escape(w[:i] + w[i + 1:]))
+                options.add(re.escape(w[:i]) + r"[א-תA-Za-z]" + re.escape(w[i + 1:]))
+            return "(?:" + "|".join(sorted(options, key=len, reverse=True)) + ")"
+
+        pattern = re.compile(
+            r"(?<![\u05d0-\u05eaA-Za-z])([ובלמהש]{0,2}[\-\u2011\u05be]?)("
+            + r"\s+".join(near(w) for w in words) + r")(?![\u05d0-\u05eaA-Za-z])"
+        )
+
+        def repl(m: re.Match) -> str:
+            if m.group(2) != name:
+                logger.info("Write-up: name %r written as %r", name, m.group(2))
+            return m.group(1) + name
+
+        text = pattern.sub(repl, text)
+    return text
