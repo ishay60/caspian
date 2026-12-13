@@ -75,8 +75,8 @@ of a word, say the idea in simpler words. Terms (from Hebrew Wikipedia):
 - אקורד, בס, סולם (a key is always "סולם", never "מפתח" or "טון"), טוניקה, דומיננטה, \
 סובדומיננטה, דומיננטה שניונית, מודולציה, מתח, פתרון, צבע.
 - A progression is "מהלך אקורדים" (or "המהלך"); never "קידמה".
-- Keys: copy the key names exactly as the data writes them (רה מינור, סי במול מז'ור). \
-Never write "מינור טבעי של D" or "D מינור".
+- Keys: write the key's letter and the word מינור or מז'ור, exactly like "A מינור" or \
+"Bb מז'ור" (the app turns it into the Hebrew name). Never write "מינור טבעי של A".
 - Modes: יוני, דורי, פריגי, לידי, מיקסולידי, אאולי (e.g. "אקורד שאול מהמודוס הדורי"). \
 Never write a mode's English name.
 - "סולם מקביל" means only the relative key (רה מינור and פה מז'ור). For the same tonic \
@@ -258,6 +258,17 @@ _HEBREW_RELATION = {
 }
 
 
+def _latin_key(root: str | None, mode: str | None) -> str:
+    """'A minor', 'Bb major', 'D dorian': what the model reads.
+
+    The model is given letters, not Hebrew names: given "לה מינור" it wrote
+    "רה מינור" for an A-minor song (live, 13 Dec 2026). The Hebrew name is put
+    in afterwards, by tidy_hebrew.
+    """
+    m = (mode or "").replace("natural_minor", "minor").replace("_", " ")
+    return f"{root or '?'} {m}".strip()
+
+
 def _key_name(root: str | None, mode: str | None, hebrew: bool) -> str:
     """'D natural_minor' for the model in English, 'רה מינור' in Hebrew."""
     if not hebrew or not root or root[0] not in _SOLFEGE:
@@ -279,7 +290,7 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
     key = analysis_json.get("key") or {}
     hebrew = _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}")
     out: dict[str, Any] = {
-        "key": _key_name(key.get("root_name"), key.get("mode"), hebrew),
+        "key": _latin_key(key.get("root_name"), key.get("mode")),
         "sections": [],
     }
     seen: dict[tuple[str, ...], str] = {}
@@ -298,18 +309,17 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
         entry: dict[str, Any] = {"name": name}
         skey = section.get("key") or {}
         if skey and (skey.get("root_name"), skey.get("mode")) != (key.get("root_name"), key.get("mode")):
-            entry["key"] = _key_name(skey.get("root_name"), skey.get("mode"), hebrew)
+            entry["key"] = _latin_key(skey.get("root_name"), skey.get("mode"))
         kc = section.get("key_change")
         if kc:
             to = kc.get("to_key") or {}
             frm = kc.get("from_key") or {}
-            frm_name = _key_name(frm.get("root_name"), frm.get("mode"), hebrew)
-            to_name = _key_name(to.get("root_name"), to.get("mode"), hebrew)
+            frm_name = _latin_key(frm.get("root_name"), frm.get("mode"))
+            to_name = _latin_key(to.get("root_name"), to.get("mode"))
             relation = kc.get("relation")
             if hebrew:
-                change = f"מ{frm_name} ל{to_name} ({_HEBREW_RELATION.get(relation or '', relation)})"
-            else:
-                change = f"from {frm_name} to {to_name} ({relation})"
+                relation = _HEBREW_RELATION.get(relation or "", relation)
+            change = f"from {frm_name} to {to_name} ({relation})"
             if kc.get("pivot_symbol"):
                 change += f", pivot {kc['pivot_symbol']} = {kc.get('pivot_from_numeral')} → {kc.get('pivot_to_numeral')}"
             entry["key_change"] = change
@@ -472,6 +482,10 @@ _HEBREW_FIXES = [
     (re.compile(r"קנדצ"), lambda m: "קדנצ"),  # a typo the model makes: קנדצה
     # Seen live on שיר לשלום, 13 Dec 2026 18:20 UTC:
     # "ב‑A מינור": a key named in Latin letters gets its Hebrew name.
+    # "מינור טבעי של D" -> "D מינור", named in Hebrew by the next rule.
+    (re.compile(r"(מינור|מז'ור)(?:\s+טבעי)?\s+של\s+([A-G][#b]?)(?![A-Za-z0-9])"),
+     lambda m: m.group(2) + " " + m.group(1)),
+    (re.compile(r"(?<![A-Za-z])([A-G][#b]?)\s+(מינור)\s+טבעי"), lambda m: m.group(1) + " " + m.group(2)),
     # A Hebrew prefix takes the Hebrew name without the hyphen: "בלה מינור".
     (re.compile(r"(?:(?<=[\u05d0-\u05ea])[\-\u2011\u05be])?(?<![A-Za-z])([A-G])([#b]?)\s+(מינור|מז'ור)"),
      lambda m: _key_name(m.group(1) + m.group(2), "major", True).split(" מז'ור")[0] + " " + m.group(3)),
@@ -479,6 +493,11 @@ _HEBREW_FIXES = [
     (re.compile(r"(?:אקורד\s+)?כרומטי\s+מד(?:י?א)?נט(?:ה)?\s+של\s+(\S+)"),
      lambda m: "אקורד ששורשו במרחק טרצה מ‑" + m.group(1)),
     (re.compile(r"(?:ו?י[\-\u2011]?)?סעקונדרי(?:ים)?"), lambda m: "דומיננטות שניוניות"),
+    # "האקורד הכרומטי המדינט", "המדיאנטים הכרומטיים", "מדיאנט כרומטי" (live, 13 Dec).
+    (re.compile(r"(ה?)אקורד\s+ה?כרומטי\s+ה?מדי?א?נט"), lambda m: m.group(1) + "אקורד ששורשו במרחק טרצה"),
+    (re.compile(r"(ה?)אקורד\s+ה?מדי?א?נט\s+ה?כרומטי"), lambda m: m.group(1) + "אקורד ששורשו במרחק טרצה"),
+    (re.compile(r"(ה?)מדי?א?נטים\s+ה?כרומטיים"), lambda m: m.group(1) + "אקורדים ששורשם במרחק טרצה"),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מדי?א?נט\s+ה?כרומטי"), lambda m: m.group(1) + "אקורד ששורשו במרחק טרצה"),
     (re.compile(r"קו הבס הפדלי"), lambda m: "נקודת העוגב"),
     (re.compile(r"(?<![\u05d0-\u05ea])הקדנצית(?![\u05d0-\u05ea])"), lambda m: "הקדנצה"),
     # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
