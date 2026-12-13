@@ -41,7 +41,7 @@ from caspian.analysis.analyzer import analyze_song, analyze_section
 from caspian.analysis.key_split import split_at_key_changes
 from caspian.models.key import Key
 from caspian.models.input import ChordInput, SectionInput, SongInput
-from caspian.parsing.tab_reader import find_staves
+from caspian.parsing.tab_reader import find_staves, tuning_from_names
 from caspian.analysis.tab_notes import melody_against_chords, summarize_staff
 from caspian.analysis.tab_key import estimate_key
 from caspian.models.analysis import (
@@ -727,8 +727,9 @@ def _song_from_tabs(staves, parsed: SongInput | None) -> SongInput | None:
 def _section_tabs(raw, key) -> list[TabResponse]:
     """The tablature of a fetched sheet, each staff tagged with its section."""
     tabs: list[TabResponse] = []
+    tuning = tuning_from_names(raw.tuning) if raw.tuning else None
     for i, section in enumerate(raw.sections):
-        staves = find_staves("\n".join(section.tabs))
+        staves = find_staves("\n".join(section.tabs), tuning)
         anchors = section.tab_anchors if len(section.tab_anchors) == len(staves) else []
         for n, staff in enumerate(staves):
             tab = _serialize_tab(summarize_staff(staff, key))
@@ -1079,7 +1080,8 @@ async def fetch_sheet(
         key_estimated = False
         if not raw.key and not any(s.lines for s in raw.sections):
             # A tab page with no chords and no stated key: guess the key from its notes.
-            notes = [n.midi for s in raw.sections for staff in find_staves("\n".join(s.tabs))
+            tuning = tuning_from_names(raw.tuning) if raw.tuning else None
+            notes = [n.midi for s in raw.sections for staff in find_staves("\n".join(s.tabs), tuning)
                      for ev in staff.events for n in ev.notes]
             guess = estimate_key(notes)
             if guess:

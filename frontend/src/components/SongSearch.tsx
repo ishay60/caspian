@@ -69,7 +69,11 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const failed = sources.filter(s => bySource[s] === 'failed');
   const loading = pending.length > 0;
   const finished = sources.length > 0 && !loading;
-  const anyTab = results.some(r => r.kind === 'tab' || (r.tabs?.length ?? 0) > 0);
+  // Whether the song searched for has a tab: only the results that match the
+  // query best count, so an unrelated song's tab doesn't hide the note.
+  const best = Math.max(0, ...results.map(r => r.match ?? 0));
+  const anyTab = results.some(r => (best === 0 || (r.match ?? 0) === best)
+    && (r.kind === 'tab' || (r.tabs?.length ?? 0) > 0));
 
   /** Open a sheet. `remember` makes it the user's pick for its song. */
   const openSheet = async (url: string, remember: { source: string; artist?: string; title?: string } | null) => {

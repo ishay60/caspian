@@ -184,6 +184,19 @@ test('a search with no tab anywhere says so', async () => {
   expect(screen.getByTestId('no-tab-note').textContent).toMatch(/no tab page/i);
 });
 
+// 2026-12-13 roadmap card: an unrelated song with a tab further down the
+// list hid the "no tab" note for the song searched for.
+test("an unrelated song's tab doesn't hide the no-tab note", async () => {
+  const wanted = { ...song('Slow Tide'), match: 2 };
+  const other = { ...song('Slow Tide Rising'), match: 1, kind: 'tab', url: 'https://ug/other-tab' };
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(answer(source === 'ug' ? [wanted as never, other as never] : [])));
+  render(<SongSearch />);
+  typeQuery('slow tide');
+  await debounce();
+  expect(screen.getByTestId('no-tab-note').textContent).toMatch(/no tab page/i);
+});
+
 // Live (2026-12-13): "בהעדר זמיר" on Tab4u has only its words and opened as an
 // empty song page. The list now says so before it is opened.
 test('a song the site has no chords for is marked in the list', async () => {

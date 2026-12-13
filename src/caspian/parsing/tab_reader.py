@@ -161,7 +161,14 @@ def _default_tuning(n: int) -> tuple[int, ...] | None:
     return tuple(reversed(t)) if t else None
 
 
-def read_staff(lines: list[str], first_line: int = 0) -> TabStaff | None:
+def tuning_from_names(low_to_high: list[str]) -> tuple[int, ...] | None:
+    """Open-string pitches, top line first, from a tuning written low to high
+    ("D A D G B E", "Eb Ab Db Gb Bb Eb")."""
+    return _tuning_from_labels(list(reversed(low_to_high)))
+
+
+def read_staff(lines: list[str], first_line: int = 0,
+               tuning: tuple[int, ...] | None = None) -> TabStaff | None:
     """Read one staff (its lines, top string first). None if it doesn't line up."""
     if not 4 <= len(lines) <= 7:
         return None
@@ -172,7 +179,9 @@ def read_staff(lines: list[str], first_line: int = 0) -> TabStaff | None:
     if all(labels):
         tuning = _tuning_from_labels(labels)
     elif not any(labels):
-        tuning = _default_tuning(len(lines))
+        # No string names: the tuning the page states, else standard.
+        if tuning is None or len(tuning) != len(lines):
+            tuning = _default_tuning(len(lines))
         labels = []
     else:
         # Some strings unlabelled ("e| ... |  ... G| D| ..."): the missing ones
@@ -270,8 +279,9 @@ def read_staff(lines: list[str], first_line: int = 0) -> TabStaff | None:
     )
 
 
-def find_staves(text: str) -> list[TabStaff]:
-    """Every readable staff in a pasted text, in order."""
+def find_staves(text: str, tuning: tuple[int, ...] | None = None) -> list[TabStaff]:
+    """Every readable staff in a pasted text, in order. `tuning` (top line
+    first) is used for staves that don't name their strings."""
     lines = text.replace(" ", " ").splitlines()
     staves: list[TabStaff] = []
     i = 0
@@ -285,10 +295,10 @@ def find_staves(text: str) -> list[TabStaff]:
         block = lines[i:j]
         # Two staves with no blank line between them: split every 6 lines
         # when the labels start over.
-        staff = read_staff(block, first_line=i)
+        staff = read_staff(block, first_line=i, tuning=tuning)
         if staff is None and len(block) % 6 == 0 and len(block) > 6:
             for k in range(0, len(block), 6):
-                part = read_staff(block[k:k + 6], first_line=i + k)
+                part = read_staff(block[k:k + 6], first_line=i + k, tuning=tuning)
                 if part:
                     staves.append(part)
         elif staff is not None:

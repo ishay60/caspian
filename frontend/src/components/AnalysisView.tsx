@@ -493,7 +493,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
           </section>
         )}
 
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        {/* A tab with no chords has nothing for the chord inspector: no side panel. */}
+        <div className={tabOnly ? '' : 'lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_24rem]'}>
           <div ref={sectionsRef} className="min-w-0">
             {/* Tracklist: every section at a glance */}
             {viewMode === 'standard' && displaySections.length > 1 && (
@@ -559,7 +560,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
           </div>
 
           {/* Inspector: one place for the selected chord (desktop) */}
-          {isWide && (
+          {isWide && !tabOnly && (
             <aside aria-label={selectedChord ? selectedChord.symbol : t.inspectorEmpty} className="pt-8">
               {/* The colour key sticks on its own, so it stays in view even where
                   the inspector below runs out of room at the end of the song. */}
