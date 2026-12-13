@@ -122,7 +122,7 @@ class TestWriteUpWording:
         assert runs == ["descending G-F#"]
 
     def test_prompt_asks_for_hebrew_terms(self):
-        assert "קדנצה מדומה" in llm_analysis.SYSTEM_PROMPT
+        assert "קדנצה מטעה" in llm_analysis.SYSTEM_PROMPT
         assert "נקודת עוגב" in llm_analysis.SYSTEM_PROMPT
 
 

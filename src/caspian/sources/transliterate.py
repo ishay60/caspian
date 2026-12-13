@@ -26,6 +26,48 @@ _CONSONANTS = {
 _VOWELS = set("aeiou")
 # Short words whose usual spelling the rules would miss.
 _WORDS = {"ve": "ו", "u": "ו", "ha": "ה", "et": "את", "el": "אל", "al": "על", "im": "עם", "ze": "זה", "shel": "של"}
+# Common words in Hebrew song titles, spelled as Tab4u writes them. The rules
+# can't tell כ from ח ("halicha" is הליכה) or ק from כ ("rak" is רק), and Tab4u
+# finds only exact spellings, so "rak bishvilo" and "halicha lekesaria" found
+# nothing (13 Dec 2026). Keys are written with doubled letters made single.
+_WORDS.update({
+    "rak": "רק", "od": "עוד", "kol": "כל", "kmo": "כמו", "eich": "איך", "eifo": "איפה",
+    "lama": "למה", "ma": "מה", "mi": "מי", "ken": "כן", "kan": "כאן", "po": "פה", "sham": "שם",
+    "ani": "אני", "ata": "אתה", "at": "את", "anachnu": "אנחנו", "hu": "הוא", "hi": "היא",
+    "li": "לי", "lach": "לך", "lecha": "לך", "lo": "לו", "la": "לה", "lanu": "לנו",
+    "sheli": "שלי", "shelach": "שלך", "shelcha": "שלך", "shelo": "שלו", "shela": "שלה", "shelanu": "שלנו",
+    "bishvili": "בשבילי", "bishvilo": "בשבילו", "bishvila": "בשבילה", "bishvilech": "בשבילך",
+    "bishvilcha": "בשבילך", "bishvilenu": "בשבילנו",
+    "iti": "איתי", "ito": "איתו", "ita": "איתה", "itach": "איתך", "itcha": "איתך", "itanu": "איתנו",
+    "oti": "אותי", "oto": "אותו", "ota": "אותה", "otach": "אותך", "otcha": "אותך", "otanu": "אותנו",
+    "ahava": "אהבה", "ahavat": "אהבת", "ahuva": "אהובה", "ahuvati": "אהובתי", "ohev": "אוהב",
+    "ohevet": "אוהבת", "yom": "יום", "yamim": "ימים", "layla": "לילה", "laila": "לילה",
+    "leilot": "לילות", "boker": "בוקר", "erev": "ערב", "shir": "שיר", "shirim": "שירים",
+    "eretz": "ארץ", "olam": "עולם", "shalom": "שלום", "chaim": "חיים", "chayim": "חיים",
+    "lev": "לב", "libi": "ליבי", "yeled": "ילד", "yalda": "ילדה", "ima": "אמא", "aba": "אבא",
+    "bait": "בית", "bayit": "בית", "derech": "דרך", "yam": "ים", "shemesh": "שמש",
+    "yareach": "ירח", "kochav": "כוכב", "kochavim": "כוכבים", "geshem": "גשם", "ruach": "רוח",
+    "esh": "אש", "mayim": "מים", "halicha": "הליכה", "kesaria": "קיסריה", "kesarya": "קיסריה",
+    "keisarya": "קיסריה", "keisaria": "קיסריה",
+    "yerushalayim": "ירושלים", "tel": "תל", "aviv": "אביב", "tov": "טוב", "tova": "טובה",
+    "yafe": "יפה", "yafa": "יפה", "gadol": "גדול", "katan": "קטן", "ktana": "קטנה",
+    "chadash": "חדש", "chadasha": "חדשה", "zman": "זמן", "shana": "שנה", "shanim": "שנים",
+    "rega": "רגע", "paam": "פעם", "achshav": "עכשיו", "tamid": "תמיד", "sipur": "סיפור",
+    "chalom": "חלום", "chalomot": "חלומות", "neshama": "נשמה", "malach": "מלאך",
+    "melech": "מלך", "mazal": "מזל", "tipat": "טיפת", "toda": "תודה", "sameach": "שמח",
+    "simcha": "שמחה", "bachur": "בחור", "bachura": "בחורה", "chaver": "חבר",
+    "chavera": "חברה", "chaverim": "חברים", "ish": "איש", "isha": "אישה", "adam": "אדם",
+    "eli": "אלי", "shamayim": "שמיים", "gan": "גן", "perach": "פרח", "sof": "סוף",
+    "rotze": "רוצה", "rotza": "רוצה", "zocher": "זוכר", "yodea": "יודע", "bo": "בוא",
+    "boi": "בואי", "ein": "אין", "yesh": "יש", "hayu": "היו", "haya": "היה", "zahav": "זהב",
+    "acheret": "אחרת", "acher": "אחר", "harbe": "הרבה", "kach": "קח", "kchi": "קחי",
+    "lehitraot": "להתראות", "shuv": "שוב", "rachok": "רחוק", "karov": "קרוב",
+    "rishon": "ראשון", "rishona": "ראשונה", "ose": "עושה", "oseh": "עושה",
+    "machar": "מחר", "etmol": "אתמול", "halaila": "הלילה", "hayom": "היום",
+})
+# One-letter words written on the next word: "lekesaria" is ל + קיסריה.
+_PREFIXES = (("she", "ש"), ("ve", "ו"), ("ha", "ה"), ("be", "ב"), ("ba", "ב"), ("le", "ל"),
+             ("la", "ל"), ("mi", "מ"), ("me", "מ"), ("ke", "כ"), ("ka", "כ"), ("u", "ו"))
 
 
 def is_latin_query(text: str) -> bool:
@@ -37,6 +79,10 @@ def _word_to_hebrew(word: str) -> str:
     word = re.sub(r"(.)\1", r"\1", word.lower())  # "acherret" -> "acheret"
     if word in _WORDS:
         return _WORDS[word]
+    for latin, letter in _PREFIXES:
+        rest = word[len(latin):]
+        if word.startswith(latin) and len(rest) >= 3 and rest in _WORDS:
+            return letter + _WORDS[rest]
     out: list[str] = []
     i = 0
     while i < len(word):
