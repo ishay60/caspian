@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -44,9 +45,16 @@ usually to darken the colour (iv in a major key).
 written "D7=bIII7>V7/G" is V7 in G there). "key_cycle": three of those keys a major third \
 apart, the Coltrane changes of "Giant Steps"; they split the octave in three equal parts.
 - "cadences": V–I authentic (strongest), IV–I plagal, iv–I minor plagal, ending on V half cadence.
+- A cadence closes a phrase. A "deceptive" note on a chord in the middle of a section means \
+V went somewhere other than I there; call it a deceptive move, and call it a deceptive \
+cadence only at the end of a section.
+- "chromatic mediant of X" names the chord it relates to: always name both chords, \
+e.g. "E7 to G". Use the term only where the data marks it.
+- "chromatic_bass_runs" are lines in the bass; "pedal" is a held bass note under changing chords.
 Explain why each device matters to the listener, in plain words. Never invent a device \
 the data doesn't show; the data has chords only, so say nothing specific about melody, \
-voicings or instrumentation.
+voicings or instrumentation. Spell chords exactly as the data does. Never mention the data \
+itself: no field names, positions or numbers of chords.
 
 Your task is to synthesize this data into a readable musicological narrative. For each section, \
 describe the harmonic language, notable progressions, and any emotional or stylistic implications. \
@@ -55,6 +63,14 @@ and songwriter style.
 
 Respond in the same language as the song title and artist name. \
 For Israeli songs, respond in Hebrew.
+
+When writing in Hebrew, write natural Hebrew a musician would use, with these terms \
+(from Hebrew Wikipedia): אקורד, בס, סולם, טוניקה, דומיננטה, סובדומיננטה, \
+דומיננטה שניונית, מודולציה, קדנצה אותנטית (V–I), קדנצה פלגאלית (IV–I), \
+חצי קדנצה (ending on V), קדנצה מדומה (deceptive), נקודת עוגב (pedal). For a term with \
+no common Hebrew word (chromatic mediant, line cliché, modal interchange), write a short \
+Hebrew explanation with the English term in parentheses once. Keep chord symbols and \
+roman numerals in Latin letters.
 
 Respond with valid JSON only (no markdown fences, no extra text) in this exact format:
 {
@@ -138,13 +154,60 @@ def _chord_label(chord: dict[str, Any]) -> str:
         interps = [i for i in chord.get("interpretations") or [] if i.get("type") != "key_area"]
         if interps:
             notes.append(str(interps[0].get("detail", "")))
-    if chord.get("deceptive_resolution"):
+    if chord.get("deceptive_resolution") and (
+        chord.get("secondary_dominant") or not chord.get("is_inverted")
+    ):
+        # An inverted V (D/F# in G) on its way to vi is a bass line walking down
+        # (G-F#-E), not a deceptive cadence: the bass run already says so.
         notes.append(str(chord["deceptive_resolution"]))
-    if any(i.get("type") == "chromatic_mediant" for i in chord.get("interpretations") or []):
-        if not any("Chromatic mediant" in n for n in notes):
-            notes.append("chromatic mediant")
+    mediant = next(
+        (i for i in chord.get("interpretations") or [] if i.get("type") == "chromatic_mediant"),
+        None,
+    )
+    if mediant and not any("hromatic mediant" in n for n in notes):
+        # "Chromatic mediant of E7: roots a minor third apart" -> "chromatic mediant of E7"
+        detail = str(mediant.get("detail") or "").split(":")[0].strip()
+        notes.append(detail[:1].lower() + detail[1:] if detail else "chromatic mediant")
     notes = list(dict.fromkeys(n for n in notes if n))
     return f"{label} ({'; '.join(notes)})" if notes else label
+
+
+_POSITIONS = re.compile(r"\s*\(positions? [\d\-–, ]+\)")
+_SHARP_TO_FLAT = {"C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb"}
+_FLAT_TO_SHARP = {v: k for k, v in _SHARP_TO_FLAT.items()}
+
+
+def _is_hebrew(text: str) -> bool:
+    return any("\u0590" <= ch <= "\u05ff" for ch in text)
+
+
+_NOTE_NAME = re.compile(r"[A-G][#b]?")
+_PITCH = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def _spell_run_note(
+    note: str, direction: str, scale: set[int] | None = None, written: set[str] | None = None
+) -> str:
+    """Spell a chromatic note the usual way: sharps going up, flats coming down.
+
+    The engine names black keys with sharps, so a descending run under
+    Bb and Ab chords read "A#-A-G#-G". Notes of the key (F# in G) keep
+    their name.
+    """
+    if len(note) == 2 and note[0] in _PITCH and note[1] in "#b":
+        pc = (_PITCH[note[0]] + (1 if note[1] == "#" else -1)) % 12
+        if scale and pc in scale:
+            return note
+        other = _SHARP_TO_FLAT.get(note) or _FLAT_TO_SHARP.get(note)
+        if written and note not in written and other in written:
+            return other  # the sheet's own chord names it that way (C#m, not Dbm)
+        if written and note in written:
+            return note
+    if direction.startswith("desc"):
+        return _SHARP_TO_FLAT.get(note, note)
+    if direction.startswith("asc"):
+        return _FLAT_TO_SHARP.get(note, note)
+    return note
 
 
 def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
@@ -162,12 +225,18 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
         "key": f"{key.get('root_name', '?')} {key.get('mode', '')}".strip(),
         "sections": [],
     }
+    hebrew = _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}")
     seen: dict[tuple[str, ...], str] = {}
-    for section in analysis_json.get("sections") or []:
-        name = section.get("name", "")
+    for number, section in enumerate(analysis_json.get("sections") or [], start=1):
         chords = tuple(_chord_label(c) for c in section.get("chords") or [])
-        if chords and chords in seen:
-            out["sections"].append({"name": name, "same_as": seen[chords]})
+        if not chords:
+            continue  # a lyrics-only block: nothing to say about its harmony
+        # Sheets leave many blocks unnamed; the narrative still needs a heading.
+        name = (section.get("name") or "").strip() or (
+            f"קטע {number}" if hebrew else f"Section {number}"
+        )
+        if chords in seen:
+            out["sections"].append({"name": name, "repeats": seen[chords]})
             continue
         seen.setdefault(chords, name)
         entry: dict[str, Any] = {"name": name}
@@ -201,15 +270,18 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
         cadences = [c.get("detail", "") for c in section.get("cadences") or []]
         if cadences:
             entry["cadences"] = cadences
+        scale = set((section.get("key") or key).get("scale_pitches") or [])
+        written = set(_NOTE_NAME.findall(" ".join(c.get("symbol", "") for c in section.get("chords") or [])))
         runs = [
-            f"{r.get('direction', '')} {'-'.join(r.get('notes') or [])}".strip()
+            f"{r.get('direction', '')} "
+            f"{'-'.join(_spell_run_note(n, r.get('direction', ''), scale, written) for n in r.get('notes') or [])}".strip()
             for r in section.get("chromatic_runs") or []
         ]
         if runs:
             entry["chromatic_bass_runs"] = list(dict.fromkeys(runs))
         # Repeated progressions are visible in the chord list itself.
         other = [
-            p.get("detail", "")
+            _POSITIONS.sub("", p.get("detail", "")).strip()
             for p in section.get("patterns") or []
             if p.get("type") != "repeated_progression"
         ]
@@ -227,7 +299,7 @@ def build_user_prompt(analysis_json: dict[str, Any]) -> str:
     return (
         f"Song: {title} by {artist}\n\n"
         "Analysis (each chord is symbol=roman numeral:function, with notes in brackets; "
-        "a section with same_as has the same chords as the section it names):\n"
+        "a section with repeats has the same chords as the section it names):\n"
         f"{json.dumps(digest, ensure_ascii=False, separators=(',', ':'))}"
     )
 
