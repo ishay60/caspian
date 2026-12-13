@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from abc import ABC, abstractmethod
 
@@ -137,6 +138,9 @@ class ChordSheetSource(ABC):
 def _words(text: str) -> list[str]:
     # An apostrophe is dropped, not split on: "can't" and UG's "Cant" are one word.
     text = re.sub(r"['\u2019\u05f3]", "", text)
+    # Accents are dropped, so "beyonce" finds UG's "Beyoncé" and "manha" its "Manhã"
+    # (live sweep 13 Dec 2026: "Love on Top Beyonce" listed an Elvis song first).
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     return re.sub(r"[^\w\s]", " ", text).casefold().split()
 
 
@@ -270,4 +274,9 @@ def rank_results(
     if wants_tab:
         # Stable: keeps the order above within each group.
         out.sort(key=lambda r: (match(r), r.kind == "tab" or bool(r.tabs)), reverse=True)
+    else:
+        # A song's chord sheet before another site's tab-only page of it when no tab
+        # was asked for (live sweep 13 Dec 2026: יש לי סיכוי listed UG's tab above
+        # Tab4u's chords).
+        out.sort(key=lambda r: (match(r), r.kind != "tab"), reverse=True)
     return out[:limit]
