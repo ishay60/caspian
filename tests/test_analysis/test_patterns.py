@@ -1,6 +1,5 @@
 """Tests for pattern detection."""
 
-import pytest
 from caspian.analysis.patterns import detect_repeated_progressions, detect_pedal_points
 from caspian.parsing.chord_parser import parse_chord
 
@@ -20,11 +19,16 @@ class TestRepeatedProgressions:
 
 class TestPedalPoints:
     def test_pedal_on_e(self):
-        """Am/E → D#dim (has bass D#) — no pedal. But Am/E Am/E Am/E → pedal on E."""
-        chords = [parse_chord(s) for s in ["Am/E", "Am/E", "Am/E", "Dm"]]
+        """Am/E, E, E7 over one bass E -> a pedal on E."""
+        chords = [parse_chord(s) for s in ["Am/E", "E", "E7", "Dm"]]
         patterns = detect_pedal_points(chords)
         assert len(patterns) == 1
         assert "E" in patterns[0].detail
+
+    def test_one_chord_repeated_is_not_a_pedal(self):
+        # יושב על הגדר: three bars of Bbm were called "a pedal on A#" (13 Dec 2026).
+        chords = [parse_chord(s) for s in ["Bbm", "Bbm", "Bbm", "Gb"]]
+        assert detect_pedal_points(chords) == []
 
     def test_no_pedal(self):
         chords = [parse_chord(s) for s in ["Am", "Dm", "E", "F"]]

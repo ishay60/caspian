@@ -627,6 +627,12 @@ _HEBREW_FIXES = [
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מדיה\s+(?:ה?)כרומטית(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "אקורד ששורשו במרחק טרצה"),
     (re.compile(r"(?<![\u05d0-\u05ea])מודלי\s+(ה?מודוס)"), lambda m: m.group(1)),
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)פופ\s+המזרחי(?![\u05d0-\u05ea])"), lambda m: (m.group(1) or "ה") + "פופ המזרחי"),
+    # Live, 13 Dec 23:15 UTC, on יושב על הגדר.
+    (re.compile(r"קוואינט"), lambda m: "קווינט"),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)קווינטים\s+(?:ה)?יורדים(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + "קווינטות " + m.group(1) + "יורדות"),
+    (re.compile(r"(?<![\u05d0-\u05ea])נשאר\s+(ה?)תחושת"), lambda m: "נשארת " + m.group(1) + "תחושת"),
+    (re.compile(r"(?<![\u05d0-\u05ea])מתוח[\-\u2011]מלנכולית(?![\u05d0-\u05ea])"), lambda m: "מתוחה ומלנכולית"),
     # Again at the end: "קאדנצאות" only becomes "קדנצאות" above.
     (re.compile(r"קדנצ(?:א|י)ות"), lambda m: "קדנצות"),
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),

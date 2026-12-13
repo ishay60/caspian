@@ -53,9 +53,17 @@ def detect_repeated_progressions(chords: list[Chord], min_length: int = 2) -> li
 
 
 def detect_pedal_points(chords: list[Chord], min_length: int = 3) -> list[Pattern]:
-    """Detect pedal points (same bass note for several chords)."""
+    """Detect pedal points: one bass note held under changing chords.
+
+    The same chord played again and again is not a pedal: three bars of Bbm in
+    the intro of יושב על הגדר were reported as "a pedal on A#", and the AI
+    write-up repeated it (live, 13 Dec 2026).
+    """
     if len(chords) < min_length:
         return []
+
+    def changing(start: int, end: int) -> bool:
+        return len({(c.root, c.quality) for c in chords[start:end]}) >= 2
 
     patterns: list[Pattern] = []
     run_start = 0
@@ -66,7 +74,7 @@ def detect_pedal_points(chords: list[Chord], min_length: int = 3) -> list[Patter
             continue
         else:
             run_length = i - run_start
-            if run_length >= min_length:
+            if run_length >= min_length and changing(run_start, i):
                 from caspian.theory.pitch import note_name
                 patterns.append(Pattern(
                     type="pedal_point",
@@ -78,7 +86,7 @@ def detect_pedal_points(chords: list[Chord], min_length: int = 3) -> list[Patter
 
     # Check final run
     run_length = len(chords) - run_start
-    if run_length >= min_length:
+    if run_length >= min_length and changing(run_start, len(chords)):
         from caspian.theory.pitch import note_name
         patterns.append(Pattern(
             type="pedal_point",
