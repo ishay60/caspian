@@ -43,6 +43,9 @@ def assign_roman_numeral(chord: Chord, key: Key) -> str:
             if diff == 11 and flat is None:  # one semitone below a scale degree
                 flat = i + 1
         degree, accidental = _pick_chromatic_spelling(chord, key, sharp, flat)
+        written = _flat_written_degree(chord, key)
+        if written is not None:
+            degree, accidental = written, "b"
 
     if degree is None:
         # Fallback: use interval-based naming
@@ -112,6 +115,39 @@ def _pick_chromatic_spelling(
     else:
         prefer_sharp = above_tonic != 1
     return (sharp, "#") if prefer_sharp else (flat, "b")
+
+
+_LETTERS = "CDEFGAB"
+
+
+def _flat_written_degree(chord: Chord, key: Key) -> int | None:
+    """Degree named by a flat-spelled root, e.g. Bb in E minor -> 5 (bV).
+
+    A Roman numeral follows the root's letter: Bb is a lowered B, the fifth
+    degree of E, so it is bV, not #IV (see Open Music Theory, "Roman
+    numerals"). This applies to the tritone only. Only flat spellings are trusted, because chord sites write
+    sharps for flats all the time (D# for Eb in C), and leading-tone
+    diminished chords keep their sharp convention.
+    """
+    if chord.quality in _LEADING_TONE_QUALITIES:
+        return None
+    if (chord.root - key.root) % 12 != 6:
+        # Only the tritone is a real choice (#IV or bV): every other chromatic
+        # root has one standard name (bII, bIII, bVI, bVII; #III, #VI, #VII in
+        # minor), and a flat spelling of those is usually a site's habit.
+        return None
+    name = chord.root_name or ""
+    if len(name) != 2 or name[1] != "b" or not key.root_name:
+        return None
+    try:
+        degree = (_LETTERS.index(name[0]) - _LETTERS.index(key.root_name[0])) % 7 + 1
+    except ValueError:
+        return None
+    if degree > len(key.scale_pitches):
+        return None
+    if (key.scale_pitches[degree - 1] - chord.root) % 12 != 1:
+        return None
+    return degree
 
 
 def _fallback_numeral(chord: Chord, interval: int) -> str:
