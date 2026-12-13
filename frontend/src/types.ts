@@ -281,6 +281,8 @@ export interface SearchResult {
   part?: string;
   /** The song's tablature pages on the same site, best first. */
   tabs?: SearchResult[];
+  /** How well it names the query: 2 the title, 1 every word, 0 a loose match. */
+  match?: number;
 }
 
 export interface PreviewSection {

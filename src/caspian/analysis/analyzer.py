@@ -12,7 +12,7 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.input import Bar, ChordLyricsLine, SectionInput, SongInput
 from caspian.models.key import Key
 from caspian.parsing.chord_parser import parse_chord
-from caspian.analysis.key_detector import detect_key, detect_section_key, score_keys
+from caspian.analysis.key_detector import _MIN_SECTION_CHORDS, _fits, detect_key, detect_section_key, score_keys
 from caspian.analysis.key_split import line_openings, transposed_repeat_key
 from caspian.analysis.line_cliche import detect_line_cliches
 from caspian.analysis.harmonic_function import detect_cadences, harmonic_function
@@ -29,6 +29,8 @@ from caspian.analysis.borrowed_chords import (
 from caspian.analysis.augmented import analyze_augmented
 from caspian.analysis.diminished import analyze_diminished
 from caspian.analysis.deceptive import detect_deceptive_resolution
+from caspian.analysis.loops import quiet_loop_deceptives
+from caspian.analysis.transposed_repeats import find_transposed_keys
 from caspian.analysis.bass_line import extract_bass_line, detect_chromatic_runs
 from caspian.analysis.patterns import detect_patterns
 from caspian.theory.scales import is_diatonic
@@ -65,18 +67,43 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
     prev_key = key
     prev_chords: list[Chord] = []
     sung: list[tuple[str, Chord, Key]] = []   # lines analysed so far, for repeats
+    modulated_up = False   # the last section moved up through keys
     for section in song_input.sections:
         chords = _section_chords(section)
-        section_key = detect_section_key(chords, key) if chords else prev_key
+        if not chords:
+            section_key = prev_key
+        elif len(chords) < _MIN_SECTION_CHORDS:
+            # Too few chords to find a key of their own: they stay in the key
+            # before them when they fit it as well as the song's key ("Bbm Ab"
+            # after a chorus in Bb minor), rather than jump back home.
+            section_key = prev_key if _fit_count(chords, prev_key) >= _fit_count(chords, key) else key
+        else:
+            section_key = detect_section_key(chords, key)
+            if modulated_up and _same_key(section_key, key) and not _same_key(prev_key, key) \
+                    and _fit_count(chords, prev_key) >= _fit_count(chords, key):
+                # After a chorus that moved up key by key, the song ends in
+                # the last key, not back home (Love On Top's outro).
+                section_key = prev_key
         section_key = _repeat_key(section, chords, section_key, sung)
         sung.extend((w, c, section_key) for w, c in line_openings(section))
         section_analysis = analyze_section(section, section_key)
+        areas = section_analysis.key_areas
+        if areas and all(a.approach == "none" for a in areas) and areas[0].start == 0 \
+                and not _same_key(areas[0].key, section_key):
+            # A chorus moved up key by key: the section starts in its first key.
+            section_key = areas[0].key
+            section_analysis = analyze_section(section, section_key)
         if chords and not _same_key(section_key, prev_key):
             section_analysis.key_change = describe_key_change(
                 prev_key, section_key, prev_chords, chords,
             )
         if chords:
             prev_key, prev_chords = section_key, chords
+            modulated_up = bool(section_analysis.key_areas) and all(
+                a.approach == "none" for a in section_analysis.key_areas)
+            if modulated_up:
+                # The section ends in its last key area (a chorus moved up).
+                prev_key = section_analysis.key_areas[-1].key
         analyzed_sections.append(section_analysis)
 
     return SongAnalysis(
@@ -114,6 +141,10 @@ def _repeat_key(section: SectionInput, chords: list[Chord], found: Key, sung) ->
     return moved
 
 
+def _fit_count(chords: list[Chord], key: Key) -> int:
+    return sum(1 for c in chords if _fits(c, key))
+
+
 def _section_chords(section: SectionInput) -> list[Chord]:
     """The section's chords in order, from bars if it has them."""
     symbols = (
@@ -149,6 +180,7 @@ def analyze_section(section: SectionInput, key: Key) -> SectionAnalysis:
     result.line_cliches = detect_line_cliches(chords)
     result.cadences = detect_cadences(chords, key)
     _apply_key_areas(result, chords, key)
+    quiet_loop_deceptives(result.chords)
     return result
 
 
@@ -158,7 +190,7 @@ def _apply_key_areas(result: SectionAnalysis, chords: list[Chord], key: Key) -> 
     D7 → Gmaj7 inside a section in B is V7–I in G, not a chord borrowed from
     B minor; each chord in another key gets that key and its numeral there.
     """
-    areas = find_key_areas(chords, key)
+    areas = find_key_areas(chords, key) or find_transposed_keys(chords, key)
     if not areas:
         return
     result.key_areas = areas

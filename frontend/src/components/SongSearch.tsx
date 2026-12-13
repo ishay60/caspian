@@ -59,7 +59,10 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   };
 
   const sources = Object.keys(bySource) as Source[];
+  // Songs that match what was typed come first, whichever site found them, so one
+  // site's loose matches don't sit above the other's exact song.
   const results: ChosenResult[] = sources.flatMap(s => (Array.isArray(bySource[s]) ? bySource[s] as SearchResult[] : []))
+    .sort((a, b) => (b.match ?? 0) - (a.match ?? 0))
     .map(applySheetChoice);
   const link = sheetLinkSource(query);
   const pending = sources.filter(s => bySource[s] === null);

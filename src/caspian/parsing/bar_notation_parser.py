@@ -141,6 +141,31 @@ class BarNotationParser:
 
         return SongInput(sections=sections)
 
+    # Beat slashes and dots inside a bar ("| C / / / |") and "%" (repeat the
+    # previous bar) are common in hand-written bar charts.
+    _FILLERS = {"/", "//", "///", "////", ".", "-", "%", "x"}
+
+    def is_pure_bar_line(self, line: str) -> bool:
+        """A line made only of chords and bar lines, outer pipes optional:
+        "| C | A7 | Dm | G7 |" or "C | A7 | Dm | G7". Needs at least two bars,
+        and every word must be a chord (so "C | lyrics" is not a bar line)."""
+        line = line.strip().replace('|:', '|').replace(':|', '|').replace('||', '|')
+        if line.count('|') < 1:
+            return False
+        segments = [s.strip() for s in line.split('|')]
+        segments = [s for s in segments if s]
+        if len(segments) < 2:
+            return False
+        has_chord = False
+        for seg in segments:
+            for token in seg.split():
+                if token in self._FILLERS:
+                    continue
+                if not self._is_valid_chord_symbol(token):
+                    return False
+                has_chord = True
+        return has_chord
+
     def is_bar_notation_line(self, line: str) -> bool:
         """Check if a line contains bar notation.
 
@@ -161,6 +186,9 @@ class BarNotationParser:
         # Must contain at least one pipe
         if '|' not in line:
             return False
+
+        if self.is_pure_bar_line(line):
+            return True
 
         # Must start and end with pipes (with optional repeat markers)
         if not (line.startswith('|') or line.startswith('|:')):
@@ -228,14 +256,20 @@ class BarNotationParser:
             raise ValueError(f"No bar content found in line: {line}")
 
         bars: List[Bar] = []
+        previous: List[str] = []
 
         for segment in segments:
             # Parse chords in this bar segment
             # Multiple chords can be space-separated: "Am F"
-            chord_symbols = segment.split()
+            tokens = segment.split()
+            if tokens == ["%"] and previous:
+                chord_symbols = list(previous)   # "%": same as the bar before
+            else:
+                chord_symbols = [t for t in tokens if t not in self._FILLERS]
 
             if not chord_symbols:
                 continue
+            previous = chord_symbols
 
             # Validate chord symbols
             for symbol in chord_symbols:
