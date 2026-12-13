@@ -1152,7 +1152,15 @@ async def fetch_sheet(
         raw = cache.get(url, source_key)
         if raw is None:
             try:
-                raw = await source.fetch(url)
+                try:
+                    raw = await source.fetch(url)
+                except ValueError:
+                    raise
+                except Exception as e:
+                    # A slow or dropped answer is often fine the second time
+                    # (Tab4u 502 on עזבי את חיי, then 200: live, 13 Dec 2026).
+                    logger.warning(f"Fetch failed for URL {url}, trying again: {e}")
+                    raw = await source.fetch(url)
             except ValueError as e:  # the sources raise ValueError for 404 / unreadable pages
                 logger.warning(f"Fetch failed for URL {url}: {e}")
                 raise HTTPException(status_code=404, detail=f"{site} no longer has this song page.")
