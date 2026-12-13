@@ -248,9 +248,14 @@ interface SearchResultItemProps {
 
 const versionName = (r: SearchResult, t: Translations) => (r.version ? t.ssVersion.replace('{n}', String(r.version)) : r.title);
 /** "Solo · ver 2", "Whole song · ver 7": what a tab page covers. */
+/** A tab's part ("solo") in the app's language, where the translation names it; UG's word otherwise. */
+const partName = (part: string, t: Translations) => {
+  const named = new Map(t.ssTabParts.split('|').filter(Boolean).map(pair => pair.split('=') as [string, string]));
+  return named.get(part) ?? part[0].toUpperCase() + part.slice(1);
+};
 const tabName = (r: SearchResult, t: Translations) => {
-  const part = r.part ? r.part[0].toUpperCase() + r.part.slice(1) : t.ssWholeSong;
-  return r.version ? `${part} · ver ${r.version}` : part;
+  const part = r.part ? partName(r.part, t) : t.ssWholeSong;
+  return r.version ? `${part} · ${t.ssTabVersion.replace('{n}', String(r.version))}` : part;
 };
 const TABS_SHOWN = 3;
 
