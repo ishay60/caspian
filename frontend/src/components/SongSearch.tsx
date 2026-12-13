@@ -66,6 +66,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const failed = sources.filter(s => bySource[s] === 'failed');
   const loading = pending.length > 0;
   const finished = sources.length > 0 && !loading;
+  const anyTab = results.some(r => r.kind === 'tab' || (r.tabs?.length ?? 0) > 0);
 
   /** Open a sheet. `remember` makes it the user's pick for its song. */
   const openSheet = async (url: string, remember: { source: string; artist?: string; title?: string } | null) => {
@@ -90,8 +91,9 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
     }
   };
 
+  // Opening a tab never replaces the user's pick of chord sheet for the song.
   const handleSelectResult = (result: SearchResult, isOtherVersion = false) =>
-    openSheet(result.url, isOtherVersion ? result : null);
+    openSheet(result.url, isOtherVersion && result.kind !== 'tab' ? result : null);
 
   const handleSubmit = () => {
     if (link) openSheet(query.trim(), { source: link });
@@ -174,6 +176,11 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
               Found {results.length} result{results.length !== 1 ? 's' : ''}
             </p>
           </div>
+          {finished && !anyTab && (
+            <p className="no-results-hint" data-testid="no-tab-note" style={{ marginBottom: 12 }}>
+              Ultimate Guitar has no tab page for this search. A Tab4u sheet shows its tab when you open it, if it has one. Guitar Pro files are not opened yet.
+            </p>
+          )}
 
           <div className="search-results">
             {results.map((result, index) => (
@@ -219,6 +226,12 @@ interface SearchResultItemProps {
 }
 
 const versionName = (r: SearchResult) => (r.version ? `Version ${r.version}` : r.title);
+/** "Solo · ver 2", "Whole song · ver 7": what a tab page covers. */
+const tabName = (r: SearchResult) => {
+  const part = r.part ? r.part[0].toUpperCase() + r.part.slice(1) : 'Whole song';
+  return r.version ? `${part} · ver ${r.version}` : part;
+};
+const TABS_SHOWN = 3;
 
 function Rating({ result }: { result: SearchResult }) {
   if (result.rating <= 0) return null;
@@ -234,7 +247,10 @@ function Rating({ result }: { result: SearchResult }) {
 
 function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) {
   const [showVersions, setShowVersions] = useState(false);
+  const [showAllTabs, setShowAllTabs] = useState(false);
   const others = result.versions ?? [];
+  const tabs = result.tabs ?? [];
+  const isTab = result.kind === 'tab';
   const sourceBadge = result.source === 'ultimate_guitar' ? 'UG' : 'T4U';
   const sourceBadgeColor = result.source === 'ultimate_guitar' ? 'blue' : 'green';
 
@@ -253,11 +269,35 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
 
       <p className="artist">
         {result.artist}
-        {result.version ? <span className="version-name"> · {versionName(result)}</span> : null}
+        {isTab
+          ? <span className="version-name"> · Tab, {tabName(result).toLowerCase()}</span>
+          : result.version ? <span className="version-name"> · {versionName(result)}</span> : null}
         {result.picked && <span className="picked-badge">Your version</span>}
       </p>
 
       <Rating result={result} />
+
+      {tabs.length > 0 && (
+        <div className="tab-versions" onClick={e => e.stopPropagation()} data-testid="tab-versions">
+          <p className="tab-versions-title">{isTab ? 'More tabs' : 'With tab'}</p>
+          <ul className="versions-list">
+            {(showAllTabs ? tabs : tabs.slice(0, TABS_SHOWN)).map(v => (
+              <li key={v.url}>
+                <button type="button" disabled={loading} onClick={() => onSelect(v, true)} data-testid="tab-version">
+                  <span className="version-name">{tabName(v)}</span>
+                  <Rating result={v} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {tabs.length > TABS_SHOWN && (
+            <button
+              type="button" className="versions-toggle" aria-expanded={showAllTabs}
+              onClick={() => setShowAllTabs(v => !v)}
+            >{showAllTabs ? 'Show fewer tabs' : `${tabs.length - TABS_SHOWN} more tab${tabs.length - TABS_SHOWN !== 1 ? 's' : ''}`}</button>
+          )}
+        </div>
+      )}
 
       {others.length > 0 && (
         <div className="versions" onClick={e => e.stopPropagation()}>

@@ -42,6 +42,7 @@ from caspian.models.key import Key
 from caspian.models.input import ChordInput, SectionInput, SongInput
 from caspian.parsing.tab_reader import find_staves
 from caspian.analysis.tab_notes import melody_against_chords, summarize_staff
+from caspian.analysis.tab_key import estimate_key
 from caspian.models.analysis import (
     BarAnalysis,
     BassNote,
@@ -288,6 +289,8 @@ class AnalyzeResponse(BaseModel):
     tabs: list[TabResponse] = []
     # True when there were no chord symbols and the chords come from the tab's stacked notes.
     chords_from_tab: bool = False
+    # True when the sheet states no key and has no chords: the key is a guess from the tab's notes.
+    key_estimated: bool = False
     # The capo fret the fetched sheet names. The key and chords are the shapes
     # played; the song sounds this many half steps higher.
     capo: int = 0
@@ -1040,6 +1043,16 @@ async def fetch_sheet(
             # so pages cached before a reader fix (tablature, 2026-12) get it too.
             raw.sections = parse_ug_content(raw.raw_text)
 
+        key_estimated = False
+        if not raw.key and not any(s.lines for s in raw.sections):
+            # A tab page with no chords and no stated key: guess the key from its notes.
+            notes = [n.midi for s in raw.sections for staff in find_staves("\n".join(s.tabs))
+                     for ev in staff.events for n in ev.notes]
+            guess = estimate_key(notes)
+            if guess:
+                raw = raw.model_copy(update={"key": guess})
+                key_estimated = True
+
         try:
             song_input = convert_raw_to_song_input(raw)
         except Exception as e:
@@ -1050,6 +1063,7 @@ async def fetch_sheet(
             analysis = analyze_song(song_input)
             analysis_response = _serialize_analysis(analysis)
             analysis_response.tabs = _section_tabs(raw, analysis.key)
+            analysis_response.key_estimated = key_estimated
             analysis_response.capo = raw.capo or capo_from_text(raw.raw_text or "")
         except Exception as e:
             logger.error(f"Analysis failed for URL {url}: {e}")

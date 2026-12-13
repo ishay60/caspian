@@ -147,3 +147,39 @@ test('a pasted chord sheet link opens that sheet instead of searching', async ()
   expect(localStorage.getItem('caspian-sheet-choice')).toContain(url);
   localStorage.clear();
 });
+
+// 2026-12-13: a searched song never came with its tab (Free Bird solo), because
+// only chord pages were listed. A song's tab pages are now offered on its card.
+test("a song's tab pages are offered on its card, and opening one keeps the chord-sheet pick", async () => {
+  localStorage.clear();
+  const tab = (part: string, version: number) => ({
+    ...song('Night Heron'), kind: 'tab', part, version, url: `https://ug/tab-${part || 'whole'}-${version}`,
+  });
+  const card = { ...song('Night Heron'), kind: 'chords', version: 3, url: 'https://ug/chords-3',
+    tabs: [tab('solo', 2), tab('', 7), tab('intro', 1), tab('', 4)] };
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(answer(source === 'ug' ? [card as never] : [])));
+  vi.mocked(api.fetchSheet).mockResolvedValue({ title: 'Night Heron', artist: 'x', key: null } as never);
+  const onSongSelected = vi.fn();
+  render(<SongSearch onSongSelected={onSongSelected} />);
+  typeQuery('night heron solo');
+  await debounce();
+  expect(screen.getByText('With tab')).toBeTruthy();
+  expect(screen.getAllByTestId('tab-version').map(b => b.textContent)).toEqual(
+    [expect.stringContaining('Solo · ver 2'), expect.stringContaining('Whole song · ver 7'), expect.stringContaining('Intro · ver 1')]);
+  expect(screen.queryByTestId('no-tab-note')).toBeNull();
+  fireEvent.click(screen.getByText('1 more tab'));
+  expect(screen.getAllByTestId('tab-version')).toHaveLength(4);
+  await act(async () => { fireEvent.click(screen.getByText('Solo · ver 2')); });
+  expect(api.fetchSheet).toHaveBeenCalledWith('https://ug/tab-solo-2');
+  expect(localStorage.getItem('caspian-sheet-choice') ?? '').not.toContain('tab-solo-2');
+  localStorage.clear();
+});
+
+test('a search with no tab anywhere says so', async () => {
+  vi.mocked(api.searchSongs).mockResolvedValue(answer([song('Slow Tide')]));
+  render(<SongSearch />);
+  typeQuery('slow tide');
+  await debounce();
+  expect(screen.getByTestId('no-tab-note').textContent).toMatch(/no tab page/i);
+});
