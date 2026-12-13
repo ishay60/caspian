@@ -8,6 +8,7 @@ import { ScrollToolbox } from './ScrollToolbox';
 import { usePlayTextScale } from '../hooks/useAutoScroll';
 import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
+import { simplifyChanges, simplifySection, type SimplifyReason } from '../lib/simplifyChords';
 import { suggestCapo } from '../lib/smartCapo';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName, keyRootName, keyUsesFlats } from '../lib/transpose';
@@ -146,6 +147,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
   const [transposeSemitones, setTransposeSemitones] = useState(0);
   // Capo frets the user added with the smart-capo suggestion (on top of the sheet's own capo).
   const [userCapo, setUserCapo] = useState(0);
+  // Simplify chords by function (D#dim -> B7), showing what each change loses.
+  const [simplify, setSimplify] = useState(false);
   const [sections, setSections] = useState<Section[]>(result.sections || []);
   const [editedSections, setEditedSections] = useState<Set<number>>(new Set());
   const [llmResult, setLlmResult] = useState<LlmAnalysisResult | null>(null);
@@ -196,10 +199,19 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
     if (tab.section == null) looseTabs.push(tab);
     else (tabsBySection[tab.section] ??= []).push(tab);
   }
-  const displaySections =
+  const songFlats = result.key ? keyUsesFlats(result.key.root + transposeSemitones, result.key.mode) : false;
+  const transposedSections =
     transposeSemitones === 0
       ? sections
-      : sections.map(s => transposeSection(s, transposeSemitones, result.key ? keyUsesFlats(result.key.root + transposeSemitones, result.key.mode) : false));
+      : sections.map(s => transposeSection(s, transposeSemitones, songFlats));
+  const simplifyList = simplifyChanges(transposedSections.flatMap(s => s.chords.map(c => c.symbol)), songFlats);
+  const displaySections = simplify && simplifyList.length > 0
+    ? transposedSections.map(s => simplifySection(s, s.key ? keyUsesFlats(s.key.root + transposeSemitones, s.key.mode) : songFlats))
+    : transposedSections;
+  const reasonText: Record<SimplifyReason, string> = {
+    dim: t.simplifyDim, halfdim: t.simplifyHalfdim, aug: t.simplifyAug, domExt: t.simplifyDomExt,
+    sus: t.simplifySus, color: t.simplifyColor, bass: t.simplifyBass,
+  };
 
   // Smart capo: the chords as they sound, and the capo fret with the easiest shapes for them.
   const sheetCapo = result.capo ?? 0;
@@ -440,7 +452,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
             <TransposeBar
               currentKey={currentKey} onTranspose={handleTranspose} sheetCapo={sheetCapo}
               capoOverride={userCapo !== 0 ? capoTotal : undefined}
-              onReset={() => { setTransposeSemitones(0); setUserCapo(0); }}
+              onReset={() => { setTransposeSemitones(0); setUserCapo(0); setSimplify(false); }}
             />
           )}
           {capoSuggestion && (
@@ -453,6 +465,14 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
                 .replace('{fret}', String(capoSuggestion.best.fret))
                 .replace('{n}', String(capoSuggestion.best.barres.length))
                 .replace('{now}', String(capoSuggestion.now.barres.length))}
+            </button>
+          )}
+          {simplifyList.length > 0 && (
+            <button
+              type="button" className="ui-btn ui-btn-quiet text-sm" data-testid="simplify-chords"
+              aria-pressed={simplify} onClick={() => setSimplify(v => !v)} title={t.simplifyHelp}
+            >
+              {simplify ? t.simplifyOff : t.simplifyChords}
             </button>
           )}
           <div className="seg order-2 sm:order-none" role="group" aria-label="View">
@@ -499,6 +519,16 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
             )}
           </div>
         </div>
+        {simplify && simplifyList.length > 0 && (
+          <ul className="mx-auto max-w-[76rem] px-4 sm:px-6 pb-2.5 text-sm space-y-1" data-testid="simplify-notes" aria-label={t.simplifyHeading}>
+            {simplifyList.map(c => (
+              <li key={c.from}>
+                <bdi dir="ltr" className="font-semibold">{c.from} → {c.to}</bdi>{': '}
+                {c.reasons.map(r => reasonText[r].replaceAll('{from}', c.from).replaceAll('{to}', c.to)).join(' ')}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* Compact song map, pinned under the header where the side spine doesn't fit */}
