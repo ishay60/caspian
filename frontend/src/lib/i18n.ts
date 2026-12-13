@@ -251,6 +251,9 @@ const en = {
   noCap: 'No capo',
   soundsIn: 'Capo {capo} · sounds in {key}',
   capoFret: 'Capo: fret',
+  smartCapo: 'Easier shapes: capo {fret} ({n} barre chords instead of {now})',
+  smartCapoNone: 'Easier shapes: no capo ({n} barre chords instead of {now})',
+  smartCapoHelp: 'Same sound, easier chord shapes: the chords change to the shapes you play with this capo.',
 
   // Song library & search
   savedSongs: 'Saved songs',
@@ -573,6 +576,9 @@ const he: Translations = {
   noCap: 'ללא קאפו',
   soundsIn: 'קאפו {capo} · נשמע ב-{key}',
   capoFret: 'קאפו: סוגר',
+  smartCapo: 'צורות קלות יותר: קאפו {fret} (אקורדי ברה: {n} במקום {now})',
+  smartCapoNone: 'צורות קלות יותר: בלי קאפו (אקורדי ברה: {n} במקום {now})',
+  smartCapoHelp: 'אותו צליל, צורות אקורד קלות יותר: האקורדים מתחלפים לצורות שמנגנים עם הקאפו הזה.',
 
   // Song library & search
   savedSongs: 'שירים שמורים',
