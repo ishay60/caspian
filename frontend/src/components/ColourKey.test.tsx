@@ -24,3 +24,10 @@ test('the meanings open on demand', async () => {
   fireEvent.click(btn);
   expect(screen.getByRole('button', { name: 'Hide meanings' }).getAttribute('aria-expanded')).toBe('true');
 });
+
+test('"Diatonic" says why E7 counts in A minor (harmonic minor), as the analysis does', () => {
+  render(<SettingsProvider><ColourKey counts={counts} active="diatonic" /></SettingsProvider>);
+  const diatonic = screen.getByTestId('colour-key-diatonic');
+  expect(diatonic.textContent).toContain('E7 in A minor');
+  expect(diatonic.textContent).toContain('harmonic minor');
+});
