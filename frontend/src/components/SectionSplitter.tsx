@@ -1,17 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
 import type { ChordLyricPair } from '../types';
+import { useSettings } from '../lib/settingsContext';
 
-const SECTION_TYPES = [
-  { value: 'verse', label: 'Verse' },
-  { value: 'chorus', label: 'Chorus' },
-  { value: 'bridge', label: 'Bridge' },
-  { value: 'pre-chorus', label: 'Pre-Chorus' },
-  { value: 'intro', label: 'Intro' },
-  { value: 'outro', label: 'Outro' },
-  { value: 'instrumental', label: 'Instrumental' },
-  { value: 'interlude', label: 'Interlude' },
-  { value: 'solo', label: 'Solo' },
-];
+const SECTION_TYPES = ['verse', 'chorus', 'bridge', 'pre-chorus', 'intro', 'outro', 'instrumental', 'interlude', 'solo'] as const;
+type SectionType = typeof SECTION_TYPES[number];
+const SECTION_LABEL_KEY = {
+  verse: 'segVerse', chorus: 'segChorus', bridge: 'segBridge', 'pre-chorus': 'segPreChorus', intro: 'segIntro',
+  outro: 'segOutro', instrumental: 'segInstrumental', interlude: 'segInterlude', solo: 'segSolo',
+} as const satisfies Record<SectionType, string>;
 
 interface Props {
   pairs: ChordLyricPair[];
@@ -22,6 +18,7 @@ interface Props {
 }
 
 export function SectionSplitter({ pairs, title, artist, onSubmit, onSkip }: Props) {
+  const { t } = useSettings();
   // breaks: Map<pairIndex, sectionType>
   // A break at index i means "start a new section of type X before pair[i]"
   // Index 0 always has a break (the first section).
@@ -106,10 +103,10 @@ export function SectionSplitter({ pairs, title, artist, onSubmit, onSkip }: Prop
               <svg className="w-5 h-5 shrink-0" style={{ color: 'var(--color-accent)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
               </svg>
-              Section Segmentation
+              {t.segTitle}
             </h2>
             <p className="mt-1.5 text-sm" style={{ color: 'var(--color-neutral)' }}>
-              This song has no section markers. Click <strong>+</strong> between lines to mark where new sections begin.
+              {t.segHint}
             </p>
           </div>
           <div className="text-right shrink-0">
@@ -159,7 +156,7 @@ export function SectionSplitter({ pairs, title, artist, onSubmit, onSkip }: Prop
           style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface-2)' }}
         >
           <div className="text-sm font-medium" style={{ color: 'var(--color-neutral)' }}>
-            {sectionCount} section{sectionCount !== 1 ? 's' : ''} · {pairs.length} line{pairs.length !== 1 ? 's' : ''}
+            {t.segCount.replace('{sections}', String(sectionCount)).replace('{lines}', String(pairs.length))}
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -171,7 +168,7 @@ export function SectionSplitter({ pairs, title, artist, onSubmit, onSkip }: Prop
                 backgroundColor: 'transparent',
               }}
             >
-              Skip
+              {t.segSkip}
             </button>
             <button
               onClick={handleSubmit}
@@ -184,7 +181,7 @@ export function SectionSplitter({ pairs, title, artist, onSubmit, onSkip }: Prop
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
               </svg>
-              Analyze with Sections
+              {t.segAnalyze}
             </button>
           </div>
         </div>
@@ -207,6 +204,7 @@ function SectionBreakBar({
   onChangeType: (t: string) => void;
   onRemove: () => void;
 }) {
+  const { t } = useSettings();
   return (
     <div
       className="flex items-center gap-2 px-4 py-1.5"
@@ -233,8 +231,8 @@ function SectionBreakBar({
         }}
       >
         {SECTION_TYPES.map(st => (
-          <option key={st.value} value={st.value} style={{ backgroundColor: 'var(--color-surface)', color: 'var(--color-text)' }}>
-            {st.label}
+          <option key={st} value={st} style={{ backgroundColor: 'var(--color-surface)', color: 'var(--color-text)' }}>
+            {t[SECTION_LABEL_KEY[st]]}
           </option>
         ))}
       </select>
@@ -247,7 +245,7 @@ function SectionBreakBar({
           onClick={onRemove}
           className="w-5 h-5 rounded-full flex items-center justify-center transition-colors cursor-pointer"
           style={{ color: 'var(--color-neutral)' }}
-          title="Remove section break"
+          title={t.segRemoveBreak}
         >
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -268,6 +266,7 @@ function GapSeparator({
   onHover: (h: boolean) => void;
   onAdd: () => void;
 }) {
+  const { t } = useSettings();
   return (
     <div
       className="relative flex items-center justify-center cursor-pointer group"
@@ -281,7 +280,7 @@ function GapSeparator({
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
       onClick={onAdd}
-      title="Add section break"
+      title={t.segAddBreak}
     >
       {/* Plus button — always rendered, opacity controlled */}
       <div
