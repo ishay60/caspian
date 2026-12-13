@@ -14,7 +14,7 @@ const MODES: Record<string, string> = {
   'natural minor': 'מינור טבעי',
   'harmonic minor': 'מינור הרמוני',
   'melodic minor': 'מינור מלודי',
-  'dorian': 'דוריאני',
+  'dorian': 'דורי',
   'phrygian dominant': 'פריגי דומיננטי',
   'phrygian': 'פריגי',
   'major': 'מז׳ור',

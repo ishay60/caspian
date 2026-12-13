@@ -44,3 +44,12 @@ test('saving the same song twice keeps one copy', async () => {
   await screen.findByText('Let It Be');
   expect(screen.getAllByText('Let It Be')).toHaveLength(1);
 });
+
+// Live bug (2026-12-13): the Hebrew library said "12m ago" in English.
+test('saved times follow the app language', async () => {
+  const { timeAgo } = await import('./SongLibrary');
+  const now = Date.UTC(2026, 11, 13, 18, 0);
+  expect(timeAgo(now - 12 * 60_000, 'en', now)).toBe('12 min. ago');
+  expect(timeAgo(now - 12 * 60_000, 'he', now)).toMatch(/^לפני 12 /);
+  expect(timeAgo(now - 3 * 3600_000, 'he', now)).toMatch(/^לפני 3 /);
+});

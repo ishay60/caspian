@@ -221,23 +221,42 @@ def _key(root, mode):
     return {"root_name": root, "mode": mode}
 
 
-def test_hebrew_song_gets_hebrew_key_names():
-    # The model wrote "מינור טבעי של D" from "D natural_minor".
+def test_keys_reach_the_model_as_letters():
+    # Given "לה מינור", the model wrote "רה מינור" for an A-minor song (live,
+    # 13 Dec 2026). It reads letters; tidy_hebrew writes the Hebrew name.
     song = {
         "title": "אין לי ארץ אחרת", "artist": "גלי עטרי", "key": _key("D", "natural_minor"),
         "sections": [{
             "name": "פזמון", "key": _key("D", "major"), "chords": [{"symbol": "D"}],
             "key_change": {"from_key": _key("D", "natural_minor"), "to_key": _key("D", "major"), "relation": "parallel"},
-        }, {"name": "גשר", "key": _key("Bb", "major"), "chords": [{"symbol": "Bb"}]},
-           {"name": "סוף", "key": _key("F#", "natural_minor"), "chords": [{"symbol": "F#m"}]}],
+        }, {"name": "גשר", "key": _key("Bb", "major"), "chords": [{"symbol": "Bb"}]}],
     }
     out = compact_analysis(song)
-    assert out["key"] == "רה מינור"
-    chorus, bridge, end = out["sections"]
-    assert chorus["key"] == "רה מז'ור"
-    assert chorus["key_change"].startswith("מרה מינור לרה מז'ור (אותה טוניקה")
-    assert bridge["key"] == "סי במול מז'ור"
-    assert end["key"] == "פה דיאז מינור"
+    assert out["key"] == "D minor"
+    chorus, bridge = out["sections"]
+    assert chorus["key"] == "D major"
+    assert chorus["key_change"].startswith("from D minor to D major (אותה טוניקה")
+    assert bridge["key"] == "Bb major"
+
+
+def test_tidy_hebrew_names_keys_in_hebrew():
+    assert tidy_hebrew("השיר ב‑A מינור, הפזמון בלה מינור") == "השיר בלה מינור, הפזמון בלה מינור"
+    assert tidy_hebrew("ב‑F# מינור ואז Bb מז'ור") == "בפה דיאז מינור ואז סי במול מז'ור"
+    assert tidy_hebrew("נפתח במינור טבעי של D") == "נפתח ברה מינור"
+    assert tidy_hebrew("A מינור טבעי") == "לה מינור"
+    assert tidy_hebrew("Am ו‑Dm") == "Am ו‑Dm"
+
+
+def test_tidy_hebrew_names_the_chromatic_mediant():
+    # Live, 13 Dec 2026, שיר לשלום and יום שישי חזר.
+    assert tidy_hebrew("האקורד הכרומטי המדינט (E7)") == "האקורד ששורשו במרחק טרצה (E7)"
+    assert tidy_hebrew("המדיאנטים הכרומטיים (E ביחס ל‑C)") == "האקורדים ששורשם במרחק טרצה (E ביחס ל‑C)"
+    assert tidy_hebrew("מוסיף אקורד מדיאנט כרומטי E") == "מוסיף אקורד ששורשו במרחק טרצה E"
+    # Live, 13 Dec 18:40 UTC, יום שישי חזר.
+    assert tidy_hebrew("האקורדים הכרומטיים ממדיים (E כמקשר של C)") == "האקורדים ששורשם במרחק טרצה (E כמקשר של C)"
+    assert tidy_hebrew("קוונטות יורדות") == "קווינטות יורדות"
+    assert tidy_hebrew("הקאדנציות העיקריות") == "הקדנצות העיקריות"
+    assert tidy_hebrew("ו‑ריצה בתחתית של E‑F") == "ו‑קו כרומטי בבס של E‑F"
 
 
 def test_english_song_keeps_english_key_names():

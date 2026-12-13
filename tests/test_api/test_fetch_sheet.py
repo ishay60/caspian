@@ -36,6 +36,16 @@ def test_a_blocked_site_gets_a_plain_message_not_raw_http_codes(tmp_path):
     assert "522" not in r.json()["detail"]
 
 
+def test_a_failed_fetch_is_tried_once_more(tmp_path):
+    # Live 13 Dec 2026: a Tab4u sheet gave 502 once and opened on the next try.
+    fetch = AsyncMock(side_effect=[_blocked(), SHEET])
+    with patch.object(api, "cache", DiskCache(tmp_path)), \
+         patch.object(api.UltimateGuitarSource, "fetch", fetch):
+        r = _get(TestClient(api.app, raise_server_exceptions=False))
+    assert r.status_code == 200
+    assert fetch.await_count == 2
+
+
 def test_a_song_that_opened_once_keeps_opening_when_the_site_blocks_us(tmp_path):
     fetch = AsyncMock(side_effect=[SHEET, _blocked()])
     with patch.object(api, "cache", DiskCache(tmp_path)), \

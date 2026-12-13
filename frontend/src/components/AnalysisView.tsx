@@ -4,6 +4,7 @@ import { requestLlmAnalysis, getLlmStatus } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { PlayView } from './PlayView';
+import { TeacherNotes } from './TeacherNotes';
 import { ScrollToolbox } from './ScrollToolbox';
 import { usePlayTextScale } from '../hooks/useAutoScroll';
 import { LlmNarrative } from './LlmNarrative';
@@ -404,6 +405,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
                   {t.keyEstimated}
                 </dd>
               )}
+              {currentKey && result.modal_color && (
+                <dd className="m-0 mt-1 text-sm sm:text-base text-end" data-testid="modal-feel">
+                  <a href="#learn-modes" title={t.modalFeelTitle} style={{ color: 'var(--color-on-cover-muted)' }}>
+                    {t.modalFeel.replace('{mode}', t[result.modal_color])}
+                  </a>
+                </dd>
+              )}
               {result.no_tab_found && (
                 <dd className="m-0 mt-1 text-xs sm:text-sm" dir="auto" style={{ color: 'var(--color-on-cover-muted)' }} data-testid="no-tab-in-sheet">
                   {t.noTabInSheet}
@@ -553,6 +561,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
         )}
         {llmResult && <div className="mt-6"><LlmNarrative result={llmResult} /></div>}
 
+        {!tabOnly && (
+          <TeacherNotes
+            sections={displaySections} songKey={currentKey} modalColor={result.modal_color}
+            onShow={(sIdx, c) => { jumpTo(sIdx); selectChord(sIdx, c); }}
+          />
+        )}
+
         {showFretboard && (
           <section className="mt-6" aria-label={t.fretboardExplorer}>
             <div className="flex items-center justify-between mb-3 gap-3">
@@ -622,7 +637,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
 
             {/* A pasted riff with no chords has no sections: just its tab below. */}
             {displaySections.length === 0 ? null : viewMode === 'play' ? (
-              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} />
+              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} onEditStaff={onEditStaff} />
             ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
                 <SectionView
