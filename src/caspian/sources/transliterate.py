@@ -126,3 +126,51 @@ def sounds_like(query: str, title: str, artist: str = "") -> int:
         return 2
     pool = t + [w for w in (skeleton(w) for w in artist.split()) if w]
     return 1 if all(any(_same(a, b) for b in pool) for a in q) else 0
+
+
+# A Hebrew name written in English letters often can't be spelled back by rule:
+# "ahava rishona" is אהבה ראשונה, not אהבה רישונה, and Tab4u only finds the
+# exact spelling. A language model knows the song names, so it is asked first.
+# gpt-oss-20b, not the write-up's 120b: Groq counts each model's free quota
+# separately (console.groq.com/docs/rate-limits, 13 Dec 2026: 30 requests a
+# minute, 1K a day, 8K tokens a minute per model).
+SPELL_MODEL = "openai/gpt-oss-20b"
+_SPELL_PROMPT = (
+    "The user typed the name of a song or singer, in Hebrew written with English "
+    "letters. Write it in Hebrew letters, spelled the way the song's title is "
+    "spelled. Answer with the Hebrew only. If it is not Hebrew, answer NONE."
+)
+_spelled: dict[str, str | None] = {}
+
+
+async def model_spelling(text: str) -> str | None:
+    """The Hebrew spelling a language model gives, or None (no key, error, not Hebrew)."""
+    key = " ".join(text.split()).casefold()
+    if key in _spelled:
+        return _spelled[key]
+    from ..analysis.llm_analysis import get_free_llm_providers
+
+    groq = next((p for p in get_free_llm_providers() if p["name"] == "groq"), None)
+    if groq is None:
+        return None
+    try:
+        from openai import AsyncOpenAI
+
+        client = AsyncOpenAI(api_key=groq["api_key"], base_url=groq["base_url"], timeout=8, max_retries=0)
+        response = await client.chat.completions.create(
+            model=SPELL_MODEL,
+            max_tokens=400,
+            reasoning_effort="low",
+            messages=[{"role": "system", "content": _SPELL_PROMPT}, {"role": "user", "content": text}],
+        )
+        answer = (response.choices[0].message.content or "").strip()
+    except Exception:
+        return None  # not kept: the next search tries again
+    # Keep only a short Hebrew answer: the model may say NONE or explain itself.
+    spelled = answer if HEBREW.search(answer) and len(answer) <= 3 * len(text) + 10 else None
+    if spelled:
+        spelled = re.sub(r"[^֐-׿\s'\"־-]", "", spelled).strip() or None
+    if len(_spelled) > 2000:
+        _spelled.clear()
+    _spelled[key] = spelled
+    return spelled
