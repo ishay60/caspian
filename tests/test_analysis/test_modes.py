@@ -59,6 +59,11 @@ def test_reads_mode(key, mode, chords, expected):
     ("C", "major", "C D G C C D G C"),                   # II going on to V
     ("Bb", "natural_minor", "Gb Fm Bbm Ab"),             # too few chords to say
     ("G", "natural_minor", "Gm D Gm D Eb F Bb Gm D Gm"), # היום: major V, so not Aeolian
+    ("A", "major", "A7/G Dm/F A7/C# Dm/B A A7/G Dm/F A7/C# Dm/B A"),  # I–iv in major (gospel), not Freygish
+    # i–bVII–bVI–V7 resolving to i (Master of Puppets' bridge): E minor, not B Freygish
+    ("E", "natural_minor", "Em D Cadd9 B7 B7/D# Em D Cadd9 B7 B7/D# Em D Cadd9 B7 B7/D#"),
+    # Take On Me's bridge: two G (bVII) against five E (V) is borrowed colour in A major
+    ("A", "major", "C#m G C#m G Bm E Bm E Bm E A D D/C# Bm E Bm E"),
 ])
 def test_plain_keys_have_no_mode(key, mode, chords):
     assert read(key, mode, chords) is None

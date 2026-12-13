@@ -95,6 +95,14 @@ def _fit_share(chords: list[Chord], tonic: int, mode: str) -> float:
     return sum(1 for c in chords if _fits(c, tonic, mode)) / len(chords)
 
 
+def _next_chord(chords: list[Chord], i: int) -> Chord | None:
+    """The next chord with another root."""
+    for c in chords[i + 1:]:
+        if c.root % 12 != chords[i].root % 12:
+            return c
+    return None
+
+
 def _next_root(chords: list[Chord], i: int) -> int | None:
     """The root of the next chord with another root."""
     for c in chords[i + 1:]:
@@ -203,30 +211,42 @@ def _aeolian(chords: list[Chord], t: int) -> list[int] | None:
 
 def _phrygian_dominant(chords: list[Chord], t: int) -> list[int] | None:
     """Freygish on the major chord t: its bII (into it), iv and vii."""
-    home = [i for i, c in enumerate(chords) if _at(c, t, 0) and _major(c)]
+    # Count chord changes, not bars: B7 B7/D# is one arrival on B.
+    runs = [c for i, c in enumerate(chords) if i == 0 or c.root % 12 != chords[i - 1].root % 12]
+    home = [c for c in runs if _at(c, t, 0) and _major(c)]
     if not home:
         return None
     into = [i for i, c in enumerate(chords)
             if _at(c, t, 1) and _major(c) and _next_root(chords, i) == t % 12]
-    others = [i for i, c in enumerate(chords)
-              if (_at(c, t, 5) or _at(c, t, 10)) and _minor(c)]
+    sevenths = [i for i, c in enumerate(chords) if _at(c, t, 10) and _minor(c)]
+    others = [i for i, c in enumerate(chords) if (_at(c, t, 5) or _at(c, t, 10)) and _minor(c)]
     # The minor chord a fifth below must not outweigh it: otherwise t is just
     # the V of that minor key (Fm C7 Bbm stays in F minor).
-    below = sum(1 for c in chords if _at(c, t, 5) and _minor(c))
+    below = sum(1 for c in runs if _at(c, t, 5) and _minor(c))
+    # A V that resolves to its minor i (B7 -> Em after Em D C B7, the
+    # Andalusian descent in "Master of Puppets") is that key's dominant.
+    resolves = sum(1 for i, c in enumerate(chords)
+                   if _at(c, t, 0) and _major(c) and (n := _next_chord(chords, i)) is not None
+                   and _at(n, t, 5) and _minor(n))
     framed = _at(chords[0], t, 0) and _at(chords[-1], t, 0) and _major(chords[-1])
-    if len(into) >= _MIN_COUNT:
-        pass                                   # F → E, F → E: the Hijaz cadence
-    elif framed and len(home) >= below and others:
-        pass                                   # G Cm G Fm G: opens and closes on it
+    if len(into) >= _MIN_COUNT and len(home) > below and 2 * resolves < len(into):
+        pass                                   # F -> E, F -> E: the Hijaz cadence
+    elif framed and len(home) >= below and (sevenths or into):
+        # G Cm G Fm G: opens and closes on it, with the minor vii (Fm in G)
+        # that no major key has. I – iv – I alone is a major key's minor
+        # plagal (A Dm A in a gospel song), not Freygish.
+        pass
     else:
         return None
-    # An Andalusian loop (Am G F E) lands on E as often as it starts on Am:
-    # that is A minor's i–bVII–bVI–V. E must outweigh Am.
-    if len(home) < 0.25 * len(chords) or len(home) <= below and not framed:
+    if len(home) < 0.25 * len(runs):
         return None
     if _fit_share(chords, t, "phrygian_dominant") < _MODE_FIT:
         return None
-    return sorted(into + others)
+    return sorted(set(into + others))
+
+
+def _count_major(chords: list[Chord], root: int) -> int:
+    return sum(1 for c in chords if c.root % 12 == root and _major(c))
 
 
 def detect_mode(chords: list[Chord], key: Key) -> ModeReading | None:
@@ -238,6 +258,10 @@ def detect_mode(chords: list[Chord], key: Key) -> ModeReading | None:
     # Mixolydian and Dorian keep the rules the song-wide "feel" label had
     # (modal_color, with its tests), so the label does not change for them.
     color = modal_color(chords, key)
+    if color == "mixolydian" and _count_major(chords, (t + 7) % 12) > _count_major(chords, (t + 10) % 12):
+        # More major V than bVII (Take On Me's bridge, C#m G C#m G Bm E ...
+        # in A): the bVII is a borrowed colour inside plain major, not a mode.
+        color = None
     if color == "mixolydian":
         return _reading(color, t, _signature_at(chords, t, 10), chords, key)
     if key.mode == "major":

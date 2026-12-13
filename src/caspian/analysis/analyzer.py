@@ -159,6 +159,10 @@ def _mark_modes(sections: list[SectionAnalysis], key: Key, song_mode) -> None:
         chords = [ca.chord for ca in s.chords]
         own = detect_mode(chords, s.key or key)
         in_home = s.key is None or _same_key(s.key, key)
+        if own is not None and own.mode == "aeolian" and in_home:
+            # Aeolian is the natural minor the key already names: a section
+            # says it only when it is in a key of its own.
+            own = None
         if own is not None and not (song_mode and in_home and own.mode == song_mode.mode
                                     and own.tonic == song_mode.tonic):
             s.mode = own
