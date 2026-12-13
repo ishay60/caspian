@@ -61,3 +61,13 @@ def test_dorian_four_seven_is_not_a_secondary_dominant():
     # It is still V7/bVII when it goes there: D7 -> G in A minor.
     chords = _section("Am D7 G C Am", "A", "natural_minor")
     assert _chord(chords, "D7").secondary_dominant is not None
+
+
+def test_no_secondary_dominant_of_a_diminished_degree():
+    # Light My Fire intro in A: G D F Bb Eb Ab A. Eb -> Ab is not "V/vii"
+    # (https://en.wikipedia.org/wiki/Secondary_chord).
+    chords = _section("G D F Bb Eb Ab A", "A", "major")
+    assert _chord(chords, "Eb").secondary_dominant is None
+    # V/ii in minor (ii is diminished) is not used either: F#7 -> Bdim in A minor.
+    chords = _section("Am F#7 Bdim E7 Am", "A", "natural_minor")
+    assert _chord(chords, "F#7").secondary_dominant is None

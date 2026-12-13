@@ -51,6 +51,13 @@ def detect_secondary_dominant(
     if is_dorian_four(chord, key) and (next_chord is None or next_chord.root != target_root):
         return None
 
+    # A diminished triad can't be a key, so it isn't tonicized: no V/vii° in
+    # major or V/ii° in minor (https://en.wikipedia.org/wiki/Secondary_chord).
+    # Eb -> Ab in the "Light My Fire" intro (A major) is a run of fifths.
+    from caspian.theory.scales import build_diatonic_triads
+    if build_diatonic_triads(key)[target_degree][1] == ChordQuality.DIMINISHED:
+        return None
+
     # Build the V/x label
     seven = "7" if chord.quality == ChordQuality.DOMINANT7 else ""
     target_numeral = _degree_numeral(target_degree, target_root, key)
