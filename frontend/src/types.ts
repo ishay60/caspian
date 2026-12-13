@@ -282,11 +282,13 @@ export interface SearchResult {
   /** The song's other versions on the same site, best first. */
   versions?: SearchResult[];
   /** 'lyrics': the page has the words only (Tab4u "ללא אקורדים"), nothing to analyze. */
-  kind?: 'chords' | 'tab' | 'lyrics';
+  kind?: 'chords' | 'tab' | 'lyrics' | 'gp';
   /** For a tab: the part of the song it covers ("solo", "intro"); "" for the whole song. */
   part?: string;
   /** The song's tablature pages on the same site, best first. */
   tabs?: SearchResult[];
+  /** The song's Guitar Pro files on the same site (UG "Pro"), best first: linked, not opened by Caspian. */
+  gp_files?: SearchResult[];
   /** How well it names the query: 2 the title, 1 every word, 0 a loose match. */
   match?: number;
 }

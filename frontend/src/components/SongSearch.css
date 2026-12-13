@@ -415,7 +415,8 @@
   gap: 4px;
 }
 
-.versions-list button {
+.versions-list button,
+.versions-list a {
   width: 100%;
   display: flex;
   justify-content: space-between;
@@ -432,6 +433,7 @@
   cursor: pointer;
 }
 
+.versions-list a:hover,
 .versions-list button:hover:not(:disabled) {
   border-color: var(--color-accent);
 }
@@ -448,6 +450,17 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.versions-list a {
+  text-decoration: none;
+}
+
+/* How to open a Guitar Pro file from UG here. */
+.gp-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
   color: var(--color-text-secondary);
 }
 
