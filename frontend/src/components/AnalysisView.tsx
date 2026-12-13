@@ -404,6 +404,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
                   {t.keyEstimated}
                 </dd>
               )}
+              {currentKey && result.modal_color && (
+                <dd className="m-0 mt-1 text-sm sm:text-base text-end" data-testid="modal-feel">
+                  <a href="#learn-modes" title={t.modalFeelTitle} style={{ color: 'var(--color-on-cover-muted)' }}>
+                    {t.modalFeel.replace('{mode}', t[result.modal_color])}
+                  </a>
+                </dd>
+              )}
               {result.no_tab_found && (
                 <dd className="m-0 mt-1 text-xs sm:text-sm" dir="auto" style={{ color: 'var(--color-on-cover-muted)' }} data-testid="no-tab-in-sheet">
                   {t.noTabInSheet}
@@ -622,7 +629,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
 
             {/* A pasted riff with no chords has no sections: just its tab below. */}
             {displaySections.length === 0 ? null : viewMode === 'play' ? (
-              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} />
+              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} onEditStaff={onEditStaff} />
             ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
                 <SectionView

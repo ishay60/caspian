@@ -256,6 +256,8 @@ export interface AnalysisResult {
   no_tab_found?: boolean;
   /** The capo fret a fetched sheet is written for; the song sounds this much higher. */
   capo?: number;
+  /** 'mixolydian' or 'dorian' when a major/minor-key song sounds in that mode. */
+  modal_color?: 'mixolydian' | 'dorian' | null;
 }
 
 export interface LlmSectionNarrative {
