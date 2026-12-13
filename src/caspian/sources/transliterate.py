@@ -162,7 +162,7 @@ async def model_spelling(text: str) -> str | None:
         client = AsyncOpenAI(api_key=groq["api_key"], base_url=groq["base_url"], timeout=8, max_retries=0)
         response = await client.chat.completions.create(
             model=SPELL_MODEL,
-            max_tokens=400,
+            max_tokens=1000,  # reasoning tokens count too
             reasoning_effort="low",
             messages=[{"role": "system", "content": _SPELL_PROMPT}, {"role": "user", "content": text}],
         )

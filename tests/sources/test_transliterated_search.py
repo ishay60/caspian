@@ -215,8 +215,9 @@ def test_model_spelling_keeps_only_hebrew_letters(monkeypatch):
             msg = SimpleNamespace(content='"אַהֲבָה רִאשׁוֹנָה"')
             return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason="stop")])
 
-    import openai
-    monkeypatch.setattr(openai, "AsyncOpenAI", FakeClient)
+    import sys
+    # The openai package is an optional extra (installed on Fly, not in CI).
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(AsyncOpenAI=FakeClient))
     monkeypatch.setenv("GROQ_API_KEY", "test")
     transliterate._spelled.clear()
     assert asyncio.run(transliterate.model_spelling("ahava rishona")) == "אהבה ראשונה"
