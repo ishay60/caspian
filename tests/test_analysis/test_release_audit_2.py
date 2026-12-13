@@ -1,0 +1,138 @@
+"""Music errors found in the second (deeper) audit of caspian.fly.dev, Dec 13 2026."""
+
+from caspian.analysis.analyzer import analyze_song
+from caspian.models.input import ChordInput, SectionInput, SongInput
+
+
+def _section(prog: str, key: str = "", mode: str = ""):
+    song = SongInput(title="t", artist="a", key=key, key_mode=mode, sections=[
+        SectionInput(name="A", chords=[ChordInput(symbol=c) for c in prog.split()]),
+    ])
+    return analyze_song(song).sections[0].chords
+
+
+def _chord(chords, symbol):
+    return next(c for c in chords if c.chord.symbol == symbol)
+
+
+def test_backdoor_dominant_is_not_deceptive():
+    # Misty (Eb): Abm7 Db7 Ebmaj7 is the backdoor ii-V (iv7 bVII7 I),
+    # https://en.wikipedia.org/wiki/Backdoor_progression
+    chords = _section("Ebmaj7 Bbm7 Eb7 Abmaj7 Abm7 Db7 Ebmaj7 Cm7 Fm7 Bb7 Ebmaj7", "Eb", "major")
+    db7 = _chord(chords, "Db7")
+    assert db7.deceptive_resolution is None
+    assert any(i.type == "backdoor_dominant" for i in db7.interpretations)
+    # Stella by Starlight (Bb): Ab7 -> Bbmaj7.
+    chords = _section("Em7b5 A7b9 Cm7 F7 Fm7 Bb7 Ebmaj7 Ab7 Bbmaj7", "Bb", "major")
+    assert _chord(chords, "Ab7").deceptive_resolution is None
+
+
+def test_real_deceptive_cadences_still_flagged():
+    chords = _section("C F G7 Am F G7 C", "C", "major")
+    assert _chord(chords, "G7").deceptive_resolution is not None  # first G7 -> Am
+    # Summertime (E minor): B7 -> C7 is V7 -> VI.
+    chords = _section("Em Am Em B7 C7 B7 Em", "E", "natural_minor")
+    assert _chord(chords, "B7").deceptive_resolution is not None
+
+
+def test_a_chord_with_no_approach_does_not_start_a_key_mid_section():
+    # Michelle (UG, E shapes) showed 45 one-chord "key areas" in one section:
+    # every C, Am and E chord started a new key with no V7 or ii-V before it.
+    prog = ("E Am C D C B7 C B7 E Am C D C B7 C B7 Em E7 Am G C B7 Em E7 Am G C B7 E")
+    song = SongInput(title="t", artist="a", key="", key_mode="", sections=[
+        SectionInput(name="A", chords=[ChordInput(symbol=c) for c in prog.split()]),
+    ])
+    areas = analyze_song(song).sections[0].key_areas
+    assert all(a.approach != "none" or a.start == 0 for a in areas)
+    assert len(areas) <= 6
+
+
+def test_dorian_four_seven_is_not_a_secondary_dominant():
+    # Oye Como Va: Am7 D7 is A Dorian i7-IV7 (https://ethanhein.com/wp/2021/oye-como-va/).
+    chords = _section("Am7 D7 Am7 D7 Am7 D7 Am7 D7", "A", "natural_minor")
+    d7 = _chord(chords, "D7")
+    assert d7.secondary_dominant is None
+    assert d7.roman_numeral == "IV7"
+    assert any("Dorian" in i.detail for i in d7.interpretations)
+    # Summertime (E minor): A7 -> B7 is IV7 -> V7, not a dodged V7/bVII.
+    chords = _section("Em Am Em G A7 B7 Em", "E", "natural_minor")
+    a7 = _chord(chords, "A7")
+    assert a7.secondary_dominant is None and a7.deceptive_resolution is None
+    # It is still V7/bVII when it goes there: D7 -> G in A minor.
+    chords = _section("Am D7 G C Am", "A", "natural_minor")
+    assert _chord(chords, "D7").secondary_dominant is not None
+
+
+def test_no_secondary_dominant_of_a_diminished_degree():
+    # Light My Fire intro in A: G D F Bb Eb Ab A. Eb -> Ab is not "V/vii"
+    # (https://en.wikipedia.org/wiki/Secondary_chord).
+    chords = _section("G D F Bb Eb Ab A", "A", "major")
+    assert _chord(chords, "Eb").secondary_dominant is None
+    # V/ii in minor (ii is diminished) is not used either: F#7 -> Bdim in A minor.
+    chords = _section("Am F#7 Bdim E7 Am", "A", "natural_minor")
+    assert _chord(chords, "F#7").secondary_dominant is None
+
+
+def test_dorian_four_triad_going_to_seven_is_not_v_of_seven():
+    # Riders on the Storm (E Dorian): Em A Em A D C Em.
+    chords = _section("Em A Em A Am C D Em A Em A D C Em", "E", "natural_minor")
+    assert all(c.secondary_dominant is None for c in chords if c.chord.symbol == "A")
+
+
+def test_two_chord_verse_takes_the_key_of_the_chorus_after_it():
+    # My Girl (UG): verses C F (I-IV in C), then the song moves up to D:
+    # the last verse D G is I-IV in D, like the D major chorus after it.
+    song = SongInput(title="t", artist="a", key="", key_mode="", sections=[
+        SectionInput(name="Verse 1", chords=[ChordInput(symbol=c) for c in "C F C F C F C F".split()]),
+        SectionInput(name="Chorus", chords=[ChordInput(symbol=c) for c in "C Dm7 F G C Dm7 F G C Dm7 G F G".split()]),
+        SectionInput(name="Verse 3", chords=[ChordInput(symbol=c) for c in "D G D G D G D G".split()]),
+        SectionInput(name="Chorus", chords=[ChordInput(symbol=c) for c in "D Em G A D Em G A Dmaj7 Em A G F#m Em Dmaj7".split()]),
+    ])
+    sections = analyze_song(song).sections
+    assert sections[2].key.root_name == "D" and sections[2].key.mode == "major"
+    assert [c.roman_numeral for c in sections[2].chords[:2]] == ["I", "IV"]
+    assert sections[3].key_change is None
+
+
+def test_related_two_of_a_secondary_dominant():
+    # Misty (Eb): Bbm7 Eb7 Abmaj7 is ii7/IV V7/IV IV.
+    chords = _section("Ebmaj7 Bbm7 Eb7 Abmaj7 Abm7 Db7 Ebmaj7", "Eb", "major")
+    bbm7 = _chord(chords, "Bbm7")
+    assert bbm7.interpretations[0].type == "related_ii"
+    assert bbm7.interpretations[0].detail.startswith("ii7/IV")
+    # Just the Way You Are (D): Am7 D7 Gmaj7.
+    chords = _section("D Bm6 Gmaj7 Gm7 D/F# Am7 D7 Gmaj7 Gm7 D/F#", "D", "major")
+    assert _chord(chords, "Am7").interpretations[0].detail.startswith("ii7/IV")
+
+
+def test_parallel_minor_bridge_is_mixture_not_a_key_change():
+    # Every Breath You Take (UG, G shapes): bridge Eb F Eb F Eb G is bVI-bVII-I.
+    song = SongInput(title="t", artist="a", key="", key_mode="", sections=[
+        SectionInput(name="Verse", chords=[ChordInput(symbol=c) for c in "G Em C D G G Em C D G".split()]),
+        SectionInput(name="Chorus", chords=[ChordInput(symbol=c) for c in "C G A7 D G Em C D G".split()]),
+        SectionInput(name="Bridge", chords=[ChordInput(symbol=c) for c in "Eb F Eb F Eb G".split()]),
+    ])
+    bridge = analyze_song(song).sections[2]
+    assert bridge.key.root_name == "G" and bridge.key_change is None
+    assert [c.roman_numeral for c in bridge.chords[:2]] == ["bVI", "bVII"]
+
+
+def test_secondary_dominant_of_the_major_dominant_in_minor():
+    # Shir LaShalom (A minor): Dm B7 E7 Am. E7 reads V7, so B7 is V7/V.
+    chords = _section("Am Dm G7 C F Dm B7 E7 Am", "A", "natural_minor")
+    assert _chord(chords, "B7").secondary_dominant == "V7/V"
+    assert _chord(chords, "E7").roman_numeral == "V7"
+    # To a minor v it stays V/v.
+    chords = _section("Am B Em Am", "A", "natural_minor")
+    assert _chord(chords, "B").secondary_dominant == "V/v"
+
+
+def test_minor_key_with_major_dominant_is_found():
+    # Agada Yapanit (UG, G minor): a short section Ab Fm Ab Fm G Cm is
+    # VI iv VI iv V i in C minor; its V (G major) now counts for C minor.
+    song = SongInput(title="t", artist="a", key="", key_mode="", sections=[
+        SectionInput(name="Verse", chords=[ChordInput(symbol=c) for c in "Gm Cm D7 Gm Cm D7 Gm Am7b5 D Gm".split()]),
+        SectionInput(name="Bridge", chords=[ChordInput(symbol=c) for c in "Ab Fm Ab Fm G Cm".split()]),
+    ])
+    bridge = analyze_song(song).sections[1]
+    assert (bridge.key.root_name, bridge.key.mode) == ("C", "natural_minor")

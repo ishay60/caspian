@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import App from '../App';
 import { Tuner } from '../components/Tuner';
+import { SettingsProvider } from '../lib/settingsContext';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,7 +20,17 @@ test('the Tuner button opens the tuner on top of the page, and Escape closes it'
 
 test('a blocked microphone is explained instead of silently doing nothing', async () => {
   vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } });
-  render(<Tuner />);
+  render(<SettingsProvider><Tuner /></SettingsProvider>);
   fireEvent.click(screen.getByText(/start tuner/i));
   expect((await screen.findByRole('alert')).textContent).toMatch(/microphone/i);
+});
+
+test('the tuner speaks Hebrew when the app is in Hebrew', () => {
+  // Live audit (Dec 13 2026): the tuner was English-only in the Hebrew UI.
+  localStorage.setItem('caspian-lang', JSON.stringify('he'));
+  render(<SettingsProvider><Tuner /></SettingsProvider>);
+  expect(screen.getByText('מכוון כרומטי')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /הפעל מכוון/ })).toBeTruthy();
+  expect(screen.queryByText('Start Tuner')).toBeNull();
+  localStorage.clear();
 });

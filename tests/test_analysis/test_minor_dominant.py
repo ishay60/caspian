@@ -21,7 +21,8 @@ def test_major_v_in_minor_is_the_dominant_not_secondary_or_borrowed():
 
 def test_real_secondary_dominants_and_deceptive_v_still_show():
     c = chords("key: Am\n[verse]\nAm B7 E7 F")
-    assert c["B7"].secondary_dominant == "V7/v"  # B7 -> E is V of v
+    # B7 -> E7: E7 is the major dominant (labelled V7), so B7 is V7/V.
+    assert c["B7"].secondary_dominant == "V7/V"
     assert c["E7"].deceptive_resolution  # E7 -> F is still deceptive
 
 

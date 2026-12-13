@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from caspian.models.chord import Chord, ChordQuality
 from caspian.models.key import Key
+from caspian.analysis.secondary_dominants import is_dorian_four
 from caspian.theory.pitch import note_name_in_key
 
 _MINOR_FAMILY = frozenset({
@@ -49,6 +50,11 @@ def detect_deceptive_resolution(
     if not _is_dominant_function(chord, key):
         return None
 
+    # The Dorian IV7 of a minor key (D7 in A minor, "Oye Como Va") is not a
+    # dominant unless it goes to bVII, so moving elsewhere dodges nothing.
+    if is_dorian_four(chord, key):
+        return None
+
     # Expected resolution target: down a perfect 5th
     expected_target = (chord.root + 5) % 12
 
@@ -63,6 +69,12 @@ def detect_deceptive_resolution(
     step = (next_chord.root - chord.root) % 12
     if step not in (1, 2, 10):
         return None
+    # A dominant seventh a whole step below a major chord is the backdoor
+    # dominant: bVII7 -> I (Db7 -> Ebmaj7 in "Misty", Ab7 -> Bbmaj7 in "Stella
+    # by Starlight"). It resolves home through the back door, it doesn't dodge
+    # (https://en.wikipedia.org/wiki/Backdoor_progression).
+    if is_backdoor_resolution(chord, next_chord):
+        return None
     # V → IV with a major IV is the blues turnaround (E7 → D7 in A) and the
     # rock "backwards" move (D → C in G), not a resolution that was dodged.
     # V → iv in a minor key (E → Dm in A minor) still reads as one.
@@ -73,6 +85,21 @@ def detect_deceptive_resolution(
     return (
         f"Deceptive: {chord.symbol} expected → {expected_name}, "
         f"got → {next_chord.symbol}"
+    )
+
+
+_MAJOR_TONIC_FAMILY = frozenset({
+    ChordQuality.MAJOR, ChordQuality.MAJOR7, ChordQuality.MAJOR6,
+})
+
+
+def is_backdoor_resolution(chord: Chord, next_chord: Chord | None) -> bool:
+    """A dominant seventh moving up a whole step to a major chord: bVII7 -> I."""
+    return (
+        next_chord is not None
+        and chord.quality == ChordQuality.DOMINANT7
+        and (next_chord.root - chord.root) % 12 == 2
+        and next_chord.quality in _MAJOR_TONIC_FAMILY
     )
 
 

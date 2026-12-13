@@ -48,11 +48,51 @@ def detect_secondary_dominant(
         return None
     if chord.quality == ChordQuality.MAJOR and (next_chord is None or next_chord.root != target_root):
         return None
+    if is_dorian_four(chord, key) and (
+        chord.quality == ChordQuality.MAJOR
+        or next_chord is None or next_chord.root != target_root
+    ):
+        # A major IV triad in a minor key is Dorian colour even when it goes on
+        # (https://en.wikipedia.org/wiki/Dorian_mode lists "Riders on the Storm" as E Dorian)
+        # to bVII (Em A D C in "Riders on the Storm", E Dorian): only the IV7
+        # that resolves is heard as V7/bVII.
+        return None
+
+    # A diminished triad can't be a key, so it isn't tonicized: no V/vii° in
+    # major or V/ii° in minor (https://en.wikipedia.org/wiki/Secondary_chord).
+    # Eb -> Ab in the "Light My Fire" intro (A major) is a run of fifths.
+    from caspian.theory.scales import build_diatonic_triads
+    if build_diatonic_triads(key)[target_degree][1] == ChordQuality.DIMINISHED:
+        return None
 
     # Build the V/x label
     seven = "7" if chord.quality == ChordQuality.DOMINANT7 else ""
     target_numeral = _degree_numeral(target_degree, target_root, key)
+    if (
+        target_degree == 5 and key.mode == "natural_minor" and next_chord is not None
+        and next_chord.root == target_root
+        and next_chord.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
+    ):
+        # Going to the major dominant of a minor key (B7 -> E7 in A minor,
+        # "Shir LaShalom"), which Caspian labels V7: it is V7/V, not V7/v
+        # (Wikipedia lists the minor-key targets as "III, iv, V, VI":
+        # https://en.wikipedia.org/wiki/Secondary_chord).
+        target_numeral = "V"
     return f"V{seven}/{target_numeral}"
+
+
+def is_dorian_four(chord: Chord, key: Key) -> bool:
+    """The major IV (IV7) of a minor key: the chord of the Dorian raised 6th.
+
+    Am7 D7 in "Oye Como Va" is the A Dorian vamp i7-IV7
+    (https://ethanhein.com/wp/2021/oye-como-va/). D7 doesn't point at G there;
+    it is a V7/bVII only when it actually goes to bVII.
+    """
+    return (
+        key.mode == "natural_minor"
+        and chord.root == (key.root + 5) % 12
+        and chord.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
+    )
 
 
 def detect_deceptive_secondary(
