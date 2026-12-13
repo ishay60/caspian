@@ -4,6 +4,7 @@ import { requestLlmAnalysis, getLlmStatus } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { PlayView } from './PlayView';
+import { TeacherNotes } from './TeacherNotes';
 import { ScrollToolbox } from './ScrollToolbox';
 import { usePlayTextScale } from '../hooks/useAutoScroll';
 import { LlmNarrative } from './LlmNarrative';
@@ -559,6 +560,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
           </p>
         )}
         {llmResult && <div className="mt-6"><LlmNarrative result={llmResult} /></div>}
+
+        {!tabOnly && (
+          <TeacherNotes
+            sections={displaySections} songKey={currentKey} modalColor={result.modal_color}
+            onShow={(sIdx, c) => { jumpTo(sIdx); selectChord(sIdx, c); }}
+          />
+        )}
 
         {showFretboard && (
           <section className="mt-6" aria-label={t.fretboardExplorer}>
