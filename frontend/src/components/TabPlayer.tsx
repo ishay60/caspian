@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type { TabStaff } from '../types';
-import { tabToAlphaTex } from '../lib/tabToAlphaTex';
+import { columnCount, tabToAlphaTex, tapRhythm } from '../lib/tabToAlphaTex';
 import { useSettings } from '../lib/settingsContext';
 
 const BASE = import.meta.env.BASE_URL;
@@ -76,6 +76,23 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Tap-along: one tap per column gives a pasted tab the rhythm you tap.
+  const [tapping, setTapping] = useState<number[] | null>(null);
+  const [tapped, setTapped] = useState<{ lengths: number[]; bpm: number } | null>(null);
+  const needed = tabs ? columnCount(tabs) : 0;
+  const tap = () => {
+    if (!tapping) return;
+    const next = [...tapping, performance.now()];
+    if (next.length < needed) { setTapping(next); return; }
+    setTapping(null);
+    setTapped(tapRhythm(next));
+  };
+  useEffect(() => {
+    if (!tapping) return;
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); tap(); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
   const [tracks, setTracks] = useState<string[]>([]);
   const [track, setTrack] = useState(0);
 
@@ -108,7 +125,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       a.error.on(() => setFailed(true));
       a.scoreLoaded.on(score => { setTracks(score.tracks.map((tr, i) => tr.name || `${i + 1}`)); setTrack(0); });
       if (file) a.load(file);
-      else a.tex(tabToAlphaTex(tabs ?? [], bpm));
+      else a.tex(tapped ? tabToAlphaTex(tabs ?? [], tapped.bpm, tapped.lengths) : tabToAlphaTex(tabs ?? [], bpm));
       api.current = a;
     }).catch(() => setFailed(true));
     return () => {
@@ -116,7 +133,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       api.current?.destroy();
       api.current = null;
     };
-  }, [tabs, file, bpm]);
+  }, [tabs, file, bpm, tapped]);
 
   const button = 'px-2 py-1 text-xs rounded-[var(--radius-md)] border';
   return (
@@ -154,10 +171,31 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
             >{tracks.map((name, i) => <option key={i} value={i}>{name}</option>)}</select>
           </label>
         )}
+        {tabs && needed > 1 && !tapping && (
+          <button type="button" className={button} onClick={() => { api.current?.stop(); setTapping([]); }} data-testid="tab-tap-start">
+            {tapped ? t.tapAgain : t.tapStart}
+          </button>
+        )}
+        {tapped && !tapping && (
+          <button type="button" className="text-xs underline" onClick={() => setTapped(null)}>{t.tapClear}</button>
+        )}
         {!ready && !failed && <span className="text-xs" style={{ color: 'var(--color-neutral)' }}>{t.tabLoading}</span>}
         {failed && <span className="text-xs" style={{ color: 'var(--color-error, #b00)' }}>{t.tabLoadFailed}</span>}
       </div>
-      <p dir="auto" className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>{file ? t.gpRealRhythm : t.tabPracticeTiming}</p>
+      {tapping ? (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button" className="ui-btn" data-testid="tab-tap"
+            onPointerDown={e => { e.preventDefault(); tap(); }}
+          >{t.tapButton} ({tapping.length}/{needed})</button>
+          <span dir="auto" className="text-xs" style={{ color: 'var(--color-neutral)' }}>{t.tapHelp}</span>
+          <button type="button" className="text-xs underline" onClick={() => setTapping(null)}>{t.tapCancel}</button>
+        </div>
+      ) : (
+        <p dir="auto" className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>
+          {file ? t.gpRealRhythm : tapped ? t.tapYours : t.tabPracticeTiming}
+        </p>
+      )}
       <div ref={host} className="tab-player-score" style={{ background: '#fff', color: '#000', borderRadius: 'var(--radius-md)' }} />
     </div>
   );
