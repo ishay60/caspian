@@ -683,12 +683,25 @@ def analyze(req: AnalyzeRequest):
     except ValueError:
         song_input = None
     chords_from_tab = False
+    key_estimated = False
     if song_input is None or not any(s.chords or s.bars for s in song_input.sections):
         # A tab with no chord symbols: the chords its stacked notes make.
-        song_input = _song_from_tabs(staves, song_input)
-        if song_input is None:
-            raise no_chords
-        chords_from_tab = True
+        from_tab = _song_from_tabs(staves, song_input)
+        if from_tab is not None:
+            song_input, chords_from_tab = from_tab, True
+        else:
+            # Single notes only (a riff or a melody): show and play the tab,
+            # in the key its notes suggest, like a tab page from search.
+            notes = [n.midi for st in staves for ev in st.events for n in ev.notes]
+            if not notes:
+                raise no_chords
+            key = (song_input.key if song_input else "") or estimate_key(notes) or ""
+            key_estimated = bool(key) and not (song_input and song_input.key)
+            song_input = SongInput(
+                title=song_input.title if song_input else "",
+                artist=song_input.artist if song_input else "",
+                key=key, sections=[],
+            )
     else:
         # A paste with no blank lines between verses is one long section:
         # split it where the key changes, so the key change shows.
@@ -699,6 +712,7 @@ def analyze(req: AnalyzeRequest):
         raise no_chords  # nothing to show: an empty song page helps no one
     resp = _serialize_analysis(analysis)
     resp.chords_from_tab = chords_from_tab
+    resp.key_estimated = key_estimated
     summaries = [summarize_staff(st, analysis.key) for st in staves]
     if chords_from_tab and analysis.sections:
         melody_against_chords(summaries, analysis.sections[0], analysis.key)
