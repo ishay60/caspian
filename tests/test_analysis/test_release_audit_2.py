@@ -115,3 +115,13 @@ def test_parallel_minor_bridge_is_mixture_not_a_key_change():
     bridge = analyze_song(song).sections[2]
     assert bridge.key.root_name == "G" and bridge.key_change is None
     assert [c.roman_numeral for c in bridge.chords[:2]] == ["bVI", "bVII"]
+
+
+def test_secondary_dominant_of_the_major_dominant_in_minor():
+    # Shir LaShalom (A minor): Dm B7 E7 Am. E7 reads V7, so B7 is V7/V.
+    chords = _section("Am Dm G7 C F Dm B7 E7 Am", "A", "natural_minor")
+    assert _chord(chords, "B7").secondary_dominant == "V7/V"
+    assert _chord(chords, "E7").roman_numeral == "V7"
+    # To a minor v it stays V/v.
+    chords = _section("Am B Em Am", "A", "natural_minor")
+    assert _chord(chords, "B").secondary_dominant == "V/v"

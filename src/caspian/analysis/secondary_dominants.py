@@ -68,6 +68,14 @@ def detect_secondary_dominant(
     # Build the V/x label
     seven = "7" if chord.quality == ChordQuality.DOMINANT7 else ""
     target_numeral = _degree_numeral(target_degree, target_root, key)
+    if (
+        target_degree == 5 and key.mode == "natural_minor" and next_chord is not None
+        and next_chord.root == target_root
+        and next_chord.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
+    ):
+        # Going to the major dominant of a minor key (B7 -> E7 in A minor,
+        # "Shir LaShalom"), which Caspian labels V7: it is V7/V, not V7/v.
+        target_numeral = "V"
     return f"V{seven}/{target_numeral}"
 
 
