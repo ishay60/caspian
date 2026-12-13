@@ -86,6 +86,21 @@ export interface ChordAnalysis {
   local_numeral?: string | null;
   /** The chord belongs to local_key: coloured as diatonic there. */
   local_diatonic?: boolean;
+  /** The mode this chord is a signature chord of (bVII in Mixolydian), if any. */
+  mode_signature?: ModeName | null;
+}
+
+/** The modes Caspian reads from chords, besides plain major and minor. */
+export type ModeName = 'mixolydian' | 'dorian' | 'lydian' | 'aeolian' | 'phrygian' | 'phrygian_dominant';
+
+/** The mode a song or section sounds in, read from its chords. */
+export interface ModeInfo {
+  mode: ModeName;
+  /** The mode's home chord: for Freygish, often the V of the sheet's minor key. */
+  tonic: number;
+  tonic_name: string;
+  /** Numerals of the chords that show it, e.g. "bVII". */
+  signature: string;
 }
 
 export interface BassNote {
@@ -160,6 +175,8 @@ export interface Section {
   key_areas?: KeyArea[];
   /** Keys a major third apart that the section cycles through (Coltrane changes). */
   key_cycle?: KeyCycle | null;
+  /** Set when the section has a mode of its own, other than the song's. */
+  mode?: ModeInfo | null;
 }
 
 export interface KeyArea {
@@ -258,6 +275,8 @@ export interface AnalysisResult {
   capo?: number;
   /** 'mixolydian' or 'dorian' when a major/minor-key song sounds in that mode. */
   modal_color?: 'mixolydian' | 'dorian' | null;
+  /** The mode the song sounds in, if not plain major/minor. */
+  mode?: ModeInfo | null;
 }
 
 export interface LlmSectionNarrative {

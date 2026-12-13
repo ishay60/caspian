@@ -1,11 +1,12 @@
 import { Fragment, type CSSProperties } from 'react';
-import type { ChordAnalysis, ChordLyricsLine, Section, TabStaff } from '../types';
+import type { ChordAnalysis, ChordLyricsLine, ModeName, Section, TabStaff } from '../types';
 import { TabNotes } from './TabNotes';
 import { getChordColor } from '../lib/chordColor';
 import { HEBREW, lineSegments } from '../lib/leadSheet';
-import { SectionKeyLine } from './SectionTheory';
+import { SectionKeyLine, SectionModeLine } from './SectionTheory';
 import { sectionHeading } from '../lib/sectionName';
-import { useWords } from '../lib/settingsContext';
+import { useSettings, useWords } from '../lib/settingsContext';
+import { modeName } from '../lib/modes';
 import { LoopButton, LoopControls } from './SectionLoop';
 import { useSectionLoop } from '../lib/useSectionLoop';
 
@@ -34,6 +35,8 @@ interface Pick {
   onSelect: (c: number) => void;
   /** The chord sounding now while the section loops. */
   playing?: number | null;
+  /** The mode a chord is a signature chord of (bVII in Mixolydian), shown as a small dot. */
+  modeOf?: (c: number) => ModeName | null | undefined;
 }
 
 /** A chord name; a button when it can be tapped to see what it's doing. */
@@ -42,6 +45,7 @@ function ChordName({ sym, k, pick, style }: { sym: string; k: number; pick?: Pic
   if (!pick || c < 0) return <span data-testid="play-chord" dir="ltr" style={style}>{sym}</span>;
   const pressed = pick.selected === c;
   const now = pick.playing === c;
+  const mode = pick.modeOf?.(c);
   return (
     <button
       type="button"
@@ -66,7 +70,21 @@ function ChordName({ sym, k, pick, style }: { sym: string; k: number; pick?: Pic
       }}
     >
       {sym}
+      {mode && <ModeDot mode={mode} />}
     </button>
+  );
+}
+
+/** The small dot on a mode's signature chord (F in a G Mixolydian song). */
+function ModeDot({ mode }: { mode: ModeName }) {
+  const { t } = useSettings();
+  const label = t.modeSignatureShort.replace('{mode}', modeName(mode, t));
+  return (
+    <>
+      <span aria-hidden title={label} data-testid="mode-signature-mark" className="inline-block rounded-full"
+            style={{ width: '0.3em', height: '0.3em', backgroundColor: 'currentColor', opacity: 0.7, marginInlineStart: '0.12em', verticalAlign: 'super' }} />
+      <span className="sr-only">, {label}</span>
+    </>
   );
 }
 
@@ -163,6 +181,7 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
           selected: selected?.s === i ? selected.c : null,
           onSelect: c => onSelect(i, c),
           playing: loop.state?.s === i ? loop.state.c : null,
+          modeOf: c => section.chords[c]?.mode_signature,
         };
         const chordStyle = { fontSize: 'calc(1.1rem * var(--play-scale, 1))', lineHeight: 1.3 };
         return (
@@ -175,6 +194,7 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
             </div>
             {loop.state?.s === i && <LoopControls loop={loop} />}
             {section.key_change && <SectionKeyLine section={section} />}
+            {section.mode && <SectionModeLine section={section} />}
             {section.lines?.length && tabs.some(tab => tab.line === 0) ? (
               <TabNotes tabs={tabs.filter(tab => tab.line === 0)} inline onEditStaff={onEditStaff} />
             ) : null}
