@@ -17,6 +17,7 @@ import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
 import { SongTitleContext } from './lib/songTitle';
 import { gridStarts, notesToTab } from './lib/audioNotes';
+import { AudioRecordButton } from './components/AudioRecordButton';
 import { RecordingRhythmContext, type RecordingRhythm } from './lib/recordingRhythm';
 
 const TabPlayer = lazy(() => import('./components/TabPlayer'));
@@ -60,7 +61,7 @@ function AppContent() {
   const [audioStatus, setAudioStatus] = useState<{ pct: number } | { message: string } | null>(null);
   // The timing heard in the recording, kept for the tab written from it (dropped once that text is edited).
   const [recording, setRecording] = useState<{ text: string; rhythm: RecordingRhythm } | null>(null);
-  async function openAudioFile(file: File | undefined) {
+  async function openAudioFile(file: Blob | undefined) {
     if (!file) return;
     setAudioStatus({ pct: 0 });
     try {
@@ -418,12 +419,17 @@ function AppContent() {
                     ref={audioInputRef} type="file" accept="audio/*" hidden data-testid="audio-input"
                     onChange={e => { void openAudioFile(e.target.files?.[0]); e.target.value = ''; }}
                   />
+                  <AudioRecordButton
+                    onClip={clip => void openAudioFile(clip)}
+                    disabled={audioStatus !== null && 'pct' in audioStatus}
+                  />
                   {audioStatus && (
                     <p className="basis-full text-sm" dir="auto" role="status" data-testid="audio-status" style={{ color: 'var(--color-text-secondary)' }}>
                       {'pct' in audioStatus ? t.audioWorking.replace('{pct}', String(audioStatus.pct)) : audioStatus.message}
                     </p>
                   )}
                   <p className="basis-full text-xs" dir="auto" style={{ color: 'var(--color-neutral)' }}>{t.audioHelp}</p>
+                  <p className="basis-full text-xs" dir="auto" style={{ color: 'var(--color-neutral)' }}>{t.recHelp}</p>
                 </>
               }
             />
