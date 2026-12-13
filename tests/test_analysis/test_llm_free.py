@@ -256,6 +256,17 @@ def test_tidy_hebrew_fixes_the_models_slips():
     # Live, 13 Dec 17:15 UTC.
     assert tidy_hebrew("האקורד G המשאול מהמודוס הדורי") == "האקורד G השאול מהמודוס הדורי"
     assert tidy_hebrew("וקנדצה פלגאלית") == "וקדנצה פלגאלית"
+    # Live, 13 Dec 18:20 UTC, on שיר לשלום.
+    assert tidy_hebrew("השיר כולו ב‑A מינור") == "השיר כולו בלה מינור"
+    assert tidy_hebrew("עובר ל‑F# מינור ואז ל‑Bb מז'ור") == "עובר לפה דיאז מינור ואז לסי במול מז'ור"
+    assert tidy_hebrew("E7 שמסומן כאקורד כרומטי מדנט של C.") == "E7 שמסומן כאקורד ששורשו במרחק טרצה מ‑C."
+    assert tidy_hebrew("כולל וי‑סעקונדרי (B7, A7)") == "כולל דומיננטות שניוניות (B7, A7)"
+    assert tidy_hebrew("קו הבס הפדלי על A") == "נקודת העוגב על A"
+    assert tidy_hebrew("הקדנצית V7–i") == "הקדנצה V7–i"
+    assert tidy_hebrew("נעה בחמישה שלמים יורדים") == "נעה בקווינטות יורדות"
+    assert tidy_hebrew("הסולם הוא D מינור") == "הסולם הוא רה מינור"
+    # Chords stay chords.
+    assert tidy_hebrew("Am – Dm – E7") == "Am – Dm – E7"
     # Chord symbols are left alone.
     assert tidy_hebrew("Dm – Gm – A4") == "Dm – Gm – A4"
 
