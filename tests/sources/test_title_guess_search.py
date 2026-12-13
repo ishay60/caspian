@@ -61,3 +61,24 @@ def test_no_extra_searches_when_the_query_already_matches(monkeypatch):
     TestClient(api.app).get("/api/search-songs", params={"q": "let it be beatles", "source": "ug"})
     assert asked[0] == "let it be beatles"
     assert "let it be" not in asked
+
+
+def test_latin_title_guesses_skip_tab4u(monkeypatch):
+    _fake_ug(monkeypatch, {"So What": [r("So What", "Miles Davis", "tab")]})
+    tab4u_asked = []
+
+    class FakeTab4u:
+        def __init__(self):
+            self.client = self
+
+        async def aclose(self):
+            pass
+
+        async def search(self, text, limit=10):
+            tab4u_asked.append(text)
+            return []
+
+    monkeypatch.setattr(api, "Tab4uSource", FakeTab4u)
+    TestClient(api.app).get("/api/search-songs", params={"q": "So What Miles Davis Quintet", "source": "all"})
+    assert "So What Miles Davis Quintet" in tab4u_asked
+    assert not any(t in tab4u_asked for t in ("So What Miles Davis", "Miles Davis Quintet"))

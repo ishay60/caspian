@@ -1027,12 +1027,12 @@ async def search_songs(
         search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
         return found
 
-    async def ask(text: str) -> list[SearchResult]:
+    async def ask(text: str, tab4u: bool = True) -> list[SearchResult]:
         found: list[SearchResult] = []
         if source in ["all", "ug"]:
             # Ask for every version: the ranking below picks the best and keeps the rest.
             found.extend(await from_site("ug", UltimateGuitarSource, text, 50))
-        if source in ["all", "tab4u"]:
+        if source in ["all", "tab4u"] and tab4u:
             found.extend(await from_site("tab4u", Tab4uSource, text, limit))
         return found
 
@@ -1070,7 +1070,11 @@ async def search_songs(
             # artist.
             parts = title_guesses(q)
             if parts:
-                more = await asyncio.gather(*(ask(p) for p in parts))
+                # Tab4u takes seconds per search from Fly and lists Israeli
+                # songs by Hebrew titles, so Latin guesses go to UG only
+                # (unless Tab4u is the only site asked).
+                tab4u = not is_latin_query(q) or source == "tab4u"
+                more = await asyncio.gather(*(ask(p, tab4u) for p in parts))
                 seen = {r.url for r in results}
                 results = results + [r for a in more for r in a if not (r.url in seen or seen.add(r.url))]
 
