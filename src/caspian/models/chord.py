@@ -62,5 +62,10 @@ class Chord:
     def is_inverted(self) -> bool:
         return self.bass != self.root
 
+    @property
+    def is_power(self) -> bool:
+        """Root and fifth only (E5): no third, so no major or minor quality."""
+        return len(self.pitches) == 2 and self.quality == ChordQuality.MAJOR
+
     def pitch_set(self) -> frozenset[int]:
         return frozenset(self.pitches)

@@ -132,6 +132,11 @@ def parse_chord(symbol: str) -> Chord:
 
     # Step 4: Compute pitches
     intervals = QUALITY_INTERVALS[quality]
+    if flat == "5":
+        # A power chord (E5) is root and fifth only: no third, so it is
+        # neither major nor minor (https://en.wikipedia.org/wiki/Power_chord).
+        # The quality stays MAJOR for display; the pitches drop the third.
+        intervals = [0, 7]
     pitches = tuple(sorted(set((root_pitch + i) % 12 for i in intervals)))
 
     # Step 5: Determine bass

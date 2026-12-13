@@ -95,8 +95,14 @@ def _supports(chord: Chord, key: Key) -> bool:
 
 
 def _is_tonic(chord: Chord, pitch: int, mode: str) -> bool:
+    if chord.root % 12 != pitch:
+        return False
+    # A power chord (E5) has no third: it is the tonic of E major and E minor
+    # alike, and the other chords decide the mode.
+    if chord.is_power:
+        return True
     qualities = _MINOR_QUALITIES if mode == "natural_minor" else _MAJOR_TONIC_QUALITIES
-    return chord.root % 12 == pitch and chord.quality in qualities
+    return chord.quality in qualities
 
 
 def score_keys(chords: list[Chord]) -> dict[tuple[int, str], float]:

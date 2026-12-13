@@ -71,3 +71,28 @@ def test_tritone_numeral_follows_written_letter():
     assert assign_roman_numeral(parse_chord("Db"), e_minor) == "#VI"
     # Leading-tone diminished chords stay sharp.
     assert assign_roman_numeral(parse_chord("Gbdim7"), c_major) == "#iv°7"
+
+
+def test_power_chords_have_no_third():
+    """E5 is root and fifth only (https://en.wikipedia.org/wiki/Power_chord).
+
+    Read as an E major triad, a riff like Iron Man's (B5 D5 E5 G5) came out
+    in a major key; without the third the other chords decide the mode.
+    """
+    from caspian.analysis.key_detector import _auto_detect_key
+    from caspian.analysis.roman_numerals import assign_roman_numeral
+    from caspian.models.key import Key
+    from caspian.parsing.chord_parser import parse_chord
+
+    e5 = parse_chord("E5")
+    assert e5.pitches == (4, 11) and e5.is_power
+    riff = [parse_chord(c) for c in "B5 D5 E5 G5 D5 E5 B5 D5 E5 G5 D5 E5".split()]
+    key = _auto_detect_key(riff)
+    assert (key.root_name, key.mode) == ("E", "natural_minor")
+    em = Key.from_name("E", "natural_minor")
+    assert [assign_roman_numeral(parse_chord(c), em) for c in ("E5", "G5", "D5", "B5", "A5")] == [
+        "i5", "III5", "VII5", "V5", "iv5"]
+    assert assign_roman_numeral(parse_chord("E5"), Key.from_name("E", "major")) == "I5"
+    # Power chords on a major key's notes keep it major.
+    song = [parse_chord(c) for c in "E5 A5 B5 E5 A5 B5 C#m E5".split()]
+    assert _auto_detect_key(song).mode == "major"

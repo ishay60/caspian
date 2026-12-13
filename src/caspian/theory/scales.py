@@ -80,6 +80,9 @@ def is_diatonic(chord: Chord, key: Key) -> bool:
     # (Asus4 = A D E in D major, Dsus4 = D G A in E minor).
     if chord.quality in _SUS_AND_ADDED and set(chord.pitches) <= set(key.scale_pitches):
         return True
+    # A power chord (root and fifth) is diatonic when both notes are in the scale.
+    if chord.is_power:
+        return set(chord.pitches) <= set(key.scale_pitches)
     diatonic = build_diatonic_triads(key)
     for _degree, (root, quality) in diatonic.items():
         if root == chord.root and quality == chord.quality:
