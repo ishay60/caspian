@@ -78,6 +78,25 @@ def _shape_key(tonality: str, capo: int) -> str | None:
     return note_name(pitch - capo, prefer_sharp=False) + tonality[len(name):]
 
 
+def _tuning(meta) -> list[str] | None:
+    """The page's tuning, open strings low to high, unless it is standard.
+
+    UG keeps it as meta.tuning = {"name": "Standard", "value": "E A D G B E"}
+    (checked on a live tab page, 13 Dec 2026).
+    """
+    if not isinstance(meta, dict) or not isinstance(meta.get("tuning"), dict):
+        return None
+    names = str(meta["tuning"].get("value") or "").split()
+    if not names or names in (["E", "A", "D", "G", "B", "E"], ["E", "A", "D", "G"]):
+        return None
+    try:
+        for n in names:
+            parse_note_name(n)
+    except ValueError:
+        return None
+    return names
+
+
 def parse_tab_page(html: str, url: str) -> RawChordSheet:
     """Parse a UG tab page into a RawChordSheet."""
     data = _extract_store(html)
@@ -97,6 +116,7 @@ def parse_tab_page(html: str, url: str) -> RawChordSheet:
         artist=tab["artist_name"],
         key=_shape_key(tonality, capo),
         capo=capo,
+        tuning=_tuning(meta),
         sections=parse_ug_content(content),
         source_url=url,
         raw_text=content,

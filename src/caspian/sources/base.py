@@ -88,6 +88,9 @@ class RawChordSheet(BaseModel):
     # The fret the sheet puts the capo on; the chords are shapes, so the song
     # sounds this many half steps above them (0 when the sheet names none).
     capo: int = 0
+    # The tuning the site states for the tab, open strings low to high
+    # ("D A D G B E"), when it isn't standard; None for standard or unknown.
+    tuning: list[str] | None = None
     sections: list[RawSection] = Field(default_factory=list)
     source_url: str
     raw_text: str | None = None
