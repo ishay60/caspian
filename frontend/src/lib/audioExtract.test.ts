@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backtrackStarts, estimateTempo, joinAttacks, onsetTimes, quantize, type FrameNote } from './audioExtract';
+import { backtrackStarts, splitAtDips, estimateTempo, joinAttacks, onsetTimes, quantize, type FrameNote } from './audioExtract';
 import type { HeardNote } from './audioNotes';
 
 const h = (t: number, p = 60): HeardNote => ({ startTimeSeconds: t, durationSeconds: 0.3, pitchMidi: p, amplitude: 0.6 });
@@ -49,5 +49,20 @@ describe('backtrackStarts', () => {
     for (const n of notes.slice(0, 3)) for (let t = n.startFrame - 5; t < n.startFrame + n.durationFrames; t++) frames[t][n.pitchMidi - 21] = 0.8;
     for (let t = 90; t < 110; t++) frames[t][64 - 21] = 0.8;
     expect(backtrackStarts(notes, frames).map(n => n.startFrame)).toEqual([5, 35, 65, 85]);
+  });
+});
+
+describe('splitAtDips', () => {
+  const on = (n: number, at: number[], p: number) => Array.from({ length: n }, (_, f) => { const r = new Array(88).fill(0.1); if (at.includes(f)) r[p - 21] = 0.7; return r; });
+  const note: FrameNote = { startFrame: 0, durationFrames: 80, pitchMidi: 62, amplitude: 0.5 };
+  it('splits a held note where the sound dips and the pitch starts again', () => {
+    const loud = Array.from({ length: 80 }, (_, f) => (f === 39 ? 0.02 : f === 38 || f === 40 ? 0.06 : 0.2));
+    expect(splitAtDips([note], loud, on(80, [43], 62)).map(n => [n.startFrame, n.durationFrames])).toEqual([[0, 39], [40, 40]]);
+  });
+  it('keeps it whole without a fresh onset, and drops a short tail before the next note', () => {
+    const loud = Array.from({ length: 80 }, (_, f) => (f >= 38 && f <= 41 ? 0.02 : 0.2));
+    expect(splitAtDips([note], loud, on(80, [], 62))).toHaveLength(1);
+    const tail = Array.from({ length: 80 }, (_, f) => (f === 72 ? 0.02 : 0.2));
+    expect(splitAtDips([note], tail, on(80, [74], 62)).map(n => [n.startFrame, n.durationFrames])).toEqual([[0, 72]]);
   });
 });
