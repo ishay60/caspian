@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from fastapi import HTTPException
 
 from caspian.sources.base import SearchResult, match_score, rank_results, song_query
-from caspian.sources.transliterate import is_latin_query, to_hebrew
+from caspian.sources.transliterate import is_latin_query, model_spelling, to_hebrew
 from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content
 from caspian.sources.tab4u import Tab4uSource
 from caspian.sources.converter import convert_raw_to_song_input
@@ -1019,13 +1019,19 @@ async def search_songs(
 
     try:
         results = await ask(q)
-        if is_latin_query(q) and not any(match_score(q, r) for r in results):
-            # Nothing named what was typed: it may be a Hebrew title typed in
+        if is_latin_query(q) and not any(match_score(q, r) == 2 for r in results):
+            # No title is what was typed: it may be a Hebrew title typed in
             # English letters ("ein li eretz acheret"). The sites list those
-            # songs in Hebrew, so search again with a Hebrew spelling.
-            hebrew = to_hebrew(song_query(q))
-            if hebrew:
-                results.extend(await ask(hebrew))
+            # songs in Hebrew, so search again with a Hebrew spelling. Not only
+            # when nothing matches: "ahava rishona" matched אהבה ממבט ראשון
+            # loosely and missed אהבה ראשונה (live, 13 Dec 2026).
+            wanted = song_query(q)
+            spellings = [s for s in dict.fromkeys([await model_spelling(wanted), to_hebrew(wanted)]) if s]
+            for answer in await asyncio.gather(*(ask(s) for s in spellings)):
+                results.extend(answer)
+            # Two spellings can find the same page: keep it once.
+            seen: set[str] = set()
+            results = [r for r in results if not (r.url in seen or seen.add(r.url))]
 
         results = rank_results(q, results, limit)
 
