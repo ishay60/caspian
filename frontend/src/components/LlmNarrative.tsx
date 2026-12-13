@@ -1,3 +1,4 @@
+import { useTranslations } from '../lib/settingsContext';
 import type { LlmAnalysisResult } from '../types';
 
 interface Props {
@@ -5,6 +6,7 @@ interface Props {
 }
 
 export function LlmNarrative({ result }: Props) {
+  const t = useTranslations();
   return (
     <div
       className="rounded-2xl border p-6 space-y-4"
@@ -14,7 +16,7 @@ export function LlmNarrative({ result }: Props) {
         boxShadow: 'var(--shadow-sm)',
       }}
     >
-      <h3 className="text-lg font-bold" style={{ fontFamily: 'var(--font-display)', letterSpacing: '-0.02em' }}>Harmonic Narrative</h3>
+      <h3 className="text-lg font-bold" style={{ fontFamily: 'var(--font-display)', letterSpacing: '-0.02em' }}>{t.harmonicNarrative}</h3>
 
       {result.overall_summary && (
         <div dir="auto" style={{ whiteSpace: 'pre-wrap' }}>

@@ -1,3 +1,4 @@
+import { useTranslations } from '../lib/settingsContext';
 import type { FormatPreview } from '../types';
 
 interface ParsePreviewProps {
@@ -9,6 +10,7 @@ interface ParsePreviewProps {
 }
 
 export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }: ParsePreviewProps) {
+  const t = useTranslations();
   if (!preview && !isLoading && !error) {
     return null;
   }
@@ -71,10 +73,10 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
                 color: '#ef4444',
               }}
             >
-              <div className="font-medium mb-1">Parse Error</div>
+              <div className="font-medium mb-1">{t.parseError}</div>
               <div className="text-xs opacity-90">{error}</div>
               <div className="text-xs opacity-70 mt-2">
-                Try selecting a different format manually.
+                {t.parseTryFormat}
               </div>
             </div>
           )}
@@ -159,7 +161,7 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
                   className="text-xs text-center py-3"
                   style={{ color: 'var(--color-text-secondary)' }}
                 >
-                  No sections detected
+                  {t.parseNoSections}
                 </div>
               )}
             </div>

@@ -72,9 +72,12 @@ def find_key_areas(chords: list[Chord], home: Key) -> list[KeyArea]:
         else:
             arrivals[i] = (i - 1, "V7–I")
 
+    # An arrival on the home tonic in the other mode (Em in a song in E major)
+    # is the parallel key: mode mixture on the same tonic, not another key
+    # (https://en.wikipedia.org/wiki/Parallel_key). It stays in the home key.
     foreign = {
         chords[i].root for i in arrivals
-        if not is_diatonic(chords[i], home)
+        if not is_diatonic(chords[i], home) and chords[i].root % 12 != home.root % 12
     }
     # One full ii–V–I into a chord outside the key, whose ii is outside the key
     # too, is a key change of its own: Blue Bossa's Ebm7 Ab7 Dbmaj7 is a
@@ -110,7 +113,9 @@ def find_key_areas(chords: list[Chord], home: Key) -> list[KeyArea]:
             continue
         starts[i] = (i, "none")
 
-    keys: dict[int, Key] = {t: _key_of(chords[t]) for t in starts}
+    keys: dict[int, Key] = {
+        t: home if chords[t].root % 12 == home.root % 12 else _key_of(chords[t]) for t in starts
+    }
     # A ii–V into one of the section's keys that goes somewhere else (Giant
     # Steps' C#m7 F#7 at the end of a chorus, then D7 at the top of the next)
     # still points at that key: it is the turnaround to it, not a move in the

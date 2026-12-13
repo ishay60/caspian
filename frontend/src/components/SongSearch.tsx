@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import type { SearchResult, AnalysisResult } from '../types';
 import { searchSongs, fetchSheet } from '../api';
 import { applySheetChoice, setSheetChoice, sheetLinkSource, songKey, type ChosenResult } from '../lib/sheetChoice';
+import { useTranslations } from '../lib/settingsContext';
+import type { Translations } from '../lib/i18n';
 import './SongSearch.css';
 
 interface SongSearchProps {
@@ -16,6 +18,7 @@ const HEBREW = /[\u0590-\u05FF]/;
 type BySource = Partial<Record<Source, SearchResult[] | null | 'failed'>>;
 
 export function SongSearch({ onSongSelected }: SongSearchProps) {
+  const t = useTranslations();
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<'all' | Source>('all');
   const [bySource, setBySource] = useState<BySource>({});
@@ -92,7 +95,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
         onSongSelected(analysis, url);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch chord sheet. Please try again.');
+      setError(err instanceof Error ? err.message : t.ssFetchFailed);
     } finally {
       setFetchingSheet(false);
     }
@@ -121,8 +124,8 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
       <div className="search-bar">
         <input
           type="text"
-          placeholder="Search for songs, or paste a chord sheet link..."
-          aria-label="Search for songs, or paste an Ultimate Guitar or Tab4u link"
+          placeholder={t.ssPlaceholder}
+          aria-label={t.ssAria}
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
@@ -138,41 +141,41 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
           }}
           disabled={fetchingSheet}
         >
-          <option value="all">All Sources</option>
+          <option value="all">{t.ssAllSources}</option>
           <option value="ug">Ultimate Guitar</option>
-          <option value="tab4u">Tab4u (Hebrew)</option>
+          <option value="tab4u">{t.ssTab4uHebrew}</option>
         </select>
 
         <button onClick={handleSubmit} disabled={fetchingSheet || !query.trim()}>
-          {link ? 'Open' : loading ? 'Searching...' : 'Search'}
+          {link ? t.ssOpen : loading ? t.ssSearching : t.ssSearch}
         </button>
       </div>
 
       {link ? (
-        <p className="search-hint">Press Open to use this exact {link === 'tab4u' ? 'Tab4u' : 'Ultimate Guitar'} sheet. It becomes your version of the song.</p>
+        <p className="search-hint">{t.ssOpenHint.replace('{site}', link === 'tab4u' ? 'Tab4u' : 'Ultimate Guitar')}</p>
       ) : (
-        <p className="search-hint">Prefer a particular version? Paste its Ultimate Guitar or Tab4u link here.</p>
+        <p className="search-hint">{t.ssLinkHint}</p>
       )}
 
       {error && (
         <div className="error-message">
           <span className="error-icon">⚠</span>
           <p>{error}</p>
-          <button onClick={() => setError(null)}>Dismiss</button>
+          <button onClick={() => setError(null)}>{t.ssDismiss}</button>
         </div>
       )}
 
       {loading && results.length === 0 && (
         <div className="loading-indicator">
           <div className="spinner"></div>
-          <p>Searching chord sheets...</p>
+          <p>{t.ssSearchingSheets}</p>
         </div>
       )}
 
       {fetchingSheet && (
         <div className="loading-overlay">
           <div className="spinner"></div>
-          <p>Fetching and analyzing chord sheet...</p>
+          <p>{t.ssFetching}</p>
         </div>
       )}
 
@@ -180,12 +183,12 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
         <>
           <div className="results-header">
             <p className="results-count">
-              Found {results.length} result{results.length !== 1 ? 's' : ''}
+              {(results.length === 1 ? t.ssFoundOne : t.ssFoundMany).replace('{n}', String(results.length))}
             </p>
           </div>
           {finished && !anyTab && (
             <p className="no-results-hint" data-testid="no-tab-note" style={{ marginBottom: 12 }}>
-              Ultimate Guitar has no tab page for this search. A Tab4u sheet shows its tab when you open it, if it has one. Guitar Pro files are not opened yet.
+              {t.ssNoTabNote}
             </p>
           )}
 
@@ -203,23 +206,23 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
       )}
 
       {results.length > 0 && pending.map(s => (
-        <p key={s} className="no-results-hint">Still searching {SOURCE_NAME[s]}…</p>
+        <p key={s} className="no-results-hint">{t.ssStillSearching.replace('{site}', SOURCE_NAME[s])}</p>
       ))}
 
       {failed.length > 0 && failed.length < sources.length && failed.map(s => (
-        <p key={s} className="no-results-hint">{SOURCE_NAME[s]} didn't answer. Try again in a moment.</p>
+        <p key={s} className="no-results-hint">{t.ssSiteNoAnswer.replace('{site}', SOURCE_NAME[s])}</p>
       ))}
 
       {finished && failed.length === sources.length && (
         <div className="no-results">
-          <p>The song sites didn't answer. Try again in a moment.</p>
+          <p>{t.ssSitesNoAnswer}</p>
         </div>
       )}
 
       {finished && results.length === 0 && failed.length < sources.length && (
         <div className="no-results">
-          <p>No results found for "{query}"</p>
-          <p className="no-results-hint">Try a different search term or source</p>
+          <p>{t.ssNoResults.replace('{q}', query)}</p>
+          <p className="no-results-hint">{t.ssTryDifferent}</p>
         </div>
       )}
     </div>
@@ -232,27 +235,29 @@ interface SearchResultItemProps {
   loading: boolean;
 }
 
-const versionName = (r: SearchResult) => (r.version ? `Version ${r.version}` : r.title);
+const versionName = (r: SearchResult, t: Translations) => (r.version ? t.ssVersion.replace('{n}', String(r.version)) : r.title);
 /** "Solo · ver 2", "Whole song · ver 7": what a tab page covers. */
-const tabName = (r: SearchResult) => {
-  const part = r.part ? r.part[0].toUpperCase() + r.part.slice(1) : 'Whole song';
+const tabName = (r: SearchResult, t: Translations) => {
+  const part = r.part ? r.part[0].toUpperCase() + r.part.slice(1) : t.ssWholeSong;
   return r.version ? `${part} · ver ${r.version}` : part;
 };
 const TABS_SHOWN = 3;
 
 function Rating({ result }: { result: SearchResult }) {
+  const t = useTranslations();
   if (result.rating <= 0) return null;
   return (
     <div className="rating">
       <span className="stars">{'★'.repeat(Math.round(result.rating))}</span>
       <span className="rating-value">
-        {result.rating.toFixed(1)} ({result.rating_count.toLocaleString()} votes)
+        {result.rating.toFixed(1)} ({t.ssVotes.replace('{n}', result.rating_count.toLocaleString())})
       </span>
     </div>
   );
 }
 
 function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) {
+  const t = useTranslations();
   const [showVersions, setShowVersions] = useState(false);
   const [showAllTabs, setShowAllTabs] = useState(false);
   const others = result.versions ?? [];
@@ -277,11 +282,11 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
       <p className="artist">
         {result.artist}
         {isTab
-          ? <span className="version-name"> · Tab, {tabName(result).toLowerCase()}</span>
-          : result.version ? <span className="version-name"> · {versionName(result)}</span> : null}
-        {result.picked && <span className="picked-badge">Your version</span>}
+          ? <span className="version-name"> · {t.ssTab}, {tabName(result, t).toLowerCase()}</span>
+          : result.version ? <span className="version-name"> · {versionName(result, t)}</span> : null}
+        {result.picked && <span className="picked-badge">{t.ssYourVersion}</span>}
         {result.kind === 'lyrics' && (
-          <span className="no-chords-badge" data-testid="no-chords" title="The site has only the words of this song">
+          <span className="no-chords-badge" data-testid="no-chords" title={t.ssOnlyWords}>
             No chords · ללא אקורדים
           </span>
         )}
@@ -291,12 +296,12 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
 
       {tabs.length > 0 && (
         <div className="tab-versions" onClick={e => e.stopPropagation()} data-testid="tab-versions">
-          <p className="tab-versions-title">{isTab ? 'More tabs' : 'With tab'}</p>
+          <p className="tab-versions-title">{isTab ? t.ssMoreTabs : t.ssWithTab}</p>
           <ul className="versions-list">
             {(showAllTabs ? tabs : tabs.slice(0, TABS_SHOWN)).map(v => (
               <li key={v.url}>
                 <button type="button" disabled={loading} onClick={() => onSelect(v, true)} data-testid="tab-version">
-                  <span className="version-name">{tabName(v)}</span>
+                  <span className="version-name">{tabName(v, t)}</span>
                   <Rating result={v} />
                 </button>
               </li>
@@ -306,7 +311,7 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
             <button
               type="button" className="versions-toggle" aria-expanded={showAllTabs}
               onClick={() => setShowAllTabs(v => !v)}
-            >{showAllTabs ? 'Show fewer tabs' : `${tabs.length - TABS_SHOWN} more tab${tabs.length - TABS_SHOWN !== 1 ? 's' : ''}`}</button>
+            >{showAllTabs ? t.ssFewerTabs : (tabs.length - TABS_SHOWN === 1 ? t.ssMoreTabOne : t.ssMoreTabMany).replace('{n}', String(tabs.length - TABS_SHOWN))}</button>
           )}
         </div>
       )}
@@ -319,14 +324,14 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
             aria-expanded={showVersions}
             onClick={() => setShowVersions(v => !v)}
           >
-            {showVersions ? 'Hide other versions' : `${others.length} other version${others.length !== 1 ? 's' : ''}`}
+            {showVersions ? t.ssHideVersions : (others.length === 1 ? t.ssOtherOne : t.ssOtherMany).replace('{n}', String(others.length))}
           </button>
           {showVersions && (
             <ul className="versions-list">
               {others.map(v => (
                 <li key={v.url}>
                   <button type="button" disabled={loading} onClick={() => onSelect(v, true)}>
-                    <span className="version-name">{versionName(v)}</span>
+                    <span className="version-name">{versionName(v, t)}</span>
                     <Rating result={v} />
                   </button>
                 </li>

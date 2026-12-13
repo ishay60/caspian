@@ -32,6 +32,11 @@ export function useSettings(): Settings {
   return ctx;
 }
 
+/** The UI strings, English outside a SettingsProvider (components tested alone). */
+export function useTranslations(): Translations {
+  return useContext(SettingsContext)?.t ?? getTranslations('en');
+}
+
 function loadSetting<T>(key: string, fallback: T, validate: (v: unknown) => v is T): T {
   try {
     const raw = localStorage.getItem(key);
