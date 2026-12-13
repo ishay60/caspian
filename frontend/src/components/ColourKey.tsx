@@ -30,32 +30,31 @@ export function ColourKey({ counts, active }: Props) {
           {open ? t.hideMeanings : t.showMeanings}
         </button>
       </div>
-      <dl className={`mt-2 text-[0.8125rem] leading-snug ${open ? 'space-y-1.5' : 'grid grid-cols-2 gap-x-3 gap-y-1'}`}>
+      <ul className={`mt-2 text-[0.8125rem] leading-snug ${open ? 'space-y-1.5' : 'grid grid-cols-2 gap-x-3 gap-y-1'}`}>
         {entries.map(f => {
           const used = counts[f.id] > 0;
           return (
-            <div
+            <li
               key={f.id}
               data-testid={`colour-key-${f.id}`}
               title={open ? undefined : f.def}
               className="grid grid-cols-[0.9rem_1fr] gap-x-2 items-baseline rounded-[6px] px-1 -mx-1"
               style={{
-                opacity: used || active === f.id ? 1 : 0.5,
                 backgroundColor: active === f.id ? 'var(--color-surface-2)' : undefined,
               }}
             >
-              <span aria-hidden className="block h-[0.7rem] w-[0.9rem] rounded-[2px] translate-y-[1px]" style={{ backgroundColor: f.color }} />
+              <span aria-hidden className="block h-[0.7rem] w-[0.9rem] rounded-[2px] translate-y-[1px]" style={{ backgroundColor: f.color, opacity: used || active === f.id ? 1 : 0.4 }} />
               <div>
-                <dt className="inline-flex items-center gap-1 font-semibold" style={{ color: f.color }}>
+                <strong className="inline-flex items-center gap-1 font-semibold" style={{ color: used || active === f.id ? f.color : 'var(--color-text-secondary)' }}>
                   {f.name}<FunctionMark fn={f.id} size={8} color={f.color} />
                   {used && <span className="tabular font-normal" style={{ color: 'var(--color-neutral)' }}>{counts[f.id]}</span>}
-                </dt>
-                <dd className={open ? 'm-0' : 'sr-only'} style={{ color: 'var(--color-text-secondary)' }}>{f.def}</dd>
+                </strong>
+                <span className={open ? 'block m-0' : 'sr-only'} style={{ color: 'var(--color-text-secondary)' }}>{f.def}</span>
               </div>
-            </div>
+            </li>
           );
         })}
-      </dl>
+      </ul>
       <a href="#learn" className="mt-2 inline-block text-xs underline" style={{ color: 'var(--color-text-secondary)' }} data-testid="colour-key-learn">
         {t.learnColours}
       </a>

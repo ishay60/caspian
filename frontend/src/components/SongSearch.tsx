@@ -141,6 +141,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
         />
 
         <select
+          aria-label={t.ssSourceLabel}
           value={source}
           onChange={(e) => {
             const next = e.target.value as 'all' | Source;

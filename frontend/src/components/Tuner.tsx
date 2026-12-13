@@ -571,7 +571,7 @@ export function Tuner() {
           justifyContent: 'center',
           gap: 32,
           marginBottom: 20,
-          opacity: isListening && frequency !== null ? 1 : 0.3,
+          opacity: 1,
           transition: 'opacity 0.3s',
         }}
       >
@@ -684,10 +684,9 @@ export function Tuner() {
               </span>
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   fontFamily: 'var(--font-mono)',
                   color: 'var(--color-neutral)',
-                  opacity: 0.7,
                 }}
               >
                 {gs.freq.toFixed(0)}
@@ -759,7 +758,6 @@ export function Tuner() {
           fontSize: 10,
           color: 'var(--color-neutral)',
           fontFamily: 'var(--font-mono)',
-          opacity: 0.6,
         }}
       >
         {t.tunerReference}

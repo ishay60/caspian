@@ -620,7 +620,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
                               style={{ color: 'var(--color-text)' }}
                               dir="auto"
                             >
-                              {s.name}
+                              {s.name || <span className="sr-only">{t.sectionCol} {i + 1}</span>}
                             </a>
                             {editedSections.has(i) && <span className="text-sm" style={{ color: 'var(--color-neutral)' }}> ({t.edited})</span>}
                             <div className="sm:hidden mt-1">{colourChips(colored)}</div>
