@@ -982,13 +982,18 @@ async def llm_analyze(
             status_code=503,
             detail="No API key configured. Enter your Anthropic or OpenAI key in settings.",
         )
-    except LLMBusyError:
+    except LLMBusyError as exc:
         if use_free:
             _free_narratives.give_back(who)
         logger.warning("LLM analysis rate limited", exc_info=True)
         # The provider's message names our account and its billing page: the
-        # visitor gets a code the page words in their language.
-        raise HTTPException(status_code=503, detail={"code": "llm_busy"})
+        # visitor gets a code the page words in their language, plus which
+        # limit ran out (TPM/TPD...) and the wait, so a busy day can be told
+        # from a busy minute without the server logs.
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "llm_busy", "limit": exc.limit, "retry_in": exc.retry_in},
+        )
     except RuntimeError as exc:
         if use_free:
             _free_narratives.give_back(who)

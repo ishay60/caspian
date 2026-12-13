@@ -69,9 +69,12 @@ export interface LlmStatus {
 /** A narrative failure the server names by code, for the page to word. */
 export class LlmError extends Error {
   code: string;
-  constructor(code: string) {
+  /** Seconds until the free model takes requests again, when the server knows. */
+  retryIn: number | null;
+  constructor(code: string, retryIn: number | null = null) {
     super(code);
     this.code = code;
+    this.retryIn = retryIn;
   }
 }
 
@@ -99,7 +102,8 @@ export async function requestLlmAnalysis(
     const body = await resp.json().catch(() => ({ detail: 'LLM analysis failed' }));
     // {code: 'llm_busy' | 'llm_failed'}: the page words it in the visitor's language.
     if (body?.detail && typeof body.detail === 'object' && typeof body.detail.code === 'string') {
-      throw new LlmError(body.detail.code);
+      const retryIn = typeof body.detail.retry_in === 'number' ? body.detail.retry_in : null;
+      throw new LlmError(body.detail.code, retryIn);
     }
     throw new Error(typeof body?.detail === 'string' ? body.detail : 'LLM analysis failed');
   }
@@ -421,4 +425,16 @@ export async function scanSheet(file: File, apiKey?: string): Promise<ScanResult
   }
 
   return resp.json();
+}
+
+/** The visitor-facing words for a write-up error: a long wait (a used-up daily limit) says how long. */
+export function llmErrorText(
+  err: LlmError,
+  t: { llmBusy: string; llmBusyLong: string; llmFailed: string },
+): string {
+  if (err.code !== 'llm_busy') return t.llmFailed;
+  if (err.retryIn != null && err.retryIn > 90) {
+    return t.llmBusyLong.replace('{n}', String(Math.ceil(err.retryIn / 60)));
+  }
+  return t.llmBusy;
 }
