@@ -117,8 +117,8 @@ export function SectionView({
       onClick={() => insertSymbol(after)}
       className="ui-btn ui-btn-quiet ui-btn-square"
       style={{ width: '1.75rem', minHeight: '1.75rem', fontSize: '1rem' }}
-      aria-label="Insert chord here"
-      title="Insert chord here"
+      aria-label={t.insertChordHere}
+      title={t.insertChordHere}
     >
       +
     </button>

@@ -39,11 +39,11 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
-          Preview
+          {t.previewTitle}
         </span>
         {!isExpanded && preview && preview.sections.length > 0 && (
-          <span className="text-xs opacity-60">
-            {preview.sections.length} section{preview.sections.length !== 1 ? 's' : ''}
+          <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+            {preview.sections.length === 1 ? t.previewOneSection : t.previewSections.replace('{n}', String(preview.sections.length))}
           </span>
         )}
       </button>
@@ -60,7 +60,7 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                 </svg>
-                Detecting format...
+                {t.previewDetecting}
               </div>
             </div>
           )}
@@ -91,7 +91,7 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
                 >
                   {preview.key && (
                     <div className="text-xs">
-                      <span style={{ color: 'var(--color-text-secondary)' }}>Key: </span>
+                      <span style={{ color: 'var(--color-text-secondary)' }}>{t.key}: </span>
                       <span style={{ color: 'var(--color-text)' }} className="font-medium">
                         {preview.key}
                       </span>
@@ -99,13 +99,13 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
                   )}
                   {preview.title && (
                     <div className="text-xs">
-                      <span style={{ color: 'var(--color-text-secondary)' }}>Title: </span>
+                      <span style={{ color: 'var(--color-text-secondary)' }}>{t.previewTitleLabel}: </span>
                       <span style={{ color: 'var(--color-text)' }}>{preview.title}</span>
                     </div>
                   )}
                   {preview.artist && (
                     <div className="text-xs">
-                      <span style={{ color: 'var(--color-text-secondary)' }}>Artist: </span>
+                      <span style={{ color: 'var(--color-text-secondary)' }}>{t.previewArtistLabel}: </span>
                       <span style={{ color: 'var(--color-text)' }}>{preview.artist}</span>
                     </div>
                   )}
@@ -119,7 +119,7 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
                     className="text-xs font-medium mb-2"
                     style={{ color: 'var(--color-text-secondary)' }}
                   >
-                    Sections ({preview.sections.length}):
+                    {t.sectionCol} ({preview.sections.length}):
                   </div>
                   <div className="space-y-2">
                     {preview.sections.map((section, index) => (
@@ -139,7 +139,7 @@ export function ParsePreview({ preview, isLoading, error, isExpanded, onToggle }
                             className="text-xs"
                             style={{ color: 'var(--color-text-secondary)' }}
                           >
-                            {section.chord_count} chord{section.chord_count !== 1 ? 's' : ''}
+                            {t.previewChordCount.replace('{n}', String(section.chord_count))}
                           </span>
                         </div>
                         {section.first_chords.length > 0 && (

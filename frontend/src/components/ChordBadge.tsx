@@ -24,7 +24,6 @@ export function ChordBadge({ chord, selected, onClick }: Props) {
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      aria-label={`${chord.symbol}, ${numeral}${local ? ` ${t.inKey} ${local}` : ''}, ${fnName}`}
       className="relative rounded-[var(--radius-md)] px-2.5 pt-1.5 pb-1 min-w-[3.25rem] cursor-pointer text-center"
       style={{
         border: `1px solid ${selected ? color : 'transparent'}`,
@@ -42,6 +41,7 @@ export function ChordBadge({ chord, selected, onClick }: Props) {
       <span className="flex items-center justify-center gap-1 text-xs leading-tight mt-0.5" style={{ color: 'var(--color-neutral)' }}>
         <span dir="ltr">{numeral}{local && <span style={{ fontSize: '0.85em', opacity: 0.8 }}>/{local}</span>}</span>
         <FunctionMark fn={fn} size={9} color={color} />
+        <span className="sr-only">{local ? ` ${t.inKey} ${local}` : ''}, {fnName}</span>
       </span>
     </button>
   );
