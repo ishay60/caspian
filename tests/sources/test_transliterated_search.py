@@ -181,9 +181,9 @@ def test_a_loose_match_still_tries_the_hebrew_spelling(monkeypatch):
     })
 
     async def spelled(text):
-        return "אהבה ראשונה"
+        return ["אהבה ראשונה"]
 
-    monkeypatch.setattr(api, "model_spelling", spelled)
+    monkeypatch.setattr(api, "model_spellings", spelled)
     body = TestClient(api.app).get("/api/search-songs", params={"q": "ahava rishona", "source": "tab4u"}).json()
     assert sorted(asked) == sorted(["ahava rishona", "אהבה ראשונה", "אהבה רישונה"])
     titles = [x["title"] for x in body["results"]]
@@ -211,7 +211,7 @@ def test_model_spelling_keeps_only_hebrew_letters(monkeypatch):
             self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
 
         async def create(self, **kw):
-            assert kw["model"] == "openai/gpt-oss-20b"
+            assert kw["model"] in ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
             msg = SimpleNamespace(content='"אַהֲבָה רִאשׁוֹנָה"')
             return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason="stop")])
 
@@ -221,4 +221,6 @@ def test_model_spelling_keeps_only_hebrew_letters(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test")
     transliterate._spelled.clear()
     assert asyncio.run(transliterate.model_spelling("ahava rishona")) == "אהבה ראשונה"
+    # Both models answered the same: searched once.
+    assert asyncio.run(transliterate.model_spellings("ahava rishona")) == ["אהבה ראשונה"]
     transliterate._spelled.clear()
