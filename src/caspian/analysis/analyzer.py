@@ -12,7 +12,7 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.input import Bar, ChordLyricsLine, SectionInput, SongInput
 from caspian.models.key import Key
 from caspian.parsing.chord_parser import parse_chord
-from caspian.analysis.key_detector import detect_key, detect_section_key, score_keys
+from caspian.analysis.key_detector import detect_key, detect_section_key, fits_key, score_keys
 from caspian.analysis.key_split import line_openings, transposed_repeat_key
 from caspian.analysis.line_cliche import detect_line_cliches
 from caspian.analysis.harmonic_function import detect_cadences, harmonic_function
@@ -61,15 +61,23 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
 
     # Step 3: Analyze each section in its own key (the song's key unless the
     # section clearly modulates), noting where the key changes.
-    analyzed_sections: list[SectionAnalysis] = []
+    section_chords = [_section_chords(section) for section in song_input.sections]
+    section_keys: list[Key] = []
     prev_key = key
-    prev_chords: list[Chord] = []
     sung: list[tuple[str, Chord, Key]] = []   # lines analysed so far, for repeats
-    for section in song_input.sections:
-        chords = _section_chords(section)
+    for section, chords in zip(song_input.sections, section_chords):
         section_key = detect_section_key(chords, key) if chords else prev_key
         section_key = _repeat_key(section, chords, section_key, sung)
         sung.extend((w, c, section_key) for w, c in line_openings(section))
+        section_keys.append(section_key)
+        if chords:
+            prev_key = section_key
+    section_keys = _settle_ambiguous_keys(section_chords, section_keys, key)
+
+    analyzed_sections: list[SectionAnalysis] = []
+    prev_key = key
+    prev_chords: list[Chord] = []
+    for section, chords, section_key in zip(song_input.sections, section_chords, section_keys):
         section_analysis = analyze_section(section, section_key)
         if chords and not _same_key(section_key, prev_key):
             section_analysis.key_change = describe_key_change(
@@ -112,6 +120,34 @@ def _repeat_key(section: SectionInput, chords: list[Chord], found: Key, sung) ->
     if max(scores.values()) - scores[(moved.root, mode)] > _REPEAT_KEY_MARGIN:
         return found
     return moved
+
+
+def _settle_ambiguous_keys(
+    section_chords: list[list[Chord]], keys: list[Key], home: Key,
+) -> list[Key]:
+    """Move a section that left the home key into its neighbour's key when its
+    chords fit that key just as well.
+
+    A vamp of two chords a fourth apart reads either way: D G is V–I in G or
+    I–IV in D. In "My Girl" the last verse is D G after the song has moved up
+    to D, and the chorus that follows is in D, so the verse is I–IV in D, as
+    the C F of the first verse was I–IV in C.
+    """
+    settled = list(keys)
+    for i, (chords, k) in enumerate(zip(section_chords, keys)):
+        if not chords or _same_key(k, home):
+            continue
+        fit = sum(1 for c in chords if fits_key(c, k))
+        for j in (i + 1, i - 1):
+            if not 0 <= j < len(keys) or not section_chords[j]:
+                continue
+            other = keys[j]
+            if _same_key(other, k) or _same_key(other, home):
+                continue
+            if sum(1 for c in chords if fits_key(c, other)) >= fit:
+                settled[i] = other
+                break
+    return settled
 
 
 def _section_chords(section: SectionInput) -> list[Chord]:

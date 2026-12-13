@@ -77,3 +77,18 @@ def test_dorian_four_triad_going_to_seven_is_not_v_of_seven():
     # Riders on the Storm (E Dorian): Em A Em A D C Em.
     chords = _section("Em A Em A Am C D Em A Em A D C Em", "E", "natural_minor")
     assert all(c.secondary_dominant is None for c in chords if c.chord.symbol == "A")
+
+
+def test_two_chord_verse_takes_the_key_of_the_chorus_after_it():
+    # My Girl (UG): verses C F (I-IV in C), then the song moves up to D:
+    # the last verse D G is I-IV in D, like the D major chorus after it.
+    song = SongInput(title="t", artist="a", key="", key_mode="", sections=[
+        SectionInput(name="Verse 1", chords=[ChordInput(symbol=c) for c in "C F C F C F C F".split()]),
+        SectionInput(name="Chorus", chords=[ChordInput(symbol=c) for c in "C Dm7 F G C Dm7 F G C Dm7 G F G".split()]),
+        SectionInput(name="Verse 3", chords=[ChordInput(symbol=c) for c in "D G D G D G D G".split()]),
+        SectionInput(name="Chorus", chords=[ChordInput(symbol=c) for c in "D Em G A D Em G A Dmaj7 Em A G F#m Em Dmaj7".split()]),
+    ])
+    sections = analyze_song(song).sections
+    assert sections[2].key.root_name == "D" and sections[2].key.mode == "major"
+    assert [c.roman_numeral for c in sections[2].chords[:2]] == ["I", "IV"]
+    assert sections[3].key_change is None
