@@ -117,3 +117,23 @@ test('a long stretch of words wraps inside the screen', () => {
   expect(words.style.whiteSpace).toBe('pre-wrap');
   expect((words.parentElement as HTMLElement).style.maxWidth).toBe('100%');
 });
+
+test('each staff sits right under the line it follows on the sheet', async () => {
+  const { SettingsProvider } = await import('../lib/settingsContext');
+  const sec: Section = {
+    name: 'Tab',
+    chords: [chord('Dm'), chord('A')],
+    lines: [{ chords: [[0, 'Dm']], lyrics: 'first' }, { chords: [[0, 'A']], lyrics: 'second' }],
+  };
+  const staff = (mark: string, line: number) => ({
+    tuning: ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'], bars: 1, repeat: 1, chords: [], events: [], section: 0, line,
+    lines: [`e|--${mark}--|`],
+  });
+  const { container } = render(
+    <SettingsProvider><PlayView sections={[sec]} tabsBySection={[[staff('1', 1), staff('2', 2)]]} /></SettingsProvider>,
+  );
+  const text = container.textContent ?? '';
+  expect(text.indexOf('first')).toBeLessThan(text.indexOf('e|--1--|'));
+  expect(text.indexOf('e|--1--|')).toBeLessThan(text.indexOf('second'));
+  expect(text.indexOf('second')).toBeLessThan(text.indexOf('e|--2--|'));
+});

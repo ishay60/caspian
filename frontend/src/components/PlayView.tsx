@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import type { ChordAnalysis, ChordLyricsLine, Section, TabStaff } from '../types';
 import { TabNotes } from './TabNotes';
 import { getChordColor } from '../lib/chordColor';
@@ -154,10 +154,20 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
               <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{section.name}</h3>
             )}
             {section.key_change && <SectionKeyLine section={section} />}
+            {section.lines?.length && tabs.some(tab => tab.line === 0) ? (
+              <TabNotes tabs={tabs.filter(tab => tab.line === 0)} inline />
+            ) : null}
             {section.lines?.length ? (
-              section.lines.map((line, j) => (
-                <LeadSheetLine key={j} line={line} chords={section.chords} pick={pick(readingChords(line).map(indexOf))} />
-              ))
+              section.lines.map((line, j) => {
+                // A staff that sits after this line on the sheet comes right under it.
+                const after = tabs.filter(tab => tab.line === j + 1);
+                return (
+                  <Fragment key={j}>
+                    <LeadSheetLine line={line} chords={section.chords} pick={pick(readingChords(line).map(indexOf))} />
+                    {after.length > 0 && <TabNotes tabs={after} inline />}
+                  </Fragment>
+                );
+              })
             ) : section.chords.length > 0 && (
               <div dir="ltr" className="flex flex-wrap gap-x-4 gap-y-1 font-bold">
                 {section.chords.map((c, j) => (
@@ -165,7 +175,12 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
                 ))}
               </div>
             )}
-            {tabs.length > 0 && <TabNotes tabs={tabs} inline />}
+            {(() => {
+              // Staves before the first line, or with no place among the lines, go at the end.
+              const placed = section.lines?.length ?? 0;
+              const rest = placed === 0 ? tabs : tabs.filter(tab => tab.line == null || tab.line < 0 || tab.line > placed);
+              return rest.length > 0 && <TabNotes tabs={rest} inline />;
+            })()}
           </section>
         );
       })}
