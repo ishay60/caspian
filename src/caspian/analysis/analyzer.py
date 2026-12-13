@@ -32,6 +32,7 @@ from caspian.analysis.deceptive import detect_deceptive_resolution
 from caspian.analysis.bass_line import extract_bass_line, detect_chromatic_runs
 from caspian.analysis.patterns import detect_patterns
 from caspian.theory.scales import is_diatonic
+from caspian.theory.pitch import note_name_in_key
 from caspian.theory.intervals import interval_semitones, classify_bass_motion
 from caspian.theory.voice_leading import common_tones
 
@@ -487,8 +488,29 @@ def _analyze_chord(
             confidence=0.90,
         ))
 
+    # Tritone substitution: a dominant seventh a half step above where it goes
+    # (Gb7 → F in "The Girl from Ipanema") stands in for the V7 a tritone away
+    # (C7 → F); the two share their 3rd and 7th
+    # (https://en.wikipedia.org/wiki/Tritone_substitution).
+    tritone_sub = (
+        not analysis.is_diatonic and sec_dom is None
+        and chord.quality == ChordQuality.DOMINANT7
+        and moves_to is not None and (chord.root - 1) % 12 == moves_to.root
+    )
+    if tritone_sub:
+        spell = lambda p: note_name_in_key(p, key.scale_pitches, key.mode, key_root_name=key.root_name)
+        target = spell(moves_to.root)
+        analysis.interpretations.append(AnalysisInterpretation(
+            type="tritone_substitution",
+            detail=(
+                f"Tritone substitute for {spell((chord.root + 6) % 12)}7: it slides down a half step "
+                f"to {target} instead of {spell((chord.root + 6) % 12)}7 falling a fifth to {target}"
+            ),
+            confidence=0.85,
+        ))
+
     # Borrowed chord
-    if not analysis.is_diatonic:
+    if not analysis.is_diatonic and not tritone_sub:
         # Likeliest source mode first, with the alternatives at lower confidence.
         for rank, source in enumerate(detect_borrowed_chord(chord, key)):
             analysis.interpretations.append(AnalysisInterpretation(

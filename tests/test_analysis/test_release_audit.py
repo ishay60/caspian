@@ -32,6 +32,7 @@ def test_a_seventh_with_a_note_outside_the_key_is_not_diatonic():
     ("D A A7 Asus4 A D G D", "A"),    # A → A7 is the same chord with a 7th
     ("D A A7 Asus4 A D G D", "A7"),   # A7 → Asus4, same root
     ("G D Am G D C G D", "D"),        # Knockin' on Heaven's Door: V → ii is not deceptive
+    ("A7 D7 A7 A7 E7 D7 A7 E7", "E7"),  # blues turnaround V7 → IV7
 ])
 def test_not_deceptive(prog, symbol):
     _, chords = _section(prog)
@@ -70,3 +71,12 @@ def test_blue_bossa_moves_to_d_flat():
     assert db.local_key is not None
     assert (db.local_key.root_name, db.local_key.mode, db.local_numeral) == ("Db", "major", "Imaj7")
     assert next(c for c in chords if c.chord.symbol == "Ebm7").local_numeral == "ii7"
+
+
+def test_tritone_substitution_is_not_called_borrowed():
+    # The Girl from Ipanema: Fmaj7 G7 Gm7 Gb7 Fmaj7 (UG writes F#7b5).
+    _, chords = _section("Fmaj7 G7 Gm7 Gb7 Fmaj7 Gb7 Fmaj7")
+    gb7 = chords[3]
+    types = [i.type for i in gb7.interpretations]
+    assert "tritone_substitution" in types and "borrowed" not in types
+    assert "C7" in gb7.interpretations[0].detail

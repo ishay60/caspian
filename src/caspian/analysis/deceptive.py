@@ -12,6 +12,10 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.key import Key
 from caspian.theory.pitch import note_name_in_key
 
+_MINOR_FAMILY = frozenset({
+    ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6,
+})
+
 _DOMINANT_QUALITIES = frozenset({
     ChordQuality.MAJOR,
     ChordQuality.DOMINANT7,
@@ -56,7 +60,13 @@ def detect_deceptive_resolution(
     # (https://musictheory.pugetsound.edu/mt21c/cadences.html,
     # https://en.wikipedia.org/wiki/Cadence#Interrupted_(deceptive)_cadence).
     # Any other move (V → ii, V → iii, D7 → A7) is just a chord change.
-    if (next_chord.root - chord.root) % 12 not in (1, 2, 10):
+    step = (next_chord.root - chord.root) % 12
+    if step not in (1, 2, 10):
+        return None
+    # V → IV with a major IV is the blues turnaround (E7 → D7 in A) and the
+    # rock "backwards" move (D → C in G), not a resolution that was dodged.
+    # V → iv in a minor key (E → Dm in A minor) still reads as one.
+    if step == 10 and next_chord.quality not in _MINOR_FAMILY:
         return None
 
     expected_name = note_name_in_key(expected_target, key.scale_pitches, key.mode, key_root_name=key.root_name)
