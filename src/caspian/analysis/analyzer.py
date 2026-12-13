@@ -12,7 +12,7 @@ from caspian.models.chord import Chord, ChordQuality
 from caspian.models.input import Bar, ChordLyricsLine, SectionInput, SongInput
 from caspian.models.key import Key
 from caspian.parsing.chord_parser import parse_chord
-from caspian.analysis.key_detector import _MIN_SECTION_CHORDS, _fits, _preferred_name, detect_key, detect_section_key, score_keys
+from caspian.analysis.key_detector import _MIN_SECTION_CHORDS, _fits, _preferred_name, detect_key, detect_section_key, key_by_sections, score_keys
 from caspian.analysis.key_split import line_openings, transposed_repeat_key
 from caspian.analysis.line_cliche import detect_line_cliches
 from caspian.analysis.harmonic_function import detect_cadences, harmonic_function
@@ -61,6 +61,14 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
 
     # Step 2: Detect key
     key = detect_key(all_chords, user_key=song_input.key or None, user_mode=song_input.key_mode)
+    if not song_input.key:
+        # A key found from the whole sheet that most sections, read on their
+        # own, don't bear out gives way to the key they do.
+        by_sections = key_by_sections(
+            [_section_chords(section) for section in song_input.sections],
+            (key.root % 12, key.mode), ends_home=True)
+        if by_sections:
+            key = Key.from_name(_preferred_name(by_sections[0], all_chords), by_sections[1])
 
     # Step 3: Analyze each section in its own key (the song's key unless the
     # section clearly modulates), noting where the key changes.
