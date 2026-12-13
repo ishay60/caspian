@@ -60,6 +60,15 @@ def assign_roman_numeral(chord: Chord, key: Key) -> str:
     ):
         numeral = numeral.lower()
 
+    if chord.is_power:
+        # No third: take the case of the key's own triad on that degree
+        # (E5 in E minor is i5, G5 is III5).
+        # The dominant of a minor key is major (harmonic minor), so V5, not v5.
+        minor_degree = accidental == "" and degree != 5 and (
+            (key.scale_pitches[(degree + 1) % 7] - key.scale_pitches[degree - 1]) % 12 == 3)
+        numeral = numeral.lower() if minor_degree else numeral.upper()
+        return accidental + numeral + "5"
+
     # Quality suffixes
     suffix = ""
     if chord.quality == ChordQuality.DIMINISHED:
