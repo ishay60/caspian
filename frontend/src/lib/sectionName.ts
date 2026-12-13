@@ -1,8 +1,11 @@
-/** A section's heading. Names Caspian made up itself ("section_2", "default")
- *  are shown as "Part 2" / "חלק 2", or not at all for a song of one part. */
-export function sectionHeading(name: string, partWord: string): string {
-  const m = /^section_(\d+)$/.exec(name.trim());
-  if (m) return `${partWord} ${m[1]}`;
-  if (name.trim() === 'default') return '';
+/** A section's heading. Names Caspian made up itself ("section_2", "default",
+ *  "Tab") are shown in the UI's language: "Part 2" / "חלק 2", "Tab" / "טאב",
+ *  or not at all for a song of one part. */
+export function sectionHeading(name: string, words: { part: string; tabNotes: string }): string {
+  const n = name.trim();
+  const m = /^section_(\d+)$/.exec(n);
+  if (m) return `${words.part} ${m[1]}`;
+  if (n === 'default') return '';
+  if (n === 'Tab') return words.tabNotes;
   return name;
 }

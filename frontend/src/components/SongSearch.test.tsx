@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { SongSearch } from './SongSearch';
 import * as api from '../api';
+import { SettingsProvider } from '../lib/settingsContext';
 
 vi.mock('../api');
 
@@ -208,4 +209,17 @@ test('a song the site has no chords for is marked in the list', async () => {
   await debounce();
   expect(screen.getAllByTestId('no-chords')).toHaveLength(1);
   expect(screen.getByText('בהעדר זמיר').closest('.search-result-item')?.textContent).toMatch(/no chords/i);
+});
+
+// Live audit (Dec 13 2026): the search box, hints and results were English
+// on the Hebrew site.
+test('the search speaks Hebrew when the app is in Hebrew', async () => {
+  localStorage.setItem('caspian-lang', JSON.stringify('he'));
+  vi.mocked(api.searchSongs).mockResolvedValue(answer([song('A'), song('B')]));
+  render(<SettingsProvider><SongSearch /></SettingsProvider>);
+  expect(screen.getByText(/רוצים גרסה מסוימת/)).toBeTruthy();
+  fireEvent.change(screen.getByPlaceholderText(/חפשו שיר/), { target: { value: 'abc' } });
+  await debounce();
+  expect(screen.getByText(/נמצאו \d+ תוצאות/)).toBeTruthy();
+  localStorage.clear();
 });
