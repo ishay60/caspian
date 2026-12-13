@@ -561,10 +561,28 @@ _HEBREW_FIXES = [
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מהלך(\s+ה?)מדומה(?![\u05d0-\u05ea])"),
      lambda m: m.group(1) + "מהלך" + m.group(2) + "מטעה"),
     # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
+    # Live, 13 Dec 21:50 UTC (coordinator's check after PR 165).
+    # "ההשיר": the article written twice. Only before words that don't start
+    # with ה themselves (ההרמוניה, ההמשך are right).
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמש]?)הה(?=(?:שיר|אקורד|סולם|מהלך|בית|פזמון|חלק|בס|קדנצ|מעבר|מודוס|טוניקה|דומיננט|צליל|קו)[\u05d0-\u05ea]*(?![\u05d0-\u05ea]))"),
+     lambda m: m.group(1) + "ה"),
+    (re.compile(r"(?<![A-Za-z])mel[ae]n[ck]h?ol(?:ia|y|ic)\b", re.IGNORECASE), lambda m: "מלנכוליה"),
+    # "האפול": not a Hebrew word; in a sentence about mood the model means "האפל" (dark).
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})אפול(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "אפל"),
+    # "מפתר" is not a word: a chord "נפתר" (resolves).
+    (re.compile(r"(?<![\u05d0-\u05ea])מפתר(?![\u05d0-\u05ea])"), lambda m: "נפתר"),
+    (re.compile(r"(?<![\u05d0-\u05ea])שני\s+(חזרות|קדנצות|שורות|פעמים)(?![\u05d0-\u05ea])"),
+     lambda m: "פעמיים" if m.group(1) == "פעמים" else "שתי " + m.group(1)),
+    # אקורד is masculine: "מופיע האקורד", not "מופיעה".
+    (re.compile(r"(?<![\u05d0-\u05ea])(מופיע|חוזר|נשמע|מגיע|נכנס)ת?ה?\s+(ה?אקורד(?![\u05d0-\u05ea]))"),
+     lambda m: m.group(1) + " " + m.group(2)),
     # Again at the end: "קאדנצאות" only becomes "קדנצאות" above.
     (re.compile(r"קדנצ(?:א|י)ות"), lambda m: "קדנצות"),
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
      lambda m: "בקווינטות " + ("יורדות" if m.group(1) == "יורדים" else "עולות")),
+    # "מינור רה מינור": the mode said before and after the key's name.
+    (re.compile(r"(?<![\u05d0-\u05ea])(?:מינור|מז'ור)\s+((?:דו|רה|מי|פה|סול|לה|סי)(?:\s+(?:דיאז|במול))?\s+(?:מינור|מז'ור))"),
+     lambda m: m.group(1)),
 ]
 
 
@@ -574,14 +592,25 @@ def tidy_hebrew(text: str) -> str:
         text = pattern.sub(repl, text)
     # English words still left (chords and numerals aside) are logged, so the
     # next ones can be added here.
-    left = [w for w in re.findall(r"[A-Za-z][A-Za-z'\-]{3,}", text) if not _CHORDISH.fullmatch(w)]
+    left = [
+        w for w in re.findall(r"(?<![A-Za-z0-9#/])[A-Za-z][A-Za-z'\-]*(?![A-Za-z0-9#/])", text)
+        if not _CHORDISH.fullmatch(w) and (len(w) > 1 or w.islower())
+    ]
     if left:
+        # A Hebrew write-up has no English words: they are dropped (with a
+        # hyphen or prefix joined to them), and logged so a fix can be added.
         logger.info("English left in Hebrew write-up: %s", ", ".join(sorted(set(left))))
+        for w in set(left):
+            text = re.sub(r"(?:(?<=[\u05d0-\u05ea])[\-\u2011\u05be])?(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])", "", text)
+        text = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip()
     return text
 
 
 # Chord symbols and roman numerals that look like words: "Gmaj7", "sus4", "Bbm7b5".
-_CHORDISH = re.compile(r"[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|M)?[0-9b#/A-Ga-z]*|[ivIV]+[0-9a-z]*|sus[0-9]*|add[0-9]*")
+_CHORDISH = re.compile(
+    r"[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|M)?[0-9b#/A-Ga-z]*"
+    r"|[b#]?[ivIV]+[0-9a-zø°+]*(?:/[b#]?[ivIV]+[0-9]*)?|sus[0-9]*|add[0-9]*|maj[0-9]*|dim[0-9]*"
+)
 
 
 def _chord_facts(analysis_json: dict[str, Any]) -> tuple[set[str], set[str]]:
