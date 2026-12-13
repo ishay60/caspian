@@ -193,6 +193,8 @@ export interface ChordLyricPair {
 
 export interface TabEvent {
   bar: number;
+  /** Where the notes fall in the bar, 0 to 1, from the tab's spacing. */
+  position?: number;
   /** Notes struck together, low to high, with octave ("E3"). */
   notes: string[];
   /** "string:fret" for each note, string 1 = the top line. */
