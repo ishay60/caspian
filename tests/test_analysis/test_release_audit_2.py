@@ -234,7 +234,7 @@ def test_section_moved_up_takes_the_earlier_key_moved_up():
     secs = [("v", "Am Dm C F"), ("v", "Am Dm C F"),
             ("b", "F Dm Dm C Am/C B Esus4 F"),
             ("v2", "A#m D#m C# F#"), ("v2", "A#m D#m C# F#")]
-    song = SongInput(title="t", sections=[
+    song = SongInput(title="t", key="Am", sections=[
         {"name": n, "chords": [{"symbol": c} for c in cs.split()]} for n, cs in secs])
     a = analyze_song(song)
     k = a.sections[3].key
