@@ -247,3 +247,23 @@ def test_common_words_spelled_from_the_table():
     assert to_hebrew("rak bishvilo") == "רק בשבילו"
     assert to_hebrew("halicha lekesaria") == "הליכה לקיסריה"
     assert to_hebrew("shir lashalom") == "שיר לשלום"
+
+
+def test_every_result_on_the_tab4u_page_is_read(monkeypatch):
+    # "רק בשבילו" gives 442 loose matches on tab4u.com (13 Dec 2026): the exact
+    # title must not be cut off by the request's limit before ranking.
+    limits = []
+    crowd = [r("tab4u", f"שיר רק {i}", "זמר") for i in range(30)] + [r("tab4u", "רק בשבילה", "אמן")]
+    asked = _fake_sources(monkeypatch, {"רק בשבילה": crowd})
+    original = api.Tab4uSource
+
+    class Counting(original):
+        async def search(self, text, limit=10):
+            limits.append(limit)
+            return (await super().search(text, limit))[:limit]
+
+    monkeypatch.setattr(api, "Tab4uSource", Counting)
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "רק בשבילה", "source": "tab4u"}).json()
+    assert asked == ["רק בשבילה"]  # no second search: a Tab4u search takes seconds from Fly
+    assert set(limits) == {api.TAB4U_RESULTS}
+    assert body["results"][0]["title"] == "רק בשבילה"

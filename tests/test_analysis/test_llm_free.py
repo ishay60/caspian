@@ -76,13 +76,21 @@ class TestWriteUpWording:
             {"name": "", "chords": [{"symbol": "G", "roman_numeral": "I"}]},
         ]}
         sections = compact_analysis(a)["sections"]
-        assert [s["name"] for s in sections] == ["פזמון", "קטע 3", "קטע 4"]
+        # Named as the page names them: unnamed blocks with chords count 1, 2, ...
+        assert [s["name"] for s in sections] == ["פזמון", "חלק 1", "חלק 2"]
         assert sections[2]["repeats"] == "פזמון"
         assert "same_as" not in build_user_prompt(a)
 
     def test_english_unnamed_section(self):
         a = {"title": "Let It Be", "sections": [{"name": "", "chords": [{"symbol": "C"}]}]}
-        assert compact_analysis(a)["sections"][0]["name"] == "Section 1"
+        assert compact_analysis(a)["sections"][0]["name"] == "Part 1"
+
+    def test_split_section_names(self):
+        a = {"title": "x", "sections": [
+            {"name": "Verse", "chords": [{"symbol": "C"}]},
+            {"name": "section_2", "chords": [{"symbol": "D"}]},
+        ]}
+        assert [s["name"] for s in compact_analysis(a)["sections"]] == ["Verse", "Part 1"]
 
     def test_inverted_dominant_is_not_deceptive(self):
         d_over_f_sharp = {
