@@ -33,6 +33,8 @@ interface Props {
   onToggleInput?: () => void;
   /** A fetched sheet: open its text in the paste box to correct it. */
   onEditSheet?: () => void;
+  /** Put an edited tab staff back into the song's text and analyze it again. */
+  onEditStaff?: (lines: string[], text: string) => void;
   /** The input workspace, shown under the cover when editing */
   inputSlot?: React.ReactNode;
 }
@@ -141,7 +143,7 @@ function transposeKey(key: Key | null | undefined, semitones: number): Key | nul
   };
 }
 
-export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditSheet, inputSlot }: Props) {
+export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditSheet, onEditStaff, inputSlot }: Props) {
   const { t, anthropicApiKey, openaiApiKey } = useSettings();
   const [transposeSemitones, setTransposeSemitones] = useState(0);
   // Capo frets the user added with the smart-capo suggestion (on top of the sheet's own capo).
@@ -603,11 +605,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
                   onSelectChord={(c) => selectChord(i, c)}
                   onPlaybackChord={(c) => followPlayback(i, c)}
                 />
-                {tabsBySection[i]?.length ? <TabNotes tabs={tabsBySection[i]} inline /> : null}
+                {tabsBySection[i]?.length ? <TabNotes tabs={tabsBySection[i]} inline onEditStaff={onEditStaff} /> : null}
               </div>
             ))}
             {/* Tab staves read as notes (prototype); the tab as played, not transposed. */}
-            {looseTabs.length > 0 && <TabNotes tabs={looseTabs} chordsFromTab={result.chords_from_tab} />}
+            {looseTabs.length > 0 && <TabNotes tabs={looseTabs} chordsFromTab={result.chords_from_tab} onEditStaff={onEditStaff} />}
           </div>
 
           {/* Inspector: one place for the selected chord (desktop) */}
