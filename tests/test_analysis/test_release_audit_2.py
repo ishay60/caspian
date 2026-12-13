@@ -240,3 +240,17 @@ def test_section_moved_up_takes_the_earlier_key_moved_up():
     k = a.sections[3].key
     assert (k.root % 12, k.mode) == (10, "natural_minor")
     assert [c.roman_numeral for c in a.sections[3].chords] == ["i", "iv", "III", "VI"]
+
+
+def test_stated_key_over_power_chord_tonic_yields_to_scale_fit():
+    """UG states "E" for Iron Man, whose tonic is always E5; the chords fit E minor."""
+    from caspian.analysis.key_detector import stated_key_is_plausible
+    from caspian.parsing.chord_parser import parse_chord
+
+    riff = "B5 D5 E5 G5 D5 E5".split()
+    song = [parse_chord(c) for c in ["E"] + riff * 8]
+    assert not stated_key_is_plausible(song, "E")
+    assert stated_key_is_plausible(song, "Em")
+    # A tonic that shows its third keeps the stated mode (Michelle in E, borrowed chords).
+    michelle = [parse_chord(c) for c in "E Am C D C B7 E Am C D C B7 E Em G B7 E".split()]
+    assert stated_key_is_plausible(michelle, "E")
