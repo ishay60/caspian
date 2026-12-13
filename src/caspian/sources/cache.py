@@ -427,3 +427,50 @@ class DiskCache:
             "hits": self.stats.hits,
             "misses": self.stats.misses,
         }
+
+
+class SearchCache:
+    """A site's search answers, by query, kept for a day.
+
+    Tab4u took 7-23 s to answer a search from the live server on 13 Dec 2026
+    (a fraction of a second from a home connection), so a query someone has
+    already asked is answered from here. Empty answers are not kept: the
+    site may have been down, and a song added today should show up.
+    """
+
+    def __init__(self, cache_dir: str | Path, ttl_hours: int = 24, max_entries: int = 5000):
+        self.dir = Path(cache_dir)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.ttl = timedelta(hours=ttl_hours)
+        self.max_entries = max_entries
+
+    def _path(self, site: str, query: str) -> Path:
+        key = f"{site}\n{' '.join(query.split()).casefold()}"
+        return self.dir / f"{hashlib.sha256(key.encode()).hexdigest()[:32]}.json"
+
+    def get(self, site: str, query: str) -> Optional[list[dict]]:
+        path = self._path(site, query)
+        try:
+            data = json.loads(path.read_text())
+            if datetime.now() - datetime.fromisoformat(data["at"]) > self.ttl:
+                path.unlink(missing_ok=True)
+                return None
+            return data["results"]
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def set(self, site: str, query: str, results: list[dict]) -> None:
+        if not results:
+            return
+        try:
+            files = list(self.dir.glob("*.json"))
+            if len(files) >= self.max_entries:
+                # Drop the oldest tenth so the folder can't fill the volume.
+                files.sort(key=lambda p: p.stat().st_mtime)
+                for old in files[: max(1, len(files) // 10)]:
+                    old.unlink(missing_ok=True)
+            self._path(site, query).write_text(
+                json.dumps({"at": datetime.now().isoformat(), "results": results}, ensure_ascii=False)
+            )
+        except OSError:
+            pass  # a full or read-only disk only costs speed

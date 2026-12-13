@@ -443,3 +443,19 @@ def test_sheets_parsed_by_an_older_parser_are_not_served(temp_cache_dir, sample_
     DiskCache(temp_cache_dir).set("u", "ultimate_guitar", sheet)
     monkeypatch.setattr(cache_mod, "PARSER_VERSION", 2, raising=False)
     assert DiskCache(temp_cache_dir).get("u", "ultimate_guitar") is None
+
+
+def test_search_cache_forgets_after_a_day(tmp_path):
+    import json as _json
+    from datetime import datetime as _dt, timedelta as _td
+
+    from caspian.sources.cache import SearchCache
+
+    sc = SearchCache(tmp_path)
+    sc.set("tab4u", "q", [{"title": "x"}])
+    assert sc.get("tab4u", "q") == [{"title": "x"}]
+    path = next(tmp_path.glob("*.json"))
+    data = _json.loads(path.read_text())
+    data["at"] = (_dt.now() - _td(hours=25)).isoformat()
+    path.write_text(_json.dumps(data))
+    assert sc.get("tab4u", "q") is None
