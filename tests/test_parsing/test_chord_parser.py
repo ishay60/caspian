@@ -152,3 +152,16 @@ def test_brazilian_chord_symbols(symbol, quality, bass):
     chord = parse_chord(symbol)
     assert chord.quality == quality
     assert chord.bass_name == bass
+
+
+def test_tension_after_slash_is_not_shown_as_a_bass_note():
+    """D6/9 was shown as "D6/D": the 9 after the slash was respelled as the bass."""
+    from caspian.analysis.analyzer import analyze_song
+    from caspian.api import _serialize_chord
+    from caspian.models.input import SongInput
+
+    song = SongInput(title="t", key="D", sections=[
+        {"name": "v", "chords": [{"symbol": c} for c in ["D6/9", "Em7/9", "A7", "D/F#"]]}])
+    a = analyze_song(song)
+    shown = [_serialize_chord(ca, a.key).symbol for ca in a.sections[0].chords]
+    assert shown == ["D6/9", "Em7/9", "A7", "D/F#"]

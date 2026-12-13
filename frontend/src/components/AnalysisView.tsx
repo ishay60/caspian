@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AnalysisResult, LlmAnalysisResult, Section, Key, ChordAnalysis, TabStaff } from '../types';
-import { requestLlmAnalysis, getLlmStatus } from '../api';
+import { requestLlmAnalysis, getLlmStatus, LlmError } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
 import { PlayView } from './PlayView';
@@ -356,7 +356,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
       });
       setLlmResult(res);
     } catch (err) {
-      setLlmError(err instanceof Error ? err.message : 'LLM analysis failed');
+      if (err instanceof LlmError) setLlmError(err.code === 'llm_busy' ? t.llmBusy : t.llmFailed);
+      else setLlmError(err instanceof Error ? err.message : 'LLM analysis failed');
     } finally {
       setLlmLoading(false);
     }
@@ -583,7 +584,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
 
         {llmError && (
           <p role="alert" className="mt-4 text-sm" style={{ color: 'var(--color-diminished)' }}>
-            Couldn’t write the narrative: {llmError}
+            {t.narrativeFailed} {llmError}
           </p>
         )}
         {llmResult && <div className="mt-6"><LlmNarrative result={llmResult} /></div>}

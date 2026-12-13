@@ -114,14 +114,64 @@ export function backtrackStarts(notes: FrameNote[], frames: number[][], thresh =
   });
 }
 
-export function extractNotes(frames: number[][], onsets: number[][], contours: number[][], variant = 'best'): Extracted {
-  if (variant === 'best' || variant === 'pr167' || variant.startsWith('bt')) {
+/** Loudness (RMS) of the audio per model frame (256 samples at 22,050 Hz), lined up with Basic Pitch's frames. */
+export function frameLoudness(samples: Float32Array, hop = 256): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < samples.length; i += hop) {
+    let s = 0;
+    const end = Math.min(samples.length, i + hop);
+    for (let j = i; j < end; j++) s += samples[j] * samples[j];
+    out.push(Math.sqrt(s / Math.max(1, end - i)));
+  }
+  return out;
+}
+
+/**
+ * Split a note where the sound dips and swells again: the same pitch played twice
+ * smoothly (a breath or a re-bowed note) can show no new onset in the model, but the
+ * loudness falls in between. A dip counts when it drops below `ratio` of the louder
+ * level on both sides and each part is at least `minPart` frames (~70 ms) long.
+ */
+export function splitAtDips(notes: FrameNote[], loud: number[], onsets: number[][], ratio = 0.3, onsetMin = 0.5, minPart = 6, look = 15, minHead = 12): FrameNote[] {
+  const out: FrameNote[] = [];
+  for (const n of notes) {
+    let start = n.startFrame;
+    const end = n.startFrame + n.durationFrames;
+    for (let f = start + minPart; f < end - minPart; f++) {
+      const v = loud[f] ?? 0;
+      if (v > (loud[f - 1] ?? 0) || v > (loud[f + 1] ?? 0)) continue; // a local low
+      let before = 0, after = 0;
+      for (let k = Math.max(start, f - look); k < f; k++) before = Math.max(before, loud[k] ?? 0);
+      for (let k = f + 1; k <= Math.min(end - 1, f + look); k++) after = Math.max(after, loud[k] ?? 0);
+      // ...and the model hears this pitch start again just after (its onset rises above `onsetMin`).
+      let reOnset = 0;
+      for (let k = f; k <= Math.min(end - 1, f + 10); k++) reOnset = Math.max(reOnset, onsets[k]?.[n.pitchMidi - 21] ?? 0);
+      if (v < ratio * Math.min(before, after) && reOnset >= onsetMin) {
+        // A short piece before the dip is the last note's fading tail, not a note: drop it.
+        if (f - start >= minHead) out.push({ ...n, startFrame: start, durationFrames: f - start });
+        start = f + 1;
+        f += minPart;
+      }
+    }
+    if (start === n.startFrame) out.push(n);
+    // A short piece after the last dip is the gap before the next note: drop it too.
+    else if (end - start >= minHead) out.push({ ...n, startFrame: start, durationFrames: end - start });
+  }
+  return out;
+}
+
+export function extractNotes(frames: number[][], onsets: number[][], contours: number[][], variant = 'best', loud?: number[]): Extracted {
+  if (variant === 'best' || variant === 'pr167' || variant === 'pr181' || variant.startsWith('bt') || variant.startsWith('dip')) {
     // Tuned on scripts/audio-eval (24 clips): onset 0.7, frame 0.3, 5 frames, no inferred onsets,
     // short attacks joined to their note. Splitting held notes at later onset peaks and merging
     // touching same-pitch notes were tried and lowered F1 (77.9-80.7% and 74.9%), so they're out.
-    const events: FrameNote[] = joinAttacks(outputToNotesPoly(frames, onsets, 0.7, 0.3, 5, false));
-    // 'pr167' is the version released in PR 167 (start = onset peak); 'bt:th:max[:notyp]' tries other settings.
-    const [, th, mb, q] = variant.split(':');
+    let events: FrameNote[] = joinAttacks(outputToNotesPoly(frames, onsets, 0.7, 0.3, 5, false));
+    // 'pr167': released in PR 167 (start = onset peak); 'pr181': + attack backtracking; 'dip:ratio' tries dip settings.
+    if (loud && !['pr167', 'pr181'].includes(variant) && !variant.startsWith('bt')) {
+      const [, r, o, h] = variant.startsWith('dip') ? variant.split(':').map(Number) : [0, 0.3, 0.5, 12];
+      events = splitAtDips(events, loud, onsets, r, o, 6, 15, h || 12);
+    }
+    const [, th, mb, q] = variant.startsWith('bt') ? variant.split(':') : [];
     const early = variant === 'pr167' ? events : backtrackStarts(events, frames, Number(th ?? 0.4), Number(mb ?? 6), q !== 'notyp');
     // Tempo and grid from the onset peaks (steadier), note times from where each note is first heard.
     const timed = noteFramesToTime(addPitchBendsToNoteEvents(contours, events)).map((n, i) => ({

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import asyncio
 import time
 import json as _json
@@ -31,6 +33,7 @@ import logging
 
 from caspian.analysis.key_detector import stated_key_is_plausible
 from caspian.analysis.llm_analysis import (
+    LLMBusyError,
     LLMNotConfiguredError,
     generate_llm_analysis,
     get_free_llm_providers,
@@ -516,8 +519,8 @@ def _serialize_chord(ca: ChordAnalysis, key: Key) -> ChordAnalysisResponse:
         root_name = note_name_in_key(chord.root, scale_pitches, mode, key_root_name=krn)
         bass_name = note_name_in_key(chord.bass, scale_pitches, mode, key_root_name=krn)
         suffix = chord.symbol[len(chord.root_name):]
-        if "/" in suffix:
-            quality_part = suffix.split("/", 1)[0]
+        if "/" in suffix and re.fullmatch(r"[A-G][#b]?", suffix.rsplit("/", 1)[1]):
+            quality_part = suffix.rsplit("/", 1)[0]
             symbol = root_name + quality_part + "/" + bass_name
         else:
             symbol = root_name + suffix
@@ -979,10 +982,20 @@ async def llm_analyze(
             status_code=503,
             detail="No API key configured. Enter your Anthropic or OpenAI key in settings.",
         )
+    except LLMBusyError:
+        if use_free:
+            _free_narratives.give_back(who)
+        logger.warning("LLM analysis rate limited", exc_info=True)
+        # The provider's message names our account and its billing page: the
+        # visitor gets a code the page words in their language.
+        raise HTTPException(status_code=503, detail={"code": "llm_busy"})
     except RuntimeError as exc:
         if use_free:
             _free_narratives.give_back(who)
         logger.exception("LLM analysis failed")
+        if use_free:
+            raise HTTPException(status_code=502, detail={"code": "llm_failed"}) from exc
+        # The visitor's own key: its error (bad key, no credit) is theirs to read.
         raise HTTPException(status_code=502, detail=str(exc))
     sections = [
         LlmSectionNarrative(name=s["name"], narrative=s["narrative"])

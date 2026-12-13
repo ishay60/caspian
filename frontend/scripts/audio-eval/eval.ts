@@ -13,7 +13,8 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { extractNotes, type Extracted } from '../../src/lib/audioExtract';
+import { extractNotes, frameLoudness, type Extracted } from '../../src/lib/audioExtract';
+import { readWav } from './wav';
 
 interface Truth { onset: number; pitch: number; beat: number; part: string }
 interface Detected { startTimeSeconds: number; pitchMidi: number }
@@ -39,7 +40,8 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.model.json')).sort()) 
   const name = f.replace('.model.json', '');
   const truth = JSON.parse(readFileSync(join(dir, name + '.json'), 'utf8'));
   const { frames, onsets, contours } = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-  const ex: Extracted = extractNotes(frames, onsets, contours, variant);
+  const loud = frameLoudness(readWav(join(dir, name + '.wav')));
+  const ex: Extracted = extractNotes(frames, onsets, contours, variant, loud);
   const m = match(ex.notes, truth.notes);
   const melody = truth.notes.filter((t: Truth) => t.part === 'melody');
   const mm = match(ex.notes, melody);
