@@ -1163,6 +1163,21 @@ async def search_songs(
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
+def _section_ends(song: SongInput) -> list:
+    """The last chord of each section, where the music comes to rest."""
+    ends = []
+    for section in song.sections:
+        symbols = [c.symbol for c in section.chords] + [
+            bc.symbol for bar in section.bars for bc in bar.content.chords]
+        for sym in reversed(symbols):
+            try:
+                ends.append(parse_chord(sym))
+                break
+            except ValueError:
+                continue
+    return ends
+
+
 def _all_chords(song: SongInput) -> list:
     chords = []
     for section in song.sections:
@@ -1239,7 +1254,8 @@ async def fetch_sheet(
 
         try:
             song_input = convert_raw_to_song_input(raw)
-            if song_input.key and not stated_key_is_plausible(_all_chords(song_input), song_input.key):
+            if song_input.key and not stated_key_is_plausible(
+                    _all_chords(song_input), song_input.key, _section_ends(song_input)):
                 # The site's key disagrees with its own chords: find it from them.
                 song_input = song_input.model_copy(update={"key": "", "key_mode": ""})
         except Exception as e:

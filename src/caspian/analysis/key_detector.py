@@ -141,7 +141,9 @@ def score_keys(chords: list[Chord]) -> dict[tuple[int, str], float]:
 _STATED_KEY_GAP = 3.0
 
 
-def stated_key_is_plausible(chords: list[Chord], key_name: str) -> bool:
+def stated_key_is_plausible(
+    chords: list[Chord], key_name: str, section_ends: list[Chord] | None = None,
+) -> bool:
     """Whether a key a chord site states (UG's "tonality") agrees with the chords.
 
     The site's key is typed in by whoever posted the sheet. On UG's "Atur
@@ -157,7 +159,37 @@ def stated_key_is_plausible(chords: list[Chord], key_name: str) -> bool:
     except ValueError:
         return True
     scores = score_keys(chords)
-    return max(scores.values()) - scores.get((stated.root % 12, mode), 0.0) < _STATED_KEY_GAP
+    best = max(scores, key=scores.__getitem__)
+    stated_at = (stated.root % 12, mode)
+    if scores[best] - scores.get(stated_at, 0.0) >= _STATED_KEY_GAP:
+        return False
+    return not _relative_rules_instead(chords, stated_at, best, section_ends or [])
+
+
+def _relative_rules_instead(
+    chords: list[Chord], stated: tuple[int, str], best: tuple[int, str], ends: list[Chord],
+) -> bool:
+    """Whether the chords settle on the stated key's relative instead.
+
+    The relative major and minor share every note, so only where the music
+    comes to rest tells them apart. UG states E minor for Wish You Were Here,
+    but every section and the song end on G, and Hooktheory puts the verse in
+    G major (https://www.hooktheory.com/theorytab/view/pink-floyd/wish-you-were-here).
+    The relative wins only when it already scores higher, the last chord is
+    its tonic, and more sections end on its tonic than on the stated one.
+    """
+    s_pitch, s_mode = stated
+    b_pitch, b_mode = best
+    if s_mode == b_mode:
+        return False
+    rel = (s_pitch + 3) % 12 if s_mode == "natural_minor" else (s_pitch + 9) % 12
+    if b_pitch != rel or not chords:
+        return False
+    if not _is_tonic(chords[-1], b_pitch, b_mode):
+        return False
+    on_best = sum(_is_tonic(c, b_pitch, b_mode) for c in ends)
+    on_stated = sum(_is_tonic(c, s_pitch, s_mode) for c in ends)
+    return on_best > on_stated and on_best * 2 > len(ends)
 
 
 def _auto_detect_key(chords: list[Chord]) -> Key:

@@ -159,3 +159,29 @@ def test_michelle_passing_tonicizations_are_not_key_areas():
          "E7 Am D E Am C D C B7 Em G G7 C B7 Am Em Em B7 Em E C B7 E").split()
     chords = [parse_chord(x) for x in s]
     assert find_key_areas(chords, Key.from_name("E", "major")) == []
+
+
+def test_stated_relative_minor_yields_when_song_rests_on_major():
+    """UG states Em for Wish You Were Here; every section and the song end on G.
+
+    Hooktheory puts the verse in G major:
+    https://www.hooktheory.com/theorytab/view/pink-floyd/wish-you-were-here
+    """
+    from caspian.analysis.key_detector import stated_key_is_plausible
+    from caspian.parsing.chord_parser import parse_chord
+
+    intro = ["Em7", "G", "Em7", "A7sus4", "G"]
+    verse = ["C", "D/F#", "Am/E", "G", "D/F#", "C", "Am", "G"]
+    sections = [intro, verse, verse, intro, verse, intro]
+    chords = [parse_chord(c) for s in sections for c in s]
+    ends = [parse_chord(s[-1]) for s in sections]
+    assert not stated_key_is_plausible(chords, "Em", ends)
+    assert stated_key_is_plausible(chords, "G", ends)
+    # Without section ends the old check keeps the stated key.
+    assert stated_key_is_plausible(chords, "Em")
+
+    # A minor song that rests on its minor tonic keeps the stated minor key.
+    minor = [["Am", "F", "C", "G", "Am"], ["F", "G", "C", "E7", "Am"]]
+    chords = [parse_chord(c) for s in minor for c in s]
+    ends = [parse_chord(s[-1]) for s in minor]
+    assert stated_key_is_plausible(chords, "Am", ends)
