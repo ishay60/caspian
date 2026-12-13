@@ -629,7 +629,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
 
             {/* A pasted riff with no chords has no sections: just its tab below. */}
             {displaySections.length === 0 ? null : viewMode === 'play' ? (
-              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} />
+              <PlayView sections={displaySections} selected={selection} onSelect={selectChord} textScale={playText.scale} tabsBySection={tabsBySection} onEditStaff={onEditStaff} />
             ) : displaySections.map((section, i) => (
               <div key={i} data-section-index={i}>
                 <SectionView

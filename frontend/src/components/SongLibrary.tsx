@@ -63,13 +63,15 @@ function cloudToSaved(cs: CloudSong): SavedSong {
   };
 }
 
-function timeAgo(timestamp: number): string {
-  const seconds = Math.floor((Date.now() - timestamp) / 1000);
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-  return new Date(timestamp).toLocaleDateString();
+/** How long ago, in the app's language ("12m ago", "לפני 12 דק׳"). */
+export function timeAgo(timestamp: number, lang: string = 'en', now: number = Date.now()): string {
+  const seconds = Math.floor((now - timestamp) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' });
+  if (seconds < 60) return rtf.format(0, 'second');
+  if (seconds < 3600) return rtf.format(-Math.floor(seconds / 60), 'minute');
+  if (seconds < 86400) return rtf.format(-Math.floor(seconds / 3600), 'hour');
+  if (seconds < 604800) return rtf.format(-Math.floor(seconds / 86400), 'day');
+  return new Date(timestamp).toLocaleDateString(lang);
 }
 
 export function SongLibrary({
@@ -80,7 +82,7 @@ export function SongLibrary({
   currentSourceUrl,
   currentAnalysis,
 }: Props) {
-  const { t } = useSettings();
+  const { t, language } = useSettings();
   const [open, setOpen] = useState(false);
   const [songs, setSongs] = useState<SavedSong[]>([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -411,7 +413,7 @@ export function SongLibrary({
                             {song.keyMode === 'natural_minor' ? 'm' : ''}
                           </span>
                         )}
-                        <span>{timeAgo(song.savedAt)}</span>
+                        <span>{timeAgo(song.savedAt, language)}</span>
                       </div>
                       {/* Chord & feature tags */}
                       {song.analysisMetadata && (
@@ -456,8 +458,8 @@ export function SongLibrary({
                       }}
                       title={
                         confirmDeleteId === song.id
-                          ? 'Click again to confirm'
-                          : 'Delete song'
+                          ? t.libDeleteConfirm
+                          : t.libDelete
                       }
                     >
                       {confirmDeleteId === song.id ? (
