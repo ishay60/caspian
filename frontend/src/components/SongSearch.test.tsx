@@ -183,3 +183,16 @@ test('a search with no tab anywhere says so', async () => {
   await debounce();
   expect(screen.getByTestId('no-tab-note').textContent).toMatch(/no tab page/i);
 });
+
+// Live (2026-12-13): "בהעדר זמיר" on Tab4u has only its words and opened as an
+// empty song page. The list now says so before it is opened.
+test('a song the site has no chords for is marked in the list', async () => {
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) => Promise.resolve(answer(source === 'tab4u'
+    ? [{ ...song('בהעדר זמיר', 'tab4u'), kind: 'lyrics' } as never, song('יום שישי', 'tab4u')]
+    : [])));
+  render(<SongSearch />);
+  typeQuery('הדורבנים');
+  await debounce();
+  expect(screen.getAllByTestId('no-chords')).toHaveLength(1);
+  expect(screen.getByText('בהעדר זמיר').closest('.search-result-item')?.textContent).toMatch(/no chords/i);
+});

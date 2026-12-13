@@ -172,3 +172,42 @@ def test_tablature_rows_stay_with_their_section():
     verse = sheet.sections[1]
     assert verse.name == "בית" and not verse.tabs
     assert any("G" in line for line in verse.lines)
+
+
+# Live bug (2026-12-13): "בהעדר זמיר" (הדורבנים) opened as an empty song page.
+# Tab4u has only the words of that song: its search row says "ללא אקורדים" and
+# the song page holds plain lines with <br>, no chord tables. Markup copied from
+# the live pages, with made-up words.
+NO_CHORDS_SEARCH = """<html><body>
+<div class="recUpUnit ruSongUnit"><a class="ruSongLink songLinkT" href="tabs/songs/1_a_-_b.html">
+<span class="ruArtPhoto relZ"></span><div class="artAndSI19">
+<div class="sNameI19">שיר בלי אקורדים /</div><div class="aNameI19">להקה</div>
+<span class="noChordsWarn">ללא אקורדים</span></div></a></div>
+<div class="recUpUnit ruSongUnit"><a class="ruSongLink songLinkT" href="tabs/songs/2_a_-_c.html">
+<span class="ruArtPhoto relZ"></span><div class="artAndSI19">
+<div class="sNameI19">שיר עם אקורדים /</div><div class="aNameI19">להקה</div></div></a></div>
+</body></html>"""
+
+LYRICS_ONLY_PAGE = """<html><body>
+<h1>אקורדים לשיר שיר בלי אקורדים של <a class="artistTitle">להקה</a></h1>
+<div align="right" id="songContentTPL">
+  שורה ראשונה של מילים<br/>
+  שורה שנייה של מילים<br/>
+  <br/>
+  בית שני בלי אקורדים<br/>
+</div></body></html>"""
+
+
+def test_search_marks_a_song_tab4u_has_no_chords_for():
+    results = parse_search_results(NO_CHORDS_SEARCH, "https://www.tab4u.com/resultsSimple?tab=songs")
+    assert [(r.title, r.kind) for r in results] == [
+        ("שיר בלי אקורדים", "lyrics"),
+        ("שיר עם אקורדים", "chords"),
+    ]
+
+
+def test_a_lyrics_only_page_has_no_chords_to_analyze():
+    sheet = parse_song_page(LYRICS_ONLY_PAGE, BASE + "1_a_-_b.html")
+    assert sheet.title == "שיר בלי אקורדים"
+    song = convert_raw_to_song_input(sheet)
+    assert not any(s.chords for s in song.sections)

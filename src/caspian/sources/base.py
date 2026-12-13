@@ -23,7 +23,8 @@ class SearchResult(BaseModel):
         version: The site's version number for this song (UG's "ver 7"), 0 if none
         versions: The other versions of the same song on the same source, best
             first, so the user can pick one the ranking didn't
-        kind: "chords" for a chord sheet, "tab" for a tablature page (UG "Tab")
+        kind: "chords" for a chord sheet, "tab" for a tablature page (UG "Tab"),
+            "lyrics" for a page with the words only (Tab4u "ללא אקורדים")
         part: For a tab, the part of the song it covers ("solo", "intro"), "" for all
         tabs: The song's tablature pages on the same source, best first
     """
@@ -167,7 +168,8 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
             return 2
         return 1 if all(w in title + _words(r.artist) for w in q) else 0
 
-    ranked = sorted(results, key=lambda r: (match(r), r.quality_score()), reverse=True)
+    # A lyrics-only page has nothing to analyze: it goes after the matches that have chords.
+    ranked = sorted(results, key=lambda r: (match(r), r.kind != "lyrics", r.quality_score()), reverse=True)
     songs: dict[tuple, list[SearchResult]] = {}
     for r in ranked:
         key = (r.source, tuple(_words(r.title)), tuple(_words(r.artist)))
