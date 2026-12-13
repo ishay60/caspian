@@ -368,7 +368,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
               <dd className="display text-[1.75rem] sm:text-[2.75rem] m-0 whitespace-nowrap">
                 {currentKey ? `${currentKey.root_name} ${modeLabel}` : 'Unknown'}
               </dd>
-              {currentKey && (result.capo ?? 0) > 0 && (
+              {currentKey && transposeSemitones === 0 && (result.capo ?? 0) > 0 && (
                 <dd className="m-0 mt-1 text-sm sm:text-base text-end" style={{ color: 'var(--color-on-cover-muted)' }}>
                   {t.soundsIn
                     .replace('{capo}', String(result.capo))
