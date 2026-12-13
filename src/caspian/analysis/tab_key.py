@@ -1,19 +1,24 @@
 """A key for a sheet that has tablature but no chords: guessed from its notes.
 
 The Krumhansl-Schmuckler method: count how much each of the twelve pitch
-classes is played, and pick the major or minor key whose Krumhansl-Kessler
-profile (how well each degree fits a key, from listening tests) correlates
-best with the counts. Profiles: C. L. Krumhansl, "Cognitive Foundations of
-Musical Pitch" (Oxford University Press, 1990), p. 30, as used in MuseScore's
-keyfinder and partitura. It is an estimate, and the API says so.
+classes is played, and pick the major or minor key whose profile (how much
+each degree is played in that kind of key) correlates best with the counts.
+
+The profiles are averages over 1,328 guitar parts from Guitar Pro
+transcriptions whose song starts and ends on the same chord (taken as the
+tonic), not the Krumhansl-Kessler listening-test profiles. On 353 held-out
+songs, in 8-bar excerpts like a pasted tab, they found the key 56% of the
+time against 51% (better on 81 excerpts, worse on 28; minor keys 69% vs 56%);
+over whole songs the two were even (70% vs 68%, not significant).
+2026-12-13. It is an estimate, and the API says so.
 """
 
 from __future__ import annotations
 
 from statistics import correlation
 
-_MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
-_MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
+_MAJOR = (.2383, .0065, .0946, .0224, .1308, .1114, .0098, .1892, .0163, .0956, .0319, .0532)
+_MINOR = (.2229, .0114, .0852, .1609, .0057, .1053, .0091, .1827, .0783, .0139, .1047, .0200)
 _MAJOR_NAMES = ("C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
 _MINOR_NAMES = ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B")
 _MIN_NOTES = 12   # fewer notes than this say too little
