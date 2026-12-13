@@ -95,6 +95,17 @@ input {
   caret-color: var(--color-text);
 }
 
+/* iPhone Safari zooms the page in when a text field under 16px gets focus,
+   and stays zoomed: fixed panels then run off the screen's edge.
+   16px on touch screens keeps it from zooming. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
 a {
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;

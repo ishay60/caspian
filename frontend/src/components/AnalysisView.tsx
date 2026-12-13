@@ -10,8 +10,9 @@ import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName } from '../lib/transpose';
-import { X, Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
+import { Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
+import { BottomSheet } from './BottomSheet';
 import { TabNotes } from './TabNotes';
 import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
@@ -218,6 +219,8 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     setSelection({ s, c });
     setSheetOpen(false);
   }
+
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
 
   function jumpTo(i: number) {
     document.getElementById(sectionAnchor(i))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -547,23 +550,9 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
 
       {/* Inspector as a bottom sheet (narrow screens) */}
       {!isWide && sheetOpen && selectedChord && (
-        <div
-          role="dialog"
-          aria-modal="false"
-          aria-label={selectedChord.symbol}
-          className="pop sheet-in fixed inset-x-2 bottom-2 z-50 max-h-[72vh] overflow-y-auto p-5"
-        >
-          <button
-            type="button"
-            className="ui-btn ui-btn-quiet ui-btn-square absolute top-3"
-            style={{ insetInlineEnd: '0.75rem' }}
-            onClick={() => setSheetOpen(false)}
-            aria-label={t.close}
-          >
-            <X size={18} aria-hidden />
-          </button>
+        <BottomSheet label={selectedChord.symbol} closeLabel={t.close} onClose={closeSheet}>
           {inspector}
-        </div>
+        </BottomSheet>
       )}
     </div>
   );
