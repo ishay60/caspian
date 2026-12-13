@@ -99,3 +99,37 @@ def _spell_scale(root_name: str, scale_pitches: tuple[int, ...]) -> list[str] | 
             return None
         names.append(letter + accidental)
     return names
+
+
+_LETTERS = "CDEFGAB"
+_NATURAL = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+# Letter steps above a chord root for each interval: b2 2 b3 3 4 b5 5 b6 6 b7 7.
+_LETTER_STEP = {0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 5, 9: 5, 10: 6, 11: 6}
+
+
+def note_name_in_chord(pitch: int, root_name: str, bass_name: str = "", augmented: bool = False) -> str:
+    """Spell a chord's note from its root, the way the chord symbol spells it.
+
+    C7's seventh is Bb, not A#; Am/G#'s bass is G#, as written. A line moving
+    through chords (C - Cmaj7 - C7: C-B-Bb) is then spelled the way each chord
+    on the sheet spells it. A note the root can't spell with one sharp or flat
+    falls back to plain sharp/flat spelling by the root's own accidental.
+    """
+    pitch %= 12
+    if bass_name and NOTE_TO_PITCH.get(bass_name) == pitch:
+        return bass_name
+    try:
+        root_letter, root = root_name[0], NOTE_TO_PITCH[root_name]
+    except (IndexError, KeyError):
+        return note_name(pitch)
+    interval = (pitch - root) % 12
+    step = 4 if (augmented and interval == 8) else _LETTER_STEP[interval]
+    letter = _LETTERS[(_LETTERS.index(root_letter) + step) % 7]
+    diff = (pitch - _NATURAL[letter]) % 12
+    if diff == 0:
+        return letter
+    if diff == 1:
+        return letter + "#"
+    if diff == 11:
+        return letter + "b"
+    return note_name(pitch, prefer_sharp="b" not in root_name)
