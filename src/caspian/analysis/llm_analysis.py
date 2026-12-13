@@ -52,6 +52,8 @@ cadence only at the end of a section.
 - "chromatic mediant of X" names the chord it relates to: always name both chords, \
 e.g. "E7 to G". Use the term only where the data marks it.
 - "chromatic_bass_runs" are lines in the bass; "pedal" is a held bass note under changing chords.
+Call a chord borrowed only where the data says so; a chord of the key (iv in a minor \
+key, Gm in D minor) is not borrowed.
 Explain why each device matters to the listener, in plain words. Never invent a device \
 the data doesn't show; the data has chords only, so say nothing specific about melody, \
 voicings or instrumentation. Spell chords exactly as the data does. Never mention the data \
@@ -461,6 +463,8 @@ _HEBREW_FIXES = [
     (re.compile(r"קדנצאות"), lambda m: "קדנצות"),
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)קידמה(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "התקדמות"),  # feminine, like קידמה
     (re.compile(r"מלטולי"), lambda m: "מלנכולי"),
+    # "IV משאול מהדורי": the word is שאול (borrowed); משאול isn't Hebrew.
+    (re.compile(r"(?<![\u05d0-\u05ea])משאול(ים|ות|ה)?(?![\u05d0-\u05ea])"), lambda m: "שאול" + (m.group(1) or "")),
 ]
 
 

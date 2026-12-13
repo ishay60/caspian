@@ -104,11 +104,32 @@ def find_key_areas(chords: list[Chord], home: Key) -> list[KeyArea]:
             continue  # the same chord again
         starts[i] = (i, "none")
 
+    keys: dict[int, Key] = {t: _key_of(chords[t]) for t in starts}
+    # A ii–V into one of the section's keys that goes somewhere else (Giant
+    # Steps' C#m7 F#7 at the end of a chorus, then D7 at the top of the next)
+    # still points at that key: it is the turnaround to it, not a move in the
+    # key before. Its key area is the ii–V, with no arrival.
+    covered = {i for tgt, (begin, _) in arrivals.items() for i in range(begin, tgt + 1)}
+    major_targets = {chords[i].root: _key_of(chords[i]) for i in arrivals}
+    for i in range(n - 2):
+        two, five = chords[i], chords[i + 1]
+        if i in covered or i + 1 in covered or five.quality != ChordQuality.DOMINANT7:
+            continue
+        if not _is_two_of(two, five):
+            continue
+        target = (five.root + 5) % 12
+        if target not in major_targets or (i + 2) in arrivals:
+            continue
+        starts[-(i + 1)] = (i, "ii–V")   # negative: no arrival chord
+        keys[-(i + 1)] = major_targets[target]
+
     areas: list[KeyArea] = []
     order = sorted(starts.items(), key=lambda kv: kv[1][0])
     for idx, (target, (begin, approach)) in enumerate(order):
         nxt = order[idx + 1][1][0] if idx + 1 < len(order) else n
-        key = _key_of(chords[target])
+        key = keys[target]
+        if target < 0:
+            target = None
         if areas and areas[-1].key.root == key.root and areas[-1].key.mode == key.mode:
             areas[-1].end = nxt - 1
             continue

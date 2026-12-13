@@ -250,10 +250,14 @@ def test_tidy_hebrew_fixes_the_models_slips():
     assert tidy_hebrew("הקדנצאות האותנטיות") == "הקדנצות האותנטיות"
     assert tidy_hebrew("הקידמה עוברת מ-Dm") == "ההתקדמות עוברת מ-Dm"
     assert tidy_hebrew("האפקט המלטולי") == "האפקט המלנכולי"
+    # Live, 13 Dec 17:05 UTC: "אקורד G (IV משאול)", "משאולים מהמודוס הדורי".
+    assert tidy_hebrew("אקורד G (IV משאול)") == "אקורד G (IV שאול)"
+    assert tidy_hebrew("G ו‑Gm משאולים מהמודוס") == "G ו‑Gm שאולים מהמודוס"
     # Chord symbols are left alone.
     assert tidy_hebrew("Dm – Gm – A4") == "Dm – Gm – A4"
 
 
 def test_prompt_gives_the_hebrew_terms():
+    assert "Gm in D minor) is not borrowed" in SYSTEM_PROMPT
     for term in ("מהלך אקורדים", "סולם מקביל", "אקורד ציר", "דורי", "קדנצות"):
         assert term in SYSTEM_PROMPT
