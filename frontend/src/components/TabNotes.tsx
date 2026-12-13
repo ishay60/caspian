@@ -26,7 +26,7 @@ export function TabNotes({ tabs, chordsFromTab, inline = false }: {
       <div className="flex items-center gap-3">
         {!inline && <h2 className="text-base font-semibold">{t.tabNotes}</h2>}
         <button
-          type="button" className="text-xs underline" onClick={() => setPlayer(p => !p)}
+          type="button" className="text-xs underline min-h-8 px-1 -mx-1" onClick={() => setPlayer(p => !p)}
           data-testid="tab-player-toggle"
         >{player ? t.tabShowText : t.tabShowPlayer}</button>
       </div>

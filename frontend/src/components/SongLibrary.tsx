@@ -236,6 +236,7 @@ export function SongLibrary({
         onClick={() => setOpen(!open)}
         className="ui-btn ui-btn-quiet"
         aria-expanded={open}
+        aria-label={t.library}
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 19V5a2 2 0 012-2h10a2 2 0 012 2v14l-7-3.5L5 19z" />
@@ -246,8 +247,9 @@ export function SongLibrary({
       {/* Dropdown panel */}
       {open && (
         <div
-          className="pop absolute top-full mt-2 w-[min(24rem,calc(100vw-2rem))] z-50 overflow-hidden"
-          style={{ insetInlineEnd: 0 }}
+          // On a phone the panel spans the screen: hung from its button (mid-header)
+          // it ran off the left edge in English and the right edge in Hebrew.
+          className="pop fixed inset-x-2 top-14 sm:absolute sm:inset-x-auto sm:end-0 sm:top-full mt-2 sm:w-[min(24rem,calc(100vw-2rem))] z-50 overflow-hidden"
         >
           {/* Panel header */}
           <div
@@ -318,7 +320,7 @@ export function SongLibrary({
                       key={key}
                       type="button"
                       onClick={() => toggleFilter(key)}
-                      className="text-xs px-2 py-0.5 rounded-full border cursor-pointer transition-all"
+                      className="text-xs px-2.5 py-1.5 rounded-full border cursor-pointer transition-all"
                       style={{
                         borderColor: active ? `var(${colorVar})` : 'var(--color-border)',
                         backgroundColor: active
