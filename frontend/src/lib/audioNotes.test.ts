@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { cleanNotes, notesToTab, placeChord, type HeardNote } from './audioNotes';
+
+const n = (t: number, p: number, a = 0.6, d = 0.4): HeardNote => ({ startTimeSeconds: t, durationSeconds: d, pitchMidi: p, amplitude: a });
+
+describe('cleanNotes', () => {
+  it('drops a quieter overtone an octave + fifth above a sounding note', () => {
+    const out = cleanNotes([n(0, 48), n(0, 52), n(0, 55), n(0, 60), n(0.02, 79, 0.3)]);
+    expect(out.map(x => x.pitchMidi).sort()).toEqual([48, 52, 55, 60]);
+  });
+  it('keeps a real higher note that is louder, and drops very quiet notes', () => {
+    expect(cleanNotes([n(0, 60, 0.3), n(0, 72, 0.8)]).map(x => x.pitchMidi)).toEqual([72, 60]);
+    expect(cleanNotes([n(0, 60, 0.05)])).toEqual([]);
+  });
+});
+
+describe('placeChord', () => {
+  it('puts each pitch on its own string', () => {
+    const m = placeChord([48, 52, 55, 60]); // C E G C, an open C shape: A3 D2 G0 B1
+    expect([...m.entries()].sort()).toEqual([[1, 1], [2, 0], [3, 2], [4, 3]]);
+  });
+});
+
+describe('notesToTab', () => {
+  it('writes a six-string staff with frets on the time grid', () => {
+    const tab = notesToTab([n(0, 64), n(0.5, 65), n(1, 67)]);
+    const lines = tab.split('\n');
+    expect(lines).toHaveLength(6);
+    expect(lines[0].startsWith('e|-0--')).toBe(true);
+    expect(lines.every(l => l.endsWith('|'))).toBe(true);
+    expect(new Set(lines.map(l => l.length)).size).toBe(1);
+    expect(lines[0]).toContain('1--');
+    expect(lines[0]).toContain('3--');
+  });
+  it('is empty with no notes', () => {
+    expect(notesToTab([])).toBe('');
+  });
+});

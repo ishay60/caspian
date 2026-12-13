@@ -112,7 +112,7 @@ export function InputForm({ onAnalyze, loading, text, onTextChange: setText, ext
             {t.inputHelp}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 min-w-0">
           {extraActions}
         </div>
       </div>
