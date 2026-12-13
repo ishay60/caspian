@@ -278,6 +278,32 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
     document.getElementById(sectionAnchor(i))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // Show a place from the teacher notes: select the chord, then scroll once the
+  // page has drawn the selection. Scrolling in the same tap as the selection was
+  // cut short in Play view on the live site (stopped at 428 px of 3235, 13 Dec
+  // 2026); if the smooth scroll is cut short again, finish it at once.
+  const pendingJump = useRef<number | null>(null);
+  function showPlace(s: number, c: number) {
+    if (selection?.s === s && selection.c === c) { jumpTo(s); return; }
+    pendingJump.current = s;
+    selectChord(s, c);
+  }
+  useEffect(() => {
+    const s = pendingJump.current;
+    if (s === null) return;
+    pendingJump.current = null;
+    const el = () => document.getElementById(sectionAnchor(s));
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      el()?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      settle = setTimeout(() => {
+        const top = el()?.getBoundingClientRect().top;
+        if (top !== undefined && (top < 0 || top > window.innerHeight / 2)) el()?.scrollIntoView({ block: 'start' });
+      }, 1000);
+    });
+    return () => { cancelAnimationFrame(frame); if (settle) clearTimeout(settle); };
+  }, [selection]);
+
   function handleSectionUpdate(index: number, updated: Section) {
     setSections(prev => {
       const next = [...prev];
@@ -564,7 +590,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
         {!tabOnly && (
           <TeacherNotes
             sections={displaySections} songKey={currentKey} modalColor={result.modal_color}
-            onShow={(sIdx, c) => { jumpTo(sIdx); selectChord(sIdx, c); }}
+            onShow={showPlace}
           />
         )}
 
