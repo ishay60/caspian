@@ -364,6 +364,9 @@ class UltimateGuitarSource(ChordSheetSource):
         errors = [p for p in pages if isinstance(p, BaseException)]
         if len(errors) == len(pages):
             raise errors[0]
+        # Some kinds failed: the results are incomplete and must not be kept as
+        # the answer (search_songs doesn't cache them).
+        self.partial = bool(errors)
         found = [r for p in pages if not isinstance(p, BaseException) for r in p]
         return list({r.url: r for r in reversed(found)}.values())[::-1]
 

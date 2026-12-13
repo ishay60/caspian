@@ -115,6 +115,8 @@ export interface SearchSongsResponse {
   source: string;
   results: SearchResult[];
   total: number;
+  /** Sites that didn't answer this search (the results come from the cache and the other site). */
+  unavailable?: string[];
 }
 
 export async function searchSongs(
