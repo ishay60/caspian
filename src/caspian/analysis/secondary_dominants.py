@@ -48,7 +48,14 @@ def detect_secondary_dominant(
         return None
     if chord.quality == ChordQuality.MAJOR and (next_chord is None or next_chord.root != target_root):
         return None
-    if is_dorian_four(chord, key) and (next_chord is None or next_chord.root != target_root):
+    if is_dorian_four(chord, key) and (
+        chord.quality == ChordQuality.MAJOR
+        or next_chord is None or next_chord.root != target_root
+    ):
+        # A major IV triad in a minor key is Dorian colour even when it goes on
+        # (https://en.wikipedia.org/wiki/Dorian_mode lists "Riders on the Storm" as E Dorian)
+        # to bVII (Em A D C in "Riders on the Storm", E Dorian): only the IV7
+        # that resolves is heard as V7/bVII.
         return None
 
     # A diminished triad can't be a key, so it isn't tonicized: no V/vii° in

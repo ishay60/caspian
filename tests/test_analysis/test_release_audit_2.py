@@ -71,3 +71,9 @@ def test_no_secondary_dominant_of_a_diminished_degree():
     # V/ii in minor (ii is diminished) is not used either: F#7 -> Bdim in A minor.
     chords = _section("Am F#7 Bdim E7 Am", "A", "natural_minor")
     assert _chord(chords, "F#7").secondary_dominant is None
+
+
+def test_dorian_four_triad_going_to_seven_is_not_v_of_seven():
+    # Riders on the Storm (E Dorian): Em A Em A D C Em.
+    chords = _section("Em A Em A Am C D Em A Em A D C Em", "E", "natural_minor")
+    assert all(c.secondary_dominant is None for c in chords if c.chord.symbol == "A")
