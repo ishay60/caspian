@@ -360,6 +360,9 @@ class SearchSongsResponse(BaseModel):
     total: int
     # Hebrew spellings also searched for a query typed in English letters.
     searched_as: list[str] = []
+    # Sites that failed to answer (or are resting after failing): the results
+    # come from the other site and from earlier searches kept in the cache.
+    unavailable: list[str] = []
 
 
 class FetchSheetResponse(BaseModel):
@@ -1069,6 +1072,17 @@ async def uberchord_proxy(chord_name: str):
 LATIN_TAB4U_TIMEOUT = 4.0
 # Results read from one Tab4u search page (it is one request either way).
 TAB4U_RESULTS = 50
+# After a site fails a search, it is left alone this long (seconds); searches
+# meanwhile use the cache and the other site. Live, 13 Dec 2026 ~23:35-23:46 UTC:
+# every new Ultimate Guitar search from the server came back empty for about
+# ten minutes after heavy test runs, and each search still sent up to a dozen
+# requests to UG (title guesses, Hebrew spellings), which can only prolong a block.
+SITE_REST_SECONDS = 60.0
+_site_resting_until: dict[str, float] = {}
+
+
+def site_is_resting(site: str) -> bool:
+    return time.monotonic() < _site_resting_until.get(site, 0.0)
 
 
 @app.get("/api/search-songs", response_model=SearchSongsResponse)
@@ -1087,11 +1101,18 @@ async def search_songs(
     def note(name: str, started: float) -> None:
         waited[name] = max(waited.get(name, 0.0), time.monotonic() - started)
 
+    unavailable: set[str] = set()
+
     async def from_site(site: str, make, text: str, n: int,
                         timeout: float | None = None) -> list[SearchResult]:
         kept = search_cache.get(site, f"{n}:{text}")
-        if kept is not None:
+        # An empty answer is asked again: one kept while a site was failing
+        # would hide its songs for the cache's whole lifetime.
+        if kept:
             return [SearchResult(**r) for r in kept]
+        if site_is_resting(site):
+            unavailable.add(site)
+            return []
         src = make()
         started = time.monotonic()
         try:
@@ -1101,12 +1122,17 @@ async def search_songs(
             logger.warning(f"{site} search gave up after {timeout}s: {text!r}")
             return []
         except Exception as e:
-            logger.warning(f"{site} search failed: {e}")
+            logger.warning(f"{site} search failed, resting it {SITE_REST_SECONDS:.0f}s: {e}")
+            _site_resting_until[site] = time.monotonic() + SITE_REST_SECONDS
+            unavailable.add(site)
             return []
         finally:
             note(site, started)
             await src.client.aclose()
-        search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
+        if getattr(src, "partial", False):
+            unavailable.add(site)
+        elif found:
+            search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
         return found
 
     # A query typed in English letters is mostly answered by UG; Tab4u is asked
@@ -1213,6 +1239,7 @@ async def search_songs(
             results=results,
             total=len(results),
             searched_as=searched_as,
+            unavailable=sorted(unavailable),
         )
     except Exception as e:
         logger.error(f"Search failed: {e}")

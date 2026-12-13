@@ -41,7 +41,9 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
     setBySource(Object.fromEntries(sources.map(s => [s, null])));
     for (const s of sources) {
       searchSongs(text, s).then(
-        r => r.results,
+        // A site that didn't answer is said so, not shown as "no results"
+        // (live 13 Dec 2026: UG blocked the server for ~10 minutes).
+        r => (r.unavailable?.includes(s) && r.results.length === 0 ? 'failed' as const : r.results),
         () => 'failed' as const,
       ).then(answer => {
         if (searchId !== latestSearchRef.current) return; // a newer search owns the results
@@ -234,7 +236,8 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
         </div>
       )}
 
-      {finished && results.length === 0 && failed.length < sources.length && (
+      {/* With a site that didn't answer, its note says it all: "no results" would read as "no such song". */}
+      {finished && results.length === 0 && failed.length === 0 && (
         <div className="no-results">
           <p>{t.ssNoResults.replace('{q}', query)}</p>
           <p className="no-results-hint">{t.ssTryDifferent}</p>
