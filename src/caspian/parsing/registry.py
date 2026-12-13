@@ -99,6 +99,7 @@ class FormatDetector:
     def _is_tab4u_html(text: str) -> bool:
         """Check if text is Tab4u HTML paste."""
         tab4u_indicators = [
+            'id="songContentTPL"',
             'class="song_words"',
             'tab4u.com',
             'class="chords"',
@@ -195,7 +196,18 @@ class FormatDetector:
                 bar_line_count += 1
 
         # At least 2 lines with bar notation suggests this format
-        return bar_line_count >= 2
+        if bar_line_count >= 2:
+            return True
+
+        # A paste that is only a bar line ("| C | A7 | Dm | G7 |"), maybe with
+        # section names, is a bar chart too. Mixed with other text it is not.
+        from caspian.parsing.bar_notation_parser import BarNotationParser
+        parser = BarNotationParser()
+        content = [ln.strip() for ln in lines if ln.strip()]
+        bar_lines = [ln for ln in content if parser.is_pure_bar_line(ln)]
+        others = [ln for ln in content if ln not in bar_lines
+                  and not parser.SECTION_HEADER_PATTERN.match(ln)]
+        return bool(bar_lines) and not others
 
     @staticmethod
     def _looks_like_chord_sheet(text: str) -> bool:
@@ -278,7 +290,27 @@ class ParserRegistry:
             raise ValueError(f"No parser registered for format: {format_type}")
 
         parser = self._parsers[format_type]
-        return parser.parse(text)
+        try:
+            song = parser.parse(text)
+        except ValueError:
+            song = None
+        if song is not None and any(s.chords or s.bars for s in song.sections):
+            return song
+        # Nothing found, but the paste has bar lines mixed with other text
+        # ("| Am | F | C | G |" under a title): read just the bar lines.
+        bar_parser = self._parsers.get(InputFormat.BAR_NOTATION)
+        if format_type != InputFormat.BAR_NOTATION and bar_parser is not None:
+            from caspian.parsing.bar_notation_parser import BarNotationParser
+            if any(BarNotationParser().is_pure_bar_line(ln) for ln in text.split("\n")):
+                try:
+                    bars = bar_parser.parse(text)
+                    if any(s.bars for s in bars.sections):
+                        return bars
+                except ValueError:
+                    pass
+        if song is None:
+            return parser.parse(text)  # raise the original error
+        return song
 
     def get_parser(self, format_type: InputFormat) -> ChordSheetParser | None:
         """Get registered parser for a specific format.
@@ -378,7 +410,15 @@ class Tab4uHTMLParser:
             normalize_website_paste,
         )
 
-        # Extract text from HTML, then normalize
+        # Today's Tab4u song page (view source / saved page): read it with the
+        # same reader as a searched Tab4u song, so both open the same.
+        if "songContentTPL" in text:
+            from caspian.sources.converter import convert_raw_to_song_input
+            from caspian.sources.tab4u import parse_song_page
+
+            return convert_raw_to_song_input(parse_song_page(text, "https://www.tab4u.com/"))
+
+        # Old site markup (song_words / pre.chords): extract text, then normalize
         extracted = parse_tab4u_html(text)
         normalized = normalize_website_paste(extracted)
         return parse_format_a(normalized)

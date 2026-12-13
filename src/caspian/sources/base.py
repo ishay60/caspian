@@ -8,6 +8,8 @@ from abc import ABC, abstractmethod
 
 from pydantic import BaseModel, Field
 
+from .transliterate import HEBREW, is_latin_query, sounds_like
+
 
 class SearchResult(BaseModel):
     """A chord sheet search result from any source.
@@ -41,6 +43,7 @@ class SearchResult(BaseModel):
     kind: str = "chords"
     part: str = ""
     tabs: list["SearchResult"] = Field(default_factory=list)
+    match: int = 0  # set by rank_results: 2 the title, 1 every word, 0 a loose match
 
     def quality_score(self) -> float:
         """Calculate a quality score for this result.
@@ -145,6 +148,22 @@ def song_query(query: str) -> str:
     return " ".join(kept) if kept else query
 
 
+def match_score(query: str, r: "SearchResult") -> int:
+    """2: the title is the query; 1: every query word is in the title or artist; 0: neither.
+
+    A query in Latin letters is also compared by sound with Hebrew titles,
+    so "ein li eretz acheret" finds אין לי ארץ אחרת.
+    """
+    q = _words(song_query(query))
+    title = _words(r.title)
+    if title == q:
+        return 2
+    plain = 1 if all(w in title + _words(r.artist) for w in q) else 0
+    if not plain and is_latin_query(query) and HEBREW.search(r.title + r.artist):
+        return sounds_like(" ".join(q), r.title, r.artist)
+    return plain
+
+
 def rank_results(query: str, results: list["SearchResult"], limit: int) -> list["SearchResult"]:
     """Order search results by how well they match the query, then by rating.
 
@@ -163,10 +182,7 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
     wants_tab = bool(asked - {"chords", "chord"})
 
     def match(r: "SearchResult") -> int:
-        title = _words(r.title)
-        if title == q:
-            return 2
-        return 1 if all(w in title + _words(r.artist) for w in q) else 0
+        return match_score(query, r)
 
     # A lyrics-only page has nothing to analyze: it goes after the matches that have chords.
     ranked = sorted(results, key=lambda r: (match(r), r.kind != "lyrics", r.quality_score()), reverse=True)
@@ -185,6 +201,7 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
         else:
             best = tabs[0]
             best.tabs = tabs[1:]
+        best.match = match(best)
         out.append(best)
     if wants_tab:
         # Stable: keeps the order above within each group.

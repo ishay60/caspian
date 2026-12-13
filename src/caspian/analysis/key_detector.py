@@ -81,8 +81,6 @@ def _fits(chord: Chord, key: Key) -> bool:
     return triad <= set(key.scale_pitches)
 
 
-fits_key = _fits
-
 
 def _is_tonic(chord: Chord, pitch: int, mode: str) -> bool:
     qualities = _MINOR_QUALITIES if mode == "natural_minor" else _MAJOR_TONIC_QUALITIES

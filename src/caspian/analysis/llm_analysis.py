@@ -65,19 +65,34 @@ and songwriter style.
 Respond in the same language as the song title and artist name. \
 For Israeli songs, respond in Hebrew.
 
-When writing in Hebrew, write plain, natural Hebrew a musician would use. Use only real \
-Hebrew words; never invent or transliterate a term. Use these (from Hebrew Wikipedia): \
-אקורד, בס, סולם, טוניקה, דומיננטה, סובדומיננטה, דומיננטה שניונית, מודולציה, \
-קדנצה אותנטית for V–I, קדנצה פלגאלית for IV–I, חצי קדנצה for a section ending on V, \
+When writing in Hebrew, write the way an Israeli music teacher explains a song to a student: \
+short, plain sentences in everyday Hebrew, correct grammar (gender and number agree: \
+"הפופ הישראלי", "הקדנצות"). Use only real Hebrew words; never invent a word, never \
+translate an English term word by word, and never transliterate one. If you are not sure \
+of a word, say the idea in simpler words. Terms (from Hebrew Wikipedia):
+- אקורד, בס, סולם (a key is always "סולם", never "מפתח" or "טון"), טוניקה, דומיננטה, \
+סובדומיננטה, דומיננטה שניונית, מודולציה, מתח, פתרון, צבע.
+- A progression is "מהלך אקורדים" (or "המהלך"); never "קידמה".
+- Keys: copy the key names exactly as the data writes them (רה מינור, סי במול מז'ור). \
+Never write "מינור טבעי של D" or "D מינור".
+- Modes: יוני, דורי, פריגי, לידי, מיקסולידי, אאולי (e.g. "אקורד שאול מהמודוס הדורי"). \
+Never write a mode's English name.
+- "סולם מקביל" means only the relative key (רה מינור and פה מז'ור). For the same tonic \
+in major and minor (רה מינור to רה מז'ור), say "אותה טוניקה במז'ור".
+- קדנצה אותנטית for V–I, קדנצה פלגאלית for IV–I, חצי קדנצה for a section ending on V, \
 קדנצה מדומה for a deceptive cadence (and "מהלך מדומה" when it is not at the end). \
-"נקודת עוגב" means only a held bass note (pedal); never use it for anything else. \
-Say these in plain words instead of a term: a pivot chord is "אקורד המשותף לשני הסולמות"; \
-a borrowed chord is "אקורד שאול מהסולם המינורי" (or from the mode the data names); \
-a chromatic mediant is "אקורד ששורשו במרחק טרצה ויש לו צליל משותף אחד בלבד עם X"; \
-a line cliché is "קו כרומטי בתוך האקורדים מעל צליל קבוע". Count intervals carefully: \
-E to G is a minor third (טרצה קטנה), G to B a major third (טרצה גדולה). Keep chord \
-symbols and roman numerals in Latin letters, and write no other English or Latin words: \
-not "line cliché", "chromatic", "mediant", "pivot", "inversion" or any other.
+Plural: קדנצות.
+- "נקודת עוגב" means only a held bass note (pedal); never use it for anything else.
+- A pivot chord is "אקורד ציר", or in plain words "אקורד המשותף לשני הסולמות"; a borrowed \
+chord is "אקורד שאול מהסולם המינורי" (or from the mode the data names); a chromatic mediant \
+is "אקורד ששורשו במרחק טרצה ויש לו צליל משותף אחד בלבד עם X"; a line cliché is \
+"קו כרומטי בתוך האקורדים מעל צליל קבוע".
+- Feelings: מלנכולי, עצוב, מואר, מתוח, רגוע, מרגש. Don't pile up images; one clear \
+sentence on how it sounds is better than three vague ones.
+Count intervals carefully: E to G is a minor third (טרצה קטנה), G to B a major third \
+(טרצה גדולה). Keep chord symbols and roman numerals in Latin letters, and write no other \
+English or Latin words: not "line cliché", "chromatic", "mediant", "pivot", "Dorian", \
+"inversion" or any other.
 
 Respond with valid JSON only (no markdown fences, no extra text) in this exact format:
 {
@@ -217,6 +232,35 @@ def _spell_run_note(
     return note
 
 
+# Hebrew names, as Hebrew Wikipedia writes them ("טוקטה ופוגה ברה מינור",
+# "סי במול מז'ור", "פה דיאז מינור"); modes from he.wikipedia.org/wiki/מודוס_(מוזיקה).
+_SOLFEGE = {"C": "דו", "D": "רה", "E": "מי", "F": "פה", "G": "סול", "A": "לה", "B": "סי"}
+_HEBREW_MODE = {
+    "major": "מז'ור", "natural_minor": "מינור", "harmonic_minor": "מינור הרמוני",
+    "melodic_minor": "מינור מלודי", "dorian": "דורי", "phrygian": "פריגי",
+    "phrygian_dominant": "פריגי עם טרצה גדולה (אהבה רבה)", "mixolydian": "מיקסולידי",
+}
+# How the new key relates to the old one, in the words a Hebrew musician uses.
+# "סולם מקביל" is the relative key in Hebrew (the opposite of English "parallel"):
+# he.wikipedia.org/wiki/סולם_מקביל
+_HEBREW_RELATION = {
+    "parallel": "אותה טוניקה, מעבר בין מינור למז'ור",
+    "relative": "הסולם המקביל, עם אותם סימני היתק",
+    "dominant": "סולם הדומיננטה, קווינטה מעל",
+    "subdominant": "סולם הסובדומיננטה, קוורטה מעל",
+    "chromatic_mediant": "סולם ששורשו במרחק טרצה, מאותו סוג (מז'ור או מינור)",
+    "other": "סולם רחוק",
+}
+
+
+def _key_name(root: str | None, mode: str | None, hebrew: bool) -> str:
+    """'D natural_minor' for the model in English, 'רה מינור' in Hebrew."""
+    if not hebrew or not root or root[0] not in _SOLFEGE:
+        return f"{root or '?'} {mode or ''}".strip()
+    name = _SOLFEGE[root[0]] + {"#": " דיאז", "b": " במול"}.get(root[1:], "")
+    return f"{name} {_HEBREW_MODE.get(mode or '', mode or '')}".strip()
+
+
 def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
     """Shrink the full analysis to what the model needs to write the narrative.
 
@@ -228,11 +272,11 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
     that repeats an earlier one into a reference to it.
     """
     key = analysis_json.get("key") or {}
+    hebrew = _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}")
     out: dict[str, Any] = {
-        "key": f"{key.get('root_name', '?')} {key.get('mode', '')}".strip(),
+        "key": _key_name(key.get("root_name"), key.get("mode"), hebrew),
         "sections": [],
     }
-    hebrew = _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}")
     seen: dict[tuple[str, ...], str] = {}
     for number, section in enumerate(analysis_json.get("sections") or [], start=1):
         chords = tuple(_chord_label(c) for c in section.get("chords") or [])
@@ -249,12 +293,18 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
         entry: dict[str, Any] = {"name": name}
         skey = section.get("key") or {}
         if skey and (skey.get("root_name"), skey.get("mode")) != (key.get("root_name"), key.get("mode")):
-            entry["key"] = f"{skey.get('root_name')} {skey.get('mode')}"
+            entry["key"] = _key_name(skey.get("root_name"), skey.get("mode"), hebrew)
         kc = section.get("key_change")
         if kc:
             to = kc.get("to_key") or {}
             frm = kc.get("from_key") or {}
-            change = f"from {frm.get('root_name')} {frm.get('mode')} to {to.get('root_name')} {to.get('mode')} ({kc.get('relation')})"
+            frm_name = _key_name(frm.get("root_name"), frm.get("mode"), hebrew)
+            to_name = _key_name(to.get("root_name"), to.get("mode"), hebrew)
+            relation = kc.get("relation")
+            if hebrew:
+                change = f"מ{frm_name} ל{to_name} ({_HEBREW_RELATION.get(relation or '', relation)})"
+            else:
+                change = f"from {frm_name} to {to_name} ({relation})"
             if kc.get("pivot_symbol"):
                 change += f", pivot {kc['pivot_symbol']} = {kc.get('pivot_from_numeral')} → {kc.get('pivot_to_numeral')}"
             entry["key_change"] = change
@@ -399,6 +449,39 @@ async def _generate_free(user_prompt: str) -> str:
     raise RuntimeError("LLM API call failed: " + " | ".join(errors))
 
 
+_MODE_WORDS = {
+    "ionian": "היוני", "dorian": "הדורי", "phrygian": "הפריגי", "lydian": "הלידי",
+    "mixolydian": "המיקסולידי", "aeolian": "האאולי", "locrian": "הלוקרי",
+}
+# Words the free model kept writing on 13 Dec 2026 despite the prompt, and
+# what a Hebrew musician says instead.
+_HEBREW_FIXES = [
+    (re.compile(r"(?:ה[\-\u2011\u05be]?)?\b(" + "|".join(_MODE_WORDS) + r")\b", re.IGNORECASE),
+     lambda m: "המודוס " + _MODE_WORDS[m.group(1).lower()]),
+    (re.compile(r"קדנצאות"), lambda m: "קדנצות"),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)קידמה(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "התקדמות"),  # feminine, like קידמה
+    (re.compile(r"מלטולי"), lambda m: "מלנכולי"),
+]
+
+
+def tidy_hebrew(text: str) -> str:
+    """Fix the free model's known slips in a Hebrew write-up (English mode names, made-up words)."""
+    for pattern, repl in _HEBREW_FIXES:
+        text = pattern.sub(repl, text)
+    return text
+
+
+def _tidy(result: dict[str, Any], analysis_json: dict[str, Any]) -> dict[str, Any]:
+    if not _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}"):
+        return result
+    for section in result.get("sections") or []:
+        if isinstance(section.get("narrative"), str):
+            section["narrative"] = tidy_hebrew(section["narrative"])
+    if isinstance(result.get("overall_summary"), str):
+        result["overall_summary"] = tidy_hebrew(result["overall_summary"])
+    return result
+
+
 async def generate_llm_analysis(
     analysis_json: dict[str, Any],
     *,
@@ -420,7 +503,7 @@ async def generate_llm_analysis(
     else:
         config = None if use_free else get_llm_config()
         if config is None:
-            return _parse_response(await _generate_free(user_prompt))
+            return _tidy(_parse_response(await _generate_free(user_prompt)), analysis_json)
         provider, api_key = config
 
     try:
@@ -431,4 +514,4 @@ async def generate_llm_analysis(
     except Exception as exc:
         raise RuntimeError(f"LLM API call failed: {exc}") from exc
 
-    return _parse_response(raw)
+    return _tidy(_parse_response(raw), analysis_json)

@@ -1,0 +1,125 @@
+"""Live bug (2026-12-13): searching "ein li eretz acheret" (אין לי ארץ אחרת,
+Gali Atari) listed "Always Late" by Matan Peretz. Tab4u and UG list Israeli
+songs under Hebrew titles, so the Latin letters only matched a stray "eretz"
+inside "Peretz". Checked on tab4u.com that day: the Latin query returns
+Always Late / Moshcheini / Refaeinu, the Hebrew one returns the song first.
+"""
+
+
+import pytest
+from fastapi.testclient import TestClient
+
+from caspian import api
+from caspian.sources.base import SearchResult, match_score, rank_results
+from caspian.sources.transliterate import is_latin_query, sounds_like, to_hebrew
+
+
+@pytest.mark.parametrize("typed, title", [
+    ("ein li eretz acheret", "אין לי ארץ אחרת"),
+    ("yerushalayim shel zahav", "ירושלים של זהב"),
+    ("shir lashalom", "שיר לשלום"),
+    ("halleluya", "הללויה"),
+    ("lu yehi", "לו יהי"),
+    ("erev shel shoshanim", "ערב של שושנים"),
+    ("hayu leilot", "היו לילות"),
+    ("ahava rishona", "אהבה ראשונה"),
+    ("hi ani kvar lo tinok", "הי, אני כבר לא תינוק"),
+    ("sof onat hatapuzim", "סוף עונת התפוזים"),
+    ("yom shishi chazar", "יום שישי חזר"),
+    ("prachim bakane", "פרחים בקנה"),
+    ("rak bishvilo", "רק בשבילו"),
+    ("tipat mazal", "טיפת מזל"),
+    ("ani ve'ata", "אני ואתה"),
+    ("hakol over habibi", "הכל עובר חביבי"),
+    ("oseh shalom", "עושה שלום"),
+    ("bein kodesh lechol", "בין קודש לחול"),
+    ("halicha lekesariya", "הליכה לקיסריה"),
+    ("Ein Li Eretz Acheret", "אין לי ארץ אחרת"),
+])
+def test_latin_spelling_names_the_hebrew_title(typed, title):
+    assert sounds_like(typed, title) == 2
+
+
+def test_hebrew_spelling_to_search_with():
+    assert to_hebrew("ein li eretz acheret") == "אין לי ארץ אחרת"
+    assert to_hebrew("shir lashalom") == "שיר לשלום"
+
+
+@pytest.mark.parametrize("typed, title", [
+    ("ein li eretz acheret", "מציאות אחרת"),
+    ("ein li eretz acheret", "Always Late"),
+    ("shir lashalom", "שיר אהבה"),
+])
+def test_other_songs_do_not_match(typed, title):
+    assert sounds_like(typed, title) < 2
+
+
+def test_only_latin_queries_are_read_as_hebrew():
+    assert is_latin_query("ein li eretz")
+    assert not is_latin_query("אין לי ארץ")
+    assert not is_latin_query("1999")
+
+
+def r(source, title, artist):
+    return SearchResult(source=source, title=title, artist=artist, url=f"https://x/{source}/{title}")
+
+
+# What tab4u.com listed on 2026-12-13 for the Latin query, then the Hebrew one.
+LATIN_ANSWER = [
+    r("tab4u", "Always Late", "Matan Peretz"),
+    r("tab4u", "Moshcheini", "Zusha"),
+    r("tab4u", "Refaeinu", "ליפא שמלצר"),
+]
+HEBREW_ANSWER = [
+    r("tab4u", "אין לי ארץ אחרת", "גלי עטרי"),
+    r("tab4u", "מציאות אחרת", "אייל גולן"),
+    r("tab4u", "אחרת לא הייתי שר", "חנן יובל"),
+]
+
+
+def test_the_hebrew_song_ranks_first():
+    top = rank_results("ein li eretz acheret", LATIN_ANSWER + HEBREW_ANSWER, limit=10)
+    assert top[0].title == "אין לי ארץ אחרת"
+    assert top[0].match == 2
+    assert all(x.match == 0 for x in top[1:])
+
+
+def test_english_titles_still_match_as_before():
+    song = r("ultimate_guitar", "Let It Be", "The Beatles")
+    assert match_score("let it be", song) == 2
+    assert match_score("beatles", song) == 1
+
+
+def _fake_sources(monkeypatch, answers):
+    asked = []
+
+    class FakeTab4u:
+        def __init__(self):
+            self.client = self
+
+        async def aclose(self):
+            pass
+
+        async def search(self, text, limit=10):
+            asked.append(text)
+            return answers.get(text, [])
+
+    monkeypatch.setattr(api, "Tab4uSource", FakeTab4u)
+    return asked
+
+
+def test_search_tries_the_hebrew_spelling_when_nothing_matches(monkeypatch):
+    asked = _fake_sources(monkeypatch, {
+        "ein li eretz acheret": LATIN_ANSWER,
+        "אין לי ארץ אחרת": HEBREW_ANSWER,
+    })
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "ein li eretz acheret", "source": "tab4u"}).json()
+    assert asked == ["ein li eretz acheret", "אין לי ארץ אחרת"]
+    assert body["results"][0]["title"] == "אין לי ארץ אחרת"
+    assert body["results"][0]["match"] == 2
+
+
+def test_search_does_not_ask_again_when_the_latin_query_matches(monkeypatch):
+    asked = _fake_sources(monkeypatch, {"let it be": [r("tab4u", "Let It Be", "The Beatles")]})
+    TestClient(api.app).get("/api/search-songs", params={"q": "let it be", "source": "tab4u"})
+    assert asked == ["let it be"]

@@ -210,3 +210,50 @@ class TestEndpoint:
             r = client.post("/api/llm-analyze", json=body, headers={"x-openai-api-key": "mine"})
             assert r.status_code == 200
         assert api.generate_llm_analysis.call_args.kwargs["use_free"] is False
+
+
+# --- Hebrew wording (live write-up of אין לי ארץ אחרת, 13 Dec 2026) ---
+
+from caspian.analysis.llm_analysis import SYSTEM_PROMPT, compact_analysis, tidy_hebrew  # noqa: E402
+
+
+def _key(root, mode):
+    return {"root_name": root, "mode": mode}
+
+
+def test_hebrew_song_gets_hebrew_key_names():
+    # The model wrote "מינור טבעי של D" from "D natural_minor".
+    song = {
+        "title": "אין לי ארץ אחרת", "artist": "גלי עטרי", "key": _key("D", "natural_minor"),
+        "sections": [{
+            "name": "פזמון", "key": _key("D", "major"), "chords": [{"symbol": "D"}],
+            "key_change": {"from_key": _key("D", "natural_minor"), "to_key": _key("D", "major"), "relation": "parallel"},
+        }, {"name": "גשר", "key": _key("Bb", "major"), "chords": [{"symbol": "Bb"}]},
+           {"name": "סוף", "key": _key("F#", "natural_minor"), "chords": [{"symbol": "F#m"}]}],
+    }
+    out = compact_analysis(song)
+    assert out["key"] == "רה מינור"
+    chorus, bridge, end = out["sections"]
+    assert chorus["key"] == "רה מז'ור"
+    assert chorus["key_change"].startswith("מרה מינור לרה מז'ור (אותה טוניקה")
+    assert bridge["key"] == "סי במול מז'ור"
+    assert end["key"] == "פה דיאז מינור"
+
+
+def test_english_song_keeps_english_key_names():
+    song = {"title": "Hey Jude", "artist": "The Beatles", "key": _key("F", "major"), "sections": []}
+    assert compact_analysis(song)["key"] == "F major"
+
+
+def test_tidy_hebrew_fixes_the_models_slips():
+    assert tidy_hebrew("G (IV, אקורד שאול מה‑Dorian)") == "G (IV, אקורד שאול מהמודוס הדורי)"
+    assert tidy_hebrew("הקדנצאות האותנטיות") == "הקדנצות האותנטיות"
+    assert tidy_hebrew("הקידמה עוברת מ-Dm") == "ההתקדמות עוברת מ-Dm"
+    assert tidy_hebrew("האפקט המלטולי") == "האפקט המלנכולי"
+    # Chord symbols are left alone.
+    assert tidy_hebrew("Dm – Gm – A4") == "Dm – Gm – A4"
+
+
+def test_prompt_gives_the_hebrew_terms():
+    for term in ("מהלך אקורדים", "סולם מקביל", "אקורד ציר", "דורי", "קדנצות"):
+        assert term in SYSTEM_PROMPT
