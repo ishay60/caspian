@@ -82,6 +82,18 @@ def _fits(chord: Chord, key: Key) -> bool:
 
 
 
+def _supports(chord: Chord, key: Key) -> bool:
+    """_fits, plus the major V(7) of a minor key, which is that key's own
+    dominant (harmonic minor): A in D minor ("Atur Mitzchech": Dm C F Gm E A
+    Dm) is evidence for D minor, not against it."""
+    if _fits(chord, key):
+        return True
+    return (
+        key.mode == "natural_minor" and chord.root % 12 == (key.root + 7) % 12
+        and chord.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
+    )
+
+
 def _is_tonic(chord: Chord, pitch: int, mode: str) -> bool:
     qualities = _MINOR_QUALITIES if mode == "natural_minor" else _MAJOR_TONIC_QUALITIES
     return chord.root % 12 == pitch and chord.quality in qualities
@@ -105,7 +117,7 @@ def score_keys(chords: list[Chord]) -> dict[tuple[int, str], float]:
                 key = Key.from_name(note_name(pitch), mode)
             except ValueError:
                 continue
-            fit = sum(1 for c in chords if _fits(c, key)) / n
+            fit = sum(1 for c in chords if _supports(c, key)) / n
             tonic = sum(1 for c in chords if _is_tonic(c, pitch, mode)) / n
             # V(7) → I resolutions into this tonic
             cadences = sum(
@@ -122,6 +134,30 @@ def score_keys(chords: list[Chord]) -> dict[tuple[int, str], float]:
                 + 2 * min(cadences, 3) / 3
             )
     return scores
+
+
+# How far below the best key a site's stated key may score before the chords
+# overrule it.
+_STATED_KEY_GAP = 3.0
+
+
+def stated_key_is_plausible(chords: list[Chord], key_name: str) -> bool:
+    """Whether a key a chord site states (UG's "tonality") agrees with the chords.
+
+    The site's key is typed in by whoever posted the sheet. On UG's "Atur
+    Mitzchech" it says G minor for a song that is Dm C F Gm E A Dm, so every
+    numeral came out a fifth off. A stated key that scores far below the best
+    key for the chords is dropped and the key is found from the chords.
+    """
+    if not chords or not key_name:
+        return True
+    mode = _guess_mode_from_key_string(key_name)
+    try:
+        stated = Key.from_name(key_name.rstrip("m"), mode)
+    except ValueError:
+        return True
+    scores = score_keys(chords)
+    return max(scores.values()) - scores.get((stated.root % 12, mode), 0.0) < _STATED_KEY_GAP
 
 
 def _auto_detect_key(chords: list[Chord]) -> Key:

@@ -28,6 +28,7 @@ from datetime import datetime, timedelta
 
 import logging
 
+from caspian.analysis.key_detector import stated_key_is_plausible
 from caspian.analysis.llm_analysis import (
     LLMNotConfiguredError,
     generate_llm_analysis,
@@ -1017,6 +1018,19 @@ async def search_songs(
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
+def _all_chords(song: SongInput) -> list:
+    chords = []
+    for section in song.sections:
+        symbols = [c.symbol for c in section.chords] + [
+            bc.symbol for bar in section.bars for bc in bar.content.chords]
+        for sym in symbols:
+            try:
+                chords.append(parse_chord(sym))
+            except ValueError:
+                continue
+    return chords
+
+
 @app.get("/api/fetch-sheet", response_model=FetchSheetResponse)
 async def fetch_sheet(
     url: str = Query(..., description="URL to the chord sheet"),
@@ -1069,6 +1083,9 @@ async def fetch_sheet(
 
         try:
             song_input = convert_raw_to_song_input(raw)
+            if song_input.key and not stated_key_is_plausible(_all_chords(song_input), song_input.key):
+                # The site's key disagrees with its own chords: find it from them.
+                song_input = song_input.model_copy(update={"key": "", "key_mode": ""})
         except Exception as e:
             logger.error(f"Conversion failed for URL {url}: {e}")
             raise HTTPException(status_code=422, detail="We couldn't read the chords on this page. Try another version from the list.")

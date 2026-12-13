@@ -125,3 +125,14 @@ def test_secondary_dominant_of_the_major_dominant_in_minor():
     # To a minor v it stays V/v.
     chords = _section("Am B Em Am", "A", "natural_minor")
     assert _chord(chords, "B").secondary_dominant == "V/v"
+
+
+def test_minor_key_with_major_dominant_is_found():
+    # Agada Yapanit (UG, G minor): a short section Ab Fm Ab Fm G Cm is
+    # VI iv VI iv V i in C minor; its V (G major) now counts for C minor.
+    song = SongInput(title="t", artist="a", key="", key_mode="", sections=[
+        SectionInput(name="Verse", chords=[ChordInput(symbol=c) for c in "Gm Cm D7 Gm Cm D7 Gm Am7b5 D Gm".split()]),
+        SectionInput(name="Bridge", chords=[ChordInput(symbol=c) for c in "Ab Fm Ab Fm G Cm".split()]),
+    ])
+    bridge = analyze_song(song).sections[1]
+    assert (bridge.key.root_name, bridge.key.mode) == ("C", "natural_minor")
