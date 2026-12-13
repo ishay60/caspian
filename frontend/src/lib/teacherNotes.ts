@@ -151,6 +151,16 @@ function likeness(a0: string[], b0: string[]): number {
   return (2 * common) / (a.length + b.length);
 }
 
+/** True when one list of chords appears, in order, inside the other (repeats collapsed). */
+function contains(a0: string[], b0: string[]): boolean {
+  const collapse = (x: string[]) => x.filter((c, i) => c !== x[i - 1]);
+  const [short, long] = [collapse(a0), collapse(b0)].sort((x, y) => x.length - y.length);
+  if (short.length === 0) return false;
+  let i = 0;
+  for (const c of long) if (c === short[i]) i++;
+  return i === short.length;
+}
+
 /** Sections this alike get the same letter: a verse with one chord changed is still A. */
 export const SAME_LETTER = 0.8;
 
@@ -158,13 +168,21 @@ export function buildTeacherNotes(
   sections: Section[], songKey: Key | null, modalColor?: string | null,
 ): TeacherNotes {
   // Form: letters by chords, so a verse and a chorus on (nearly) the same chords share one.
-  const groups: { chords: string[]; letter: string }[] = [];
+  const groups: { chords: string[]; letter: string; names: string[]; members: string[][] }[] = [];
   const form: FormPart[] = [];
+  const label = (n: string) => n.trim().toLowerCase().replace(/\s*\d+$/, '');
   sections.forEach((section, s) => {
     if (section.chords.length === 0) return;
     const chords = section.chords.map(c => c.symbol);
-    let group = groups.find(g => likeness(g.chords, chords) >= SAME_LETTER);
-    if (!group) groups.push(group = { chords, letter: String.fromCharCode(65 + Math.min(groups.length, 25)) });
+    // A part named like an earlier one, whose chords hold that one's (or the other way round), is that
+    // part again, however short one of them is (a two-chord "Middle 8" sketch, then the full Middle 8).
+    let group = label(section.name)
+      ? groups.find(g => g.names.includes(label(section.name)) && g.members.some(m => contains(m, chords)))
+      : undefined;
+    group ??= groups.find(g => likeness(g.chords, chords) >= SAME_LETTER);
+    if (!group) groups.push(group = { chords, letter: String.fromCharCode(65 + Math.min(groups.length, 25)), names: [], members: [] });
+    if (label(section.name)) group.names.push(label(section.name));
+    group.members.push(chords);
     const letter = group.letter;
     const last = form[form.length - 1];
     if (last && last.name === section.name && last.letter === letter) last.times++;

@@ -519,7 +519,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
           <div className="order-2 sm:order-none">
             <ShowMenu showFretboard={showFretboard} setShowFretboard={setShowFretboard} />
           </div>
-          <div className="flex items-center gap-1 ms-auto order-1 sm:order-none">
+          <div className="flex flex-wrap justify-end items-center gap-1 ms-auto order-1 sm:order-none min-w-0 max-w-full">
             <span className={hasApiKey ? 'contents' : 'hidden sm:contents'}>
             <button
               type="button"

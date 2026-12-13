@@ -44,15 +44,18 @@ export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
   const { t, language } = useSettings();
   const notes = useMemo(() => buildTeacherNotes(sections, songKey, modalColor), [sections, songKey, modalColor]);
   if (notes.form.length === 0) return null;
-  // An untitled section (Tab4u) is "Part 3", by its place in the song.
-  // Untitled sections are numbered among themselves: חלק 1, 2, 3 (not by place in the song).
-  const untitled = sections.map((x, i) => (x.name.trim() ? -1 : i)).filter(i => i >= 0);
-  const name = (n: string, s: number) => sectionHeading(n, t) || `${t.part} ${untitled.indexOf(s) + 1}`;
+  // Untitled sections (Tab4u) are numbered among themselves: חלק 1, 2, 3. Only those with chords count,
+  // since only they appear here (a lyrics-only block would otherwise leave a gap: 1, 2, 4).
+  // "section_5" and "default" are names made up by the reader, not by the sheet: untitled too
+  // (the AI write-up numbers them the same way).
+  const isUntitled = (n: string) => /^(section_\d+|default)?$/.test(n.trim());
+  const untitled = sections.map((x, i) => (isUntitled(x.name) && x.chords.length > 0 ? i : -1)).filter(i => i >= 0);
+  const name = (n: string, s: number) => (isUntitled(n) ? `${t.part} ${untitled.indexOf(s) + 1}` : sectionHeading(n, t));
   // A name that comes back ("Verse", "Verse") is told apart by its turn: "Verse 2",
   // or "Middle 8 (2)" when the name already ends in a number.
   const placeName = (p: { s: number; section: string }) => {
     const base = name(p.section, p.s);
-    if (!p.section.trim()) return base;
+    if (isUntitled(p.section)) return base;
     const same = sections.filter(x => x.name === p.section).length;
     if (same < 2) return base;
     const turn = sections.slice(0, p.s + 1).filter(x => x.name === p.section).length;
