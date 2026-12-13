@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
-import { pitchToName, capoFret } from '../lib/transpose';
+import { capoFret, keyRootName } from '../lib/transpose';
 import { useSettings } from '../lib/settingsContext';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
@@ -8,10 +8,12 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 interface Props {
   currentKey: { root_name: string; root: number; mode: string };
   onTranspose: (semitones: number) => void;
+  /** The capo fret the fetched sheet is written for. */
+  sheetCapo?: number;
 }
 
 /** Compact transpose control: half-step down/up, jump to any key, reset, capo hint. */
-export function TransposeBar({ currentKey, onTranspose }: Props) {
+export function TransposeBar({ currentKey, onTranspose, sheetCapo = 0 }: Props) {
   const { t } = useSettings();
   const [originalRoot] = useState(currentKey.root);
 
@@ -48,8 +50,8 @@ export function TransposeBar({ currentKey, onTranspose }: Props) {
             className="appearance-none bg-transparent border-0 h-[2.15rem] px-2 text-center font-semibold tabular cursor-pointer"
             style={{ color: 'var(--color-text)', minWidth: '3.25rem', textAlignLast: 'center' }}
           >
-            {NOTE_NAMES.map((name, pitch) => (
-              <option key={name} value={pitch}>{name}</option>
+            {NOTE_NAMES.map((_, pitch) => (
+              <option key={pitch} value={pitch}>{keyRootName(pitch, currentKey.mode)}</option>
             ))}
           </select>
         </label>
@@ -69,14 +71,16 @@ export function TransposeBar({ currentKey, onTranspose }: Props) {
           type="button"
           className="ui-btn ui-btn-quiet"
           onClick={() => toPitch(originalRoot)}
-          title={`${t.reset} (${pitchToName(originalRoot)})`}
+          title={`${t.reset} (${keyRootName(originalRoot, currentKey.mode)})`}
         >
           <RotateCcw size={14} aria-hidden />
           {t.reset}
         </button>
       )}
       <span className="text-sm tabular" style={{ color: 'var(--color-neutral)' }}>
-        {capo > 0 ? `${t.capoFret} ${capo}` : t.noCap}
+        {changed
+          ? (capo > 0 ? `${t.capoFret} ${capo}` : t.noCap)
+          : (sheetCapo > 0 ? `${t.capoFret} ${sheetCapo}` : t.noCap)}
       </span>
     </div>
   );

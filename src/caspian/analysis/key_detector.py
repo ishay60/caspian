@@ -65,10 +65,24 @@ _MAJOR_QUALITIES = {
     ChordQuality.MAJOR, ChordQuality.MAJOR7, ChordQuality.MAJOR6,
     ChordQuality.SUSPENDED2, ChordQuality.SUSPENDED4,
 }
+# A blues sits on dominant sevenths: A7 is the tonic of a blues in A.
+_MAJOR_TONIC_QUALITIES = _MAJOR_QUALITIES | {ChordQuality.DOMINANT7}
+
+
+def _fits(chord: Chord, key: Key) -> bool:
+    """Whether a chord supports a key: diatonic, or a dominant seventh on a
+    degree whose triad is major (I7 and IV7 of a blues, VI7 in minor). Those
+    sevenths are not diatonic, but a sheet full of them is still in that key."""
+    if is_diatonic(chord, key):
+        return True
+    if chord.quality != ChordQuality.DOMINANT7:
+        return False
+    triad = {chord.root % 12, (chord.root + 4) % 12, (chord.root + 7) % 12}
+    return triad <= set(key.scale_pitches)
 
 
 def _is_tonic(chord: Chord, pitch: int, mode: str) -> bool:
-    qualities = _MINOR_QUALITIES if mode == "natural_minor" else _MAJOR_QUALITIES
+    qualities = _MINOR_QUALITIES if mode == "natural_minor" else _MAJOR_TONIC_QUALITIES
     return chord.root % 12 == pitch and chord.quality in qualities
 
 
@@ -90,7 +104,7 @@ def score_keys(chords: list[Chord]) -> dict[tuple[int, str], float]:
                 key = Key.from_name(note_name(pitch), mode)
             except ValueError:
                 continue
-            fit = sum(1 for c in chords if is_diatonic(c, key)) / n
+            fit = sum(1 for c in chords if _fits(c, key)) / n
             tonic = sum(1 for c in chords if _is_tonic(c, pitch, mode)) / n
             # V(7) → I resolutions into this tonic
             cadences = sum(
@@ -152,8 +166,8 @@ def detect_section_key(chords: list[Chord], home: Key) -> Key:
     if scores[(best_pitch, best_mode)] - home_score < _SECTION_KEY_MARGIN:
         return home
     n = len(chords)
-    best_fit = sum(1 for c in chords if is_diatonic(c, best)) / n
-    home_fit = sum(1 for c in chords if is_diatonic(c, home)) / n
+    best_fit = sum(1 for c in chords if _fits(c, best)) / n
+    home_fit = sum(1 for c in chords if _fits(c, home)) / n
     if best_fit - home_fit < _SECTION_FIT_GAIN:
         return home
     return best

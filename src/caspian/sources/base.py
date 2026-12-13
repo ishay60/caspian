@@ -75,6 +75,9 @@ class RawChordSheet(BaseModel):
     title: str
     artist: str
     key: str | None = None
+    # The fret the sheet puts the capo on; the chords are shapes, so the song
+    # sounds this many half steps above them (0 when the sheet names none).
+    capo: int = 0
     sections: list[RawSection] = Field(default_factory=list)
     source_url: str
     raw_text: str | None = None

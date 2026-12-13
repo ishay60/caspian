@@ -51,6 +51,7 @@ from caspian.models.analysis import (
     SongAnalysis,
 )
 from caspian.theory.pitch import note_name_in_key
+from caspian.sources.capo import capo_from_text
 from caspian.sources.cache import DiskCache
 from caspian.db import JsonFileSongRepository, SongDocument
 from caspian.auth import JsonFileUserRepository
@@ -287,6 +288,9 @@ class AnalyzeResponse(BaseModel):
     tabs: list[TabResponse] = []
     # True when there were no chord symbols and the chords come from the tab's stacked notes.
     chords_from_tab: bool = False
+    # The capo fret the fetched sheet names. The key and chords are the shapes
+    # played; the song sounds this many half steps higher.
+    capo: int = 0
 
 
 class LlmSectionNarrative(BaseModel):
@@ -1046,6 +1050,7 @@ async def fetch_sheet(
             analysis = analyze_song(song_input)
             analysis_response = _serialize_analysis(analysis)
             analysis_response.tabs = _section_tabs(raw, analysis.key)
+            analysis_response.capo = raw.capo or capo_from_text(raw.raw_text or "")
         except Exception as e:
             logger.error(f"Analysis failed for URL {url}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to analyze: {str(e)}")

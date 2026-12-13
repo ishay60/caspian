@@ -158,6 +158,7 @@ const en = {
   reset: 'Reset',
   capo: 'Capo',
   noCap: 'No capo',
+  soundsIn: 'Capo {capo} · sounds in {key}',
   capoFret: 'Capo: fret',
 
   // Song library & search
@@ -388,6 +389,7 @@ const he: Translations = {
   reset: 'איפוס',
   capo: 'קאפו',
   noCap: 'ללא קאפו',
+  soundsIn: 'קאפו {capo} · נשמע ב-{key}',
   capoFret: 'קאפו: סוגר',
 
   // Song library & search

@@ -76,7 +76,18 @@ def find_key_areas(chords: list[Chord], home: Key) -> list[KeyArea]:
         chords[i].root for i in arrivals
         if not is_diatonic(chords[i], home)
     }
-    if len(foreign) < _MIN_FOREIGN_KEYS:
+    # One full ii–V–I into a chord outside the key, whose ii is outside the key
+    # too, is a key change of its own: Blue Bossa's Ebm7 Ab7 Dbmaj7 is a
+    # ii–V–I in Db major inside a tune in C minor
+    # (https://www.jazzadvice.com/jazz-standards/blue-bossa/).
+    full_cadence = any(
+        approach == "ii–V–I"
+        and not is_diatonic(chords[i], home)
+        and not is_diatonic(chords[begin], home)
+        and chords[i].quality in _TONIC_MAJOR | _TONIC_MINOR
+        for i, (begin, approach) in arrivals.items()
+    )
+    if len(foreign) < _MIN_FOREIGN_KEYS and not full_cadence:
         return []
 
     targets = {chords[i].root for i in arrivals}
