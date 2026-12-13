@@ -65,6 +65,8 @@ class RawSection(BaseModel):
     lines: list[str] = Field(default_factory=list)
     # Tablature in the section, as written (staff lines; a blank line between staves).
     tabs: list[str] = Field(default_factory=list)
+    # For each staff in tabs, how many of the section's lines come before it.
+    tab_anchors: list[int] = Field(default_factory=list)
 
 
 class RawChordSheet(BaseModel):
