@@ -128,3 +128,27 @@ def test_minor_major_seventh_keeps_extensions_and_bass():
     assert parse_chord("Am(maj9)").pitches == (0, 4, 8, 9)  # A C E G#
     c = parse_chord("AmM7/E")
     assert (c.quality, c.bass_name) == (ChordQuality.MINOR_MAJOR7, "E")
+
+
+@pytest.mark.parametrize("symbol,quality,bass", [
+    ("D7M/F#", ChordQuality.MAJOR7, "F#"),
+    ("F#7M", ChordQuality.MAJOR7, "F#"),
+    ("Cm7M", ChordQuality.MINOR_MAJOR7, "C"),
+    ("Fo", ChordQuality.DIMINISHED7, "F"),
+    ("Cº", ChordQuality.DIMINISHED7, "C"),
+    ("F#m7/5b", ChordQuality.HALF_DIMINISHED, "F#"),
+    ("G#m7/5-", ChordQuality.HALF_DIMINISHED, "G#"),
+    ("B7/9b", ChordQuality.DOMINANT7, "B"),
+    ("F7/5+", ChordQuality.DOMINANT7, "F"),
+    ("A6/7", ChordQuality.DOMINANT7, "A"),
+    ("D6/9", ChordQuality.MAJOR6, "D"),
+    ("Eb7M/G", ChordQuality.MAJOR7, "G"),
+])
+def test_brazilian_chord_symbols(symbol, quality, bass):
+    """Cifras on old UG Jobim sheets (Desafinado): 7M, º, tensions after a slash.
+
+    https://revistas.ufg.br/musica/article/download/23528/13813
+    """
+    chord = parse_chord(symbol)
+    assert chord.quality == quality
+    assert chord.bass_name == bass
