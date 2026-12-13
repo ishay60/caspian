@@ -52,7 +52,7 @@ function playTone(
 function synthChord(
   ctx: AudioContext,
   dest: AudioNode,
-  chord: ChordAnalysis,
+  chord: Pick<ChordAnalysis, 'bass' | 'pitches'>,
   startTime: number,
   duration: number,
   volume: number,
@@ -218,6 +218,15 @@ export function createUnlockedAudioContext(): AudioContext {
     window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new Ctor();
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  return ctx;
+}
+
+/** Play chords one after another, each for `seconds` (a tap's "hear the difference"). */
+export function playChordsInTurn(chords: Pick<ChordAnalysis, 'bass' | 'pitches'>[], seconds = 1.1): AudioContext {
+  const ctx = createUnlockedAudioContext();
+  const start = ctx.currentTime + 0.05;
+  chords.forEach((c, i) => synthChord(ctx, ctx.destination, c, start + i * (seconds + 0.15), seconds, 0.18));
+  window.setTimeout(() => ctx.close().catch(() => {}), (chords.length * (seconds + 0.15) + 1) * 1000);
   return ctx;
 }
 

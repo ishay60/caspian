@@ -147,3 +147,15 @@ def test_parallel_minor_arrival_is_not_a_key_area():
         SectionInput(name="A", chords=[ChordInput(symbol=c.chord.symbol) for c in chords]),
     ])
     assert analyze_song(song).sections[0].key_areas == []
+
+
+def test_michelle_passing_tonicizations_are_not_key_areas():
+    """G7 → C then B7 Am Em, and E7 → Am then D: brief tonicizations in E."""
+    from caspian.analysis.key_areas import find_key_areas
+    from caspian.models.key import Key
+    from caspian.parsing.chord_parser import parse_chord
+
+    s = ("E Am C D C B7 C B7 Em G G7 C B7 Am Em Em B7 Em E C B7 E "
+         "E7 Am D E Am C D C B7 Em G G7 C B7 Am Em Em B7 Em E C B7 E").split()
+    chords = [parse_chord(x) for x in s]
+    assert find_key_areas(chords, Key.from_name("E", "major")) == []

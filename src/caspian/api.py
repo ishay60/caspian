@@ -340,6 +340,8 @@ class SearchSongsResponse(BaseModel):
     source: str
     results: list[SearchResult]
     total: int
+    # Hebrew spellings also searched for a query typed in English letters.
+    searched_as: list[str] = []
 
 
 class FetchSheetResponse(BaseModel):
@@ -683,12 +685,25 @@ def analyze(req: AnalyzeRequest):
     except ValueError:
         song_input = None
     chords_from_tab = False
+    key_estimated = False
     if song_input is None or not any(s.chords or s.bars for s in song_input.sections):
         # A tab with no chord symbols: the chords its stacked notes make.
-        song_input = _song_from_tabs(staves, song_input)
-        if song_input is None:
-            raise no_chords
-        chords_from_tab = True
+        from_tab = _song_from_tabs(staves, song_input)
+        if from_tab is not None:
+            song_input, chords_from_tab = from_tab, True
+        else:
+            # Single notes only (a riff or a melody): show and play the tab,
+            # in the key its notes suggest, like a tab page from search.
+            notes = [n.midi for st in staves for ev in st.events for n in ev.notes]
+            if not notes:
+                raise no_chords
+            key = (song_input.key if song_input else "") or estimate_key(notes) or ""
+            key_estimated = bool(key) and not (song_input and song_input.key)
+            song_input = SongInput(
+                title=song_input.title if song_input else "",
+                artist=song_input.artist if song_input else "",
+                key=key, sections=[],
+            )
     else:
         # A paste with no blank lines between verses is one long section:
         # split it where the key changes, so the key change shows.
@@ -699,6 +714,7 @@ def analyze(req: AnalyzeRequest):
         raise no_chords  # nothing to show: an empty song page helps no one
     resp = _serialize_analysis(analysis)
     resp.chords_from_tab = chords_from_tab
+    resp.key_estimated = key_estimated
     summaries = [summarize_staff(st, analysis.key) for st in staves]
     if chords_from_tab and analysis.sections:
         melody_against_chords(summaries, analysis.sections[0], analysis.key)
@@ -1017,21 +1033,30 @@ async def search_songs(
             found.extend(await from_site("tab4u", Tab4uSource, text, limit))
         return found
 
+    async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:
+        wanted = song_query(text)
+        spellings = [s for s in dict.fromkeys([await model_spelling(wanted), to_hebrew(wanted)]) if s]
+        answers = await asyncio.gather(*(ask(s) for s in spellings))
+        return spellings, [r for a in answers for r in a]
+
     try:
-        results = await ask(q)
-        if is_latin_query(q) and not any(match_score(q, r) == 2 for r in results):
-            # No title is what was typed: it may be a Hebrew title typed in
-            # English letters ("ein li eretz acheret"). The sites list those
-            # songs in Hebrew, so search again with a Hebrew spelling. Not only
-            # when nothing matches: "ahava rishona" matched אהבה ממבט ראשון
+        searched_as: list[str] = []
+        if is_latin_query(q):
+            # It may be a Hebrew title typed in English letters ("ein li eretz
+            # acheret"); the sites list those songs in Hebrew. The Hebrew
+            # spellings are searched at the same time as the query, since each
+            # Tab4u search takes seconds from Fly, and used only when no title
+            # is what was typed: "ahava rishona" matched אהבה ממבט ראשון
             # loosely and missed אהבה ראשונה (live, 13 Dec 2026).
-            wanted = song_query(q)
-            spellings = [s for s in dict.fromkeys([await model_spelling(wanted), to_hebrew(wanted)]) if s]
-            for answer in await asyncio.gather(*(ask(s) for s in spellings)):
-                results.extend(answer)
-            # Two spellings can find the same page: keep it once.
-            seen: set[str] = set()
-            results = [r for r in results if not (r.url in seen or seen.add(r.url))]
+            results, (spellings, hebrew) = await asyncio.gather(ask(q), hebrew_spellings(q))
+            if not any(match_score(q, r) == 2 for r in results):
+                searched_as = spellings
+                results.extend(hebrew)
+                # Two spellings can find the same page: keep it once.
+                seen: set[str] = set()
+                results = [r for r in results if not (r.url in seen or seen.add(r.url))]
+        else:
+            results = await ask(q)
 
         results = rank_results(q, results, limit)
 
@@ -1040,6 +1065,7 @@ async def search_songs(
             source=source,
             results=results,
             total=len(results),
+            searched_as=searched_as,
         )
     except Exception as e:
         logger.error(f"Search failed: {e}")

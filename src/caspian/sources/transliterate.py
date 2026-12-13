@@ -9,7 +9,10 @@ the vowels Hebrew writes (י, ו, א, ה) can't be told from Latin letters.
 
 from __future__ import annotations
 
+import logging
 import re
+
+logger = logging.getLogger(__name__)
 
 HEBREW = re.compile(r"[֐-׿]")
 
@@ -159,17 +162,22 @@ async def model_spelling(text: str) -> str | None:
         client = AsyncOpenAI(api_key=groq["api_key"], base_url=groq["base_url"], timeout=8, max_retries=0)
         response = await client.chat.completions.create(
             model=SPELL_MODEL,
-            max_tokens=400,
+            max_tokens=1000,  # reasoning tokens count too
             reasoning_effort="low",
             messages=[{"role": "system", "content": _SPELL_PROMPT}, {"role": "user", "content": text}],
         )
         answer = (response.choices[0].message.content or "").strip()
-    except Exception:
+        if not answer:
+            logger.warning("Hebrew spelling from %s came back empty (finish: %s)",
+                           SPELL_MODEL, response.choices[0].finish_reason)
+    except Exception as exc:
+        logger.warning("Hebrew spelling from %s failed: %s", SPELL_MODEL, exc)
         return None  # not kept: the next search tries again
     # Keep only a short Hebrew answer: the model may say NONE or explain itself.
     spelled = answer if HEBREW.search(answer) and len(answer) <= 3 * len(text) + 10 else None
     if spelled:
-        spelled = re.sub(r"[^֐-׿\s'\"־-]", "", spelled).strip() or None
+        # Hebrew letters only: no vowel points (Tab4u titles have none), no quotes.
+        spelled = " ".join(re.sub(r"[^\u05d0-\u05ea]", "", w) for w in spelled.split()).strip() or None
     if len(_spelled) > 2000:
         _spelled.clear()
     _spelled[key] = spelled

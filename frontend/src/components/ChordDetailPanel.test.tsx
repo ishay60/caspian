@@ -47,3 +47,12 @@ test('orderByChoice keeps non-borrowed interpretations in place and ignores stal
   expect(orderByChoice(list, 'gone')).toBe(list);
   expect(orderByChoice(list, null)).toBe(list);
 });
+
+test('says why in plain words, follows the picked source, and offers the plain chord to compare', () => {
+  render(<SettingsProvider><ChordDetailPanel chord={d} keyInfo={key} prevChord="Am" nextChord="Am" /></SettingsProvider>);
+  const why = screen.getByTestId('chord-why');
+  expect(why.textContent).toContain('D isn’t in A Natural Minor. It comes from A Dorian');
+  expect(screen.getByTestId('hear-difference').textContent).toContain('D → Dm');
+  fireEvent.click(screen.getByRole('button', { name: /Borrowed from A Major/ }));
+  expect(screen.getByTestId('chord-why').textContent).toContain('It comes from A Major');
+});
