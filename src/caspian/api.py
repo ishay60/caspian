@@ -340,6 +340,8 @@ class SearchSongsResponse(BaseModel):
     source: str
     results: list[SearchResult]
     total: int
+    # Hebrew spellings also searched for a query typed in English letters.
+    searched_as: list[str] = []
 
 
 class FetchSheetResponse(BaseModel):
@@ -1017,21 +1019,30 @@ async def search_songs(
             found.extend(await from_site("tab4u", Tab4uSource, text, limit))
         return found
 
+    async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:
+        wanted = song_query(text)
+        spellings = [s for s in dict.fromkeys([await model_spelling(wanted), to_hebrew(wanted)]) if s]
+        answers = await asyncio.gather(*(ask(s) for s in spellings))
+        return spellings, [r for a in answers for r in a]
+
     try:
-        results = await ask(q)
-        if is_latin_query(q) and not any(match_score(q, r) == 2 for r in results):
-            # No title is what was typed: it may be a Hebrew title typed in
-            # English letters ("ein li eretz acheret"). The sites list those
-            # songs in Hebrew, so search again with a Hebrew spelling. Not only
-            # when nothing matches: "ahava rishona" matched אהבה ממבט ראשון
+        searched_as: list[str] = []
+        if is_latin_query(q):
+            # It may be a Hebrew title typed in English letters ("ein li eretz
+            # acheret"); the sites list those songs in Hebrew. The Hebrew
+            # spellings are searched at the same time as the query, since each
+            # Tab4u search takes seconds from Fly, and used only when no title
+            # is what was typed: "ahava rishona" matched אהבה ממבט ראשון
             # loosely and missed אהבה ראשונה (live, 13 Dec 2026).
-            wanted = song_query(q)
-            spellings = [s for s in dict.fromkeys([await model_spelling(wanted), to_hebrew(wanted)]) if s]
-            for answer in await asyncio.gather(*(ask(s) for s in spellings)):
-                results.extend(answer)
-            # Two spellings can find the same page: keep it once.
-            seen: set[str] = set()
-            results = [r for r in results if not (r.url in seen or seen.add(r.url))]
+            results, (spellings, hebrew) = await asyncio.gather(ask(q), hebrew_spellings(q))
+            if not any(match_score(q, r) == 2 for r in results):
+                searched_as = spellings
+                results.extend(hebrew)
+                # Two spellings can find the same page: keep it once.
+                seen: set[str] = set()
+                results = [r for r in results if not (r.url in seen or seen.add(r.url))]
+        else:
+            results = await ask(q)
 
         results = rank_results(q, results, limit)
 
@@ -1040,6 +1051,7 @@ async def search_songs(
             source=source,
             results=results,
             total=len(results),
+            searched_as=searched_as,
         )
     except Exception as e:
         logger.error(f"Search failed: {e}")

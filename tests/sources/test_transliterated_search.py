@@ -121,10 +121,22 @@ def test_search_tries_the_hebrew_spelling_when_nothing_matches(monkeypatch):
     assert body["results"][0]["match"] == 2
 
 
-def test_search_does_not_ask_again_when_the_latin_query_matches(monkeypatch):
-    asked = _fake_sources(monkeypatch, {"let it be": [r("tab4u", "Let It Be", "The Beatles")]})
-    TestClient(api.app).get("/api/search-songs", params={"q": "let it be", "source": "tab4u"})
-    assert asked == ["let it be"]
+def test_hebrew_results_are_left_out_when_the_latin_query_matches(monkeypatch):
+    # The Hebrew spelling is searched at the same time (Tab4u is slow from Fly),
+    # but an English title that matches keeps its list as it was.
+    _fake_sources(monkeypatch, {
+        "let it be": [r("tab4u", "Let It Be", "The Beatles")],
+        "לת אית בה": [r("tab4u", "אהבה בעיר", "x")],
+    })
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "let it be", "source": "tab4u"}).json()
+    assert [x["title"] for x in body["results"]] == ["Let It Be"]
+    assert body["searched_as"] == []
+
+
+def test_the_response_says_which_hebrew_spellings_were_searched(monkeypatch):
+    _fake_sources(monkeypatch, {"אין לי ארץ אחרת": HEBREW_ANSWER})
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "ein li eretz acheret", "source": "tab4u"}).json()
+    assert body["searched_as"] == ["אין לי ארץ אחרת"]
 
 
 def test_a_search_is_answered_from_the_cache_the_second_time(monkeypatch):
@@ -187,3 +199,25 @@ def test_without_a_model_the_rules_spell_it(monkeypatch):
     monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
     transliterate._spelled.clear()
     assert asyncio.run(transliterate.model_spelling("ahava rishona")) is None
+
+
+def test_model_spelling_keeps_only_hebrew_letters(monkeypatch):
+    from types import SimpleNamespace
+
+    from caspian.sources import transliterate
+
+    class FakeClient:
+        def __init__(self, **kw):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        async def create(self, **kw):
+            assert kw["model"] == "openai/gpt-oss-20b"
+            msg = SimpleNamespace(content='"אַהֲבָה רִאשׁוֹנָה"')
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason="stop")])
+
+    import openai
+    monkeypatch.setattr(openai, "AsyncOpenAI", FakeClient)
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    transliterate._spelled.clear()
+    assert asyncio.run(transliterate.model_spelling("ahava rishona")) == "אהבה ראשונה"
+    transliterate._spelled.clear()
