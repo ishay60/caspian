@@ -45,3 +45,19 @@ def test_a_chord_with_no_approach_does_not_start_a_key_mid_section():
     areas = analyze_song(song).sections[0].key_areas
     assert all(a.approach != "none" or a.start == 0 for a in areas)
     assert len(areas) <= 6
+
+
+def test_dorian_four_seven_is_not_a_secondary_dominant():
+    # Oye Como Va: Am7 D7 is A Dorian i7-IV7 (https://ethanhein.com/wp/2021/oye-como-va/).
+    chords = _section("Am7 D7 Am7 D7 Am7 D7 Am7 D7", "A", "natural_minor")
+    d7 = _chord(chords, "D7")
+    assert d7.secondary_dominant is None
+    assert d7.roman_numeral == "IV7"
+    assert any("Dorian" in i.detail for i in d7.interpretations)
+    # Summertime (E minor): A7 -> B7 is IV7 -> V7, not a dodged V7/bVII.
+    chords = _section("Em Am Em G A7 B7 Em", "E", "natural_minor")
+    a7 = _chord(chords, "A7")
+    assert a7.secondary_dominant is None and a7.deceptive_resolution is None
+    # It is still V7/bVII when it goes there: D7 -> G in A minor.
+    chords = _section("Am D7 G C Am", "A", "natural_minor")
+    assert _chord(chords, "D7").secondary_dominant is not None

@@ -48,11 +48,27 @@ def detect_secondary_dominant(
         return None
     if chord.quality == ChordQuality.MAJOR and (next_chord is None or next_chord.root != target_root):
         return None
+    if is_dorian_four(chord, key) and (next_chord is None or next_chord.root != target_root):
+        return None
 
     # Build the V/x label
     seven = "7" if chord.quality == ChordQuality.DOMINANT7 else ""
     target_numeral = _degree_numeral(target_degree, target_root, key)
     return f"V{seven}/{target_numeral}"
+
+
+def is_dorian_four(chord: Chord, key: Key) -> bool:
+    """The major IV (IV7) of a minor key: the chord of the Dorian raised 6th.
+
+    Am7 D7 in "Oye Como Va" is the A Dorian vamp i7-IV7
+    (https://ethanhein.com/wp/2021/oye-como-va/). D7 doesn't point at G there;
+    it is a V7/bVII only when it actually goes to bVII.
+    """
+    return (
+        key.mode == "natural_minor"
+        and chord.root == (key.root + 5) % 12
+        and chord.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
+    )
 
 
 def detect_deceptive_secondary(

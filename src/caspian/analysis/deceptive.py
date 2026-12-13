@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from caspian.models.chord import Chord, ChordQuality
 from caspian.models.key import Key
+from caspian.analysis.secondary_dominants import is_dorian_four
 from caspian.theory.pitch import note_name_in_key
 
 _MINOR_FAMILY = frozenset({
@@ -47,6 +48,11 @@ def detect_deceptive_resolution(
 
     # Check if this chord functions as a dominant
     if not _is_dominant_function(chord, key):
+        return None
+
+    # The Dorian IV7 of a minor key (D7 in A minor, "Oye Como Va") is not a
+    # dominant unless it goes to bVII, so moving elsewhere dodges nothing.
+    if is_dorian_four(chord, key):
         return None
 
     # Expected resolution target: down a perfect 5th
