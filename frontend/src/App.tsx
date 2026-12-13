@@ -16,7 +16,8 @@ import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
 import { SongTitleContext } from './lib/songTitle';
-import { cleanNotes, notesToTab } from './lib/audioNotes';
+import { gridStarts, notesToTab } from './lib/audioNotes';
+import { RecordingRhythmContext, type RecordingRhythm } from './lib/recordingRhythm';
 
 const TabPlayer = lazy(() => import('./components/TabPlayer'));
 const GP_FILES = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -57,14 +58,17 @@ function AppContent() {
   // Notes from a recording (beta): read in the browser, written as a tab, then analysed like a pasted tab.
   const audioInputRef = useRef<HTMLInputElement>(null);
   const [audioStatus, setAudioStatus] = useState<{ pct: number } | { message: string } | null>(null);
+  // The timing heard in the recording, kept for the tab written from it (dropped once that text is edited).
+  const [recording, setRecording] = useState<{ text: string; rhythm: RecordingRhythm } | null>(null);
   async function openAudioFile(file: File | undefined) {
     if (!file) return;
     setAudioStatus({ pct: 0 });
     try {
       const { transcribeAudio } = await import('./lib/audioTranscribe');
-      const { notes, cut } = await transcribeAudio(file, pct => setAudioStatus({ pct }));
-      const tab = notesToTab(cleanNotes(notes));
+      const { notes, bpm, steps, cut } = await transcribeAudio(file, pct => setAudioStatus({ pct }));
+      const tab = notesToTab(notes, { steps });
       if (!tab) { setAudioStatus({ message: t.audioNoNotes }); return; }
+      setRecording(bpm && steps ? { text: tab, rhythm: { bpm, starts: gridStarts(steps) } } : null);
       setAudioStatus(cut ? { message: t.audioCut } : null);
       setPasteText(tab);
       await handleAnalyze(tab);
@@ -332,6 +336,7 @@ function AppContent() {
 
         {result && !showSplitter && (
           <SongTitleContext.Provider value={result.title ?? ''}>
+          <RecordingRhythmContext.Provider value={recording && recording.text === pasteText ? recording.rhythm : null}>
             <AnalysisView
               result={result}
               inputOpen={inputOpen}
@@ -340,6 +345,7 @@ function AppContent() {
               onEditStaff={sourceText() ? handleEditStaff : undefined}
               inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
             />
+          </RecordingRhythmContext.Provider>
           </SongTitleContext.Provider>
         )}
       </main>
