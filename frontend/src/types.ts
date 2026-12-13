@@ -232,6 +232,8 @@ export interface TabStaff {
   melody_fit?: MelodyFit | null;
   /** For a fetched sheet: the index of the section the staff sits in. */
   section?: number | null;
+  /** How many of the section's lines come before the staff (none: after them all). */
+  line?: number | null;
 }
 
 export interface AnalysisResult {

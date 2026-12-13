@@ -89,3 +89,22 @@ def test_a_page_cached_before_the_fix_gets_its_tablature_too(tmp_path):
          patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(side_effect=_blocked())):
         body = _get(TestClient(api.app)).json()["analysis"]
     assert len(body["tabs"]) == 1 and body["tabs"][0]["section"] == 0
+
+
+def test_each_staff_knows_the_line_it_follows():
+    # Live bug (2026-12-13): on a phone, every staff of a section showed after all of
+    # its chord rows, far below them, so the page looked like chords only.
+    from caspian.models.key import Key
+    from caspian.sources.ultimate_guitar import parse_ug_content
+    content = (
+        "[tab]  [ch]Bmaj7[/ch]     [ch]D7[/ch]\n"
+        "              ++++[/tab]\n"
+        "[tab]e|-----------|\nB|-7---------|\nG|----7------|\nD|-------9---|\nA|-----------|\nE|-----------|[/tab]\n"
+        "\n"
+        "[tab]  [ch]Am7[/ch]     [ch]D7[/ch]\n"
+        "              ++++[/tab]\n"
+        "[tab]e|-----------|\nB|-5---------|\nG|----5------|\nD|-------7---|\nA|-----------|\nE|-----------|[/tab]\n"
+    )
+    raw = RawChordSheet(title="Y", artist="X", source_url=UG_URL, sections=parse_ug_content(content))
+    tabs = api._section_tabs(raw, Key.from_name("B", "major"))
+    assert [(t.section, t.line) for t in tabs] == [(0, 1), (0, 2)]

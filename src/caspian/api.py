@@ -269,6 +269,8 @@ class TabResponse(BaseModel):
     melody_fit: MelodyFitResponse | None = None
     # For a fetched sheet: the index of the section the staff sits in.
     section: int | None = None
+    # How many of the section's lines come before the staff (None: after them all).
+    line: int | None = None
 
 
 class AnalyzeResponse(BaseModel):
@@ -701,11 +703,26 @@ def _section_tabs(raw, key) -> list[TabResponse]:
     """The tablature of a fetched sheet, each staff tagged with its section."""
     tabs: list[TabResponse] = []
     for i, section in enumerate(raw.sections):
-        for staff in find_staves("\n".join(section.tabs)):
+        staves = find_staves("\n".join(section.tabs))
+        anchors = section.tab_anchors if len(section.tab_anchors) == len(staves) else []
+        for n, staff in enumerate(staves):
             tab = _serialize_tab(summarize_staff(staff, key))
             tab.section = i
+            if anchors:
+                tab.line = _lines_before(section, anchors[n])
             tabs.append(tab)
     return tabs
+
+
+def _lines_before(section, raw_count: int) -> int | None:
+    """How many of the section's chord/lyric lines come before a staff, as the
+    converter counts them (a chord row and the words under it are one line)."""
+    from caspian.sources.converter import _detect_bar_lines, _parse_legacy_chords
+    from caspian.parsing.rtl_handler import detect_section_type
+    if _detect_bar_lines(section.lines):
+        return None   # bar-line sections are read as bars, not lines
+    _, lines = _parse_legacy_chords(section.lines[:raw_count], detect_section_type(section.name), False)
+    return len(lines)
 
 
 def _serialize_tab(summary) -> TabResponse:

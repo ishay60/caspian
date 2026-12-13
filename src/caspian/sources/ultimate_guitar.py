@@ -154,8 +154,11 @@ def parse_ug_content(content: str) -> list[RawSection]:
             if current is None:
                 current = RawSection(name="Tab")
                 sections.append(current)
-            if current.tabs and not is_staff_line(_strip_markup(lines[i - 2])):
-                current.tabs.append("")
+            if i < 2 or not is_staff_line(_strip_markup(lines[i - 2])):
+                # A new staff: remember where it sits among the section's lines.
+                if current.tabs:
+                    current.tabs.append("")
+                current.tab_anchors.append(len(current.lines))
             current.tabs.append(_strip_markup(line).rstrip())
             continue
         header = _HEADER_RE.fullmatch(line.strip())
