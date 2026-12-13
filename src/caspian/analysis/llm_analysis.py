@@ -464,7 +464,9 @@ _HEBREW_FIXES = [
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)קידמה(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "התקדמות"),  # feminine, like קידמה
     (re.compile(r"מלטולי"), lambda m: "מלנכולי"),
     # "IV משאול מהדורי": the word is שאול (borrowed); משאול isn't Hebrew.
-    (re.compile(r"(?<![\u05d0-\u05ea])משאול(ים|ות|ה)?(?![\u05d0-\u05ea])"), lambda m: "שאול" + (m.group(1) or "")),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)משאול(ים|ות|ה)?(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + "שאול" + (m.group(2) or "")),
+    (re.compile(r"קנדצ"), lambda m: "קדנצ"),  # a typo the model makes: קנדצה
 ]
 
 
