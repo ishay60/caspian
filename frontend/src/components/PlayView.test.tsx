@@ -69,7 +69,7 @@ test('a repeated chord selects the right occurrence', () => {
     lines: [{ chords: [[0, 'Am'], [3, 'D'], [5, 'Am']], lyrics: 'one two three', aligned: false }],
   };
   render(<PlayView sections={[s]} onSelect={onSelect} selected={{ s: 0, c: 2 }} />);
-  const [first, , last] = screen.getAllByRole('button');
+  const [first, , last] = screen.getAllByTestId('play-chord');
   expect(last.getAttribute('aria-pressed')).toBe('true');
   expect(first.getAttribute('aria-pressed')).toBe('false');
   fireEvent.click(first);

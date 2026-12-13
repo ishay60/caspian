@@ -3,11 +3,13 @@ import { test, expect, vi } from 'vitest';
 import { SettingsProvider } from '../lib/settingsContext';
 import TabPlayer from './TabPlayer';
 
-const calls: { load?: Uint8Array; tex?: string } = {};
+const calls: { load?: Uint8Array; tex?: string; api?: Record<string, unknown> } = {};
 const ev = () => ({ on: vi.fn() });
 vi.mock('@coderline/alphatab', () => ({
   AlphaTabApi: class {
     playerReady = ev(); playerStateChanged = ev(); renderFinished = ev(); playedBeatChanged = ev(); error = ev(); scoreLoaded = ev();
+    countInVolume = 0; metronomeVolume = 0; playbackSpeed = 1; isLooping = false;
+    constructor() { calls.api = this as unknown as Record<string, unknown>; }
     load(data: Uint8Array) { calls.load = data; }
     tex(t: string) { calls.tex = t; }
     destroy() {}
@@ -45,5 +47,20 @@ test('switched off on the server, the tab keeps one note per beat', async () => 
   render(<SettingsProvider><SongTitleContext.Provider value="Some Song"><TabPlayer tabs={[staff]} /></SongTitleContext.Provider></SettingsProvider>);
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(screen.getByTestId('tab-player').textContent).toContain('No rhythm');
+  vi.unstubAllGlobals();
+});
+
+// Practice tools (13 Dec 2026): a count-in before the tab starts, on by default,
+// and a metronome click, both alphaTab settings (countInVolume, metronomeVolume).
+test('the tab player counts in by default and can add a metronome', async () => {
+  const { fireEvent } = await import('@testing-library/react');
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })));
+  render(<SettingsProvider><TabPlayer tabs={[staff]} /></SettingsProvider>);
+  await waitFor(() => expect(calls.api?.countInVolume).toBe(1));
+  expect(calls.api?.metronomeVolume).toBe(0);
+  fireEvent.click(screen.getByTestId('tab-metronome'));
+  expect(calls.api?.metronomeVolume).toBe(1);
+  fireEvent.click(screen.getByTestId('tab-count-in'));
+  expect(calls.api?.countInVolume).toBe(0);
   vi.unstubAllGlobals();
 });
