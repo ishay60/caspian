@@ -7,6 +7,8 @@ import { ChordSubstitutionPanel } from './ChordSubstitutionPanel';
 import { FunctionMark } from './FunctionMark';
 import { harmonicRoleName } from '../lib/harmonicRole';
 import { choiceKey, orderByChoice, setBorrowedChoice, useBorrowedChoice } from '../lib/borrowedChoice';
+import { chordWhy, plainChord } from '../lib/chordWhy';
+import { playChordsInTurn } from '../lib/playbackEngine';
 
 interface Props {
   chord: ChordAnalysis;
@@ -30,6 +32,9 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
   // Only offer a pick when the analysis gives more than one source.
   const canPick = chord.interpretations.filter(i => i.type === 'borrowed').length > 1;
   const pickKey = choiceKey(keyInfo, chord.symbol);
+
+  const why = chordWhy({ ...chord, interpretations: interps }, keyInfo, t, prevChord, nextChord);
+  const plain = plainChord(chord, keyInfo);
 
   const facts: [string, React.ReactNode][] = [];
   const role = harmonicRoleName(chord.harmonic_function, t);
@@ -65,6 +70,23 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
         {chord.deceptive_resolution && (
           <p className="text-sm mt-2" style={{ color: 'var(--color-text-secondary)' }}>{chord.deceptive_resolution}</p>
         )}
+        <section aria-label={t.whyHeading} className="mt-3 space-y-2" data-testid="chord-why">
+          <p className="text-sm" style={{ color: 'var(--color-text)' }}>{why}</p>
+          {plain && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button" className="ui-btn ui-btn-quiet" data-testid="hear-difference"
+                onClick={() => playChordsInTurn([chord, plain])}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+                {t.hearDifference}: {chord.symbol} → {plain.symbol}
+              </button>
+              <span className="text-xs" style={{ color: 'var(--color-neutral)' }}>
+                {t.hearDifferenceHelp.replace('{chord}', chord.symbol).replace('{plain}', plain.symbol)}
+              </span>
+            </div>
+          )}
+        </section>
       </header>
 
       {(notation.showPiano || notation.showGuitar) && (
