@@ -52,7 +52,7 @@ def assign_roman_numeral(chord: Chord, key: Key) -> str:
 
     # Case: lowercase for minor/diminished, uppercase for major/dominant/augmented
     if chord.quality in (
-        ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6,
+        ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6, ChordQuality.MINOR_MAJOR7,
         ChordQuality.DIMINISHED, ChordQuality.HALF_DIMINISHED, ChordQuality.DIMINISHED7,
     ):
         numeral = numeral.lower()
@@ -79,6 +79,8 @@ def assign_roman_numeral(chord: Chord, key: Key) -> str:
         suffix = "6"
     elif chord.quality == ChordQuality.MINOR6:
         suffix = "6"
+    elif chord.quality == ChordQuality.MINOR_MAJOR7:
+        suffix = "(maj7)"
 
     return accidental + numeral + suffix
 
@@ -116,6 +118,6 @@ def _fallback_numeral(chord: Chord, interval: int) -> str:
     """Generate a roman numeral when chord root isn't near any scale degree."""
     # Simple fallback based on semitone interval
     numeral = f"[{interval}]"
-    if chord.quality in (ChordQuality.MINOR, ChordQuality.MINOR7):
+    if chord.quality in (ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR_MAJOR7):
         return numeral.lower()
     return numeral

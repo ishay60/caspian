@@ -32,6 +32,7 @@ _QUALITY_TO_SUFFIX: dict[ChordQuality, str] = {
     ChordQuality.DOMINANT7SUS4: "7sus4",
     ChordQuality.MINOR6: "m6",
     ChordQuality.MAJOR6: "6",
+    ChordQuality.MINOR_MAJOR7: "m(maj7)",
 }
 
 # Functional groups for diatonic exchange (degree -> function name)
