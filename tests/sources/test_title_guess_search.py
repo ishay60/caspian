@@ -82,3 +82,35 @@ def test_latin_title_guesses_skip_tab4u(monkeypatch):
     TestClient(api.app).get("/api/search-songs", params={"q": "So What Miles Davis Quintet", "source": "all"})
     assert "So What Miles Davis Quintet" in tab4u_asked
     assert not any(t in tab4u_asked for t in ("So What Miles Davis", "Miles Davis Quintet"))
+
+
+def test_a_guitar_pro_file_does_not_stop_the_title_search(monkeypatch):
+    # "Chão de Giz Zé Ramalho": UG's search found only its Guitar Pro file,
+    # which is no card of its own, so nothing relevant was listed (live, 13 Dec 2026).
+    asked = _fake_ug(monkeypatch, {
+        "Chão de Giz Zé Ramalho": [r("Chão De Giz", "Zé Ramalho", "gp")],
+        "Chão de Giz": [r("Chão De Giz", "Zé Ramalho")],
+    })
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "Chão de Giz Zé Ramalho", "source": "ug"}).json()
+    assert "Chão de Giz" in asked
+    top = body["results"][0]
+    assert (top["title"], top["kind"]) == ("Chão De Giz", "chords")
+
+
+def test_a_tab_page_alone_does_not_stop_the_search_for_chords(monkeypatch):
+    # "besame mucho consuelo velazquez": UG's search found only a tab page
+    # with no chords; "besame mucho" alone finds chord sheets.
+    asked = _fake_ug(monkeypatch, {
+        "besame mucho consuelo velazquez": [r("Bésame Mucho", "Consuelo Velazquez", "tab")],
+        "besame mucho": [r("Bésame Mucho", "Misc Traditional")],
+    })
+    body = TestClient(api.app).get(
+        "/api/search-songs", params={"q": "besame mucho consuelo velazquez", "source": "ug"}).json()
+    assert "besame mucho" in asked
+    assert any(x["kind"] == "chords" and x["title"] == "Bésame Mucho" for x in body["results"])
+
+
+def test_asking_for_a_tab_takes_the_tab_page_as_found(monkeypatch):
+    asked = _fake_ug(monkeypatch, {"so what miles davis tab": [r("So What", "Miles Davis", "tab")]})
+    TestClient(api.app).get("/api/search-songs", params={"q": "so what miles davis tab", "source": "ug"})
+    assert "so what" not in asked and "so what miles" not in asked
