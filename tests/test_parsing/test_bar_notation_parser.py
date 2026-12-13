@@ -349,3 +349,37 @@ def test_bar_with_parenthesized_extension_is_parsed():
     song = BarNotationParser().parse("| G9/B | C7(b9) | F |")
     symbols = [c.symbol for s in song.sections for b in s.bars for c in b.content.chords]
     assert symbols == ["G9/B", "C7(b9)", "F"]
+
+
+class TestOneLineBarPaste:
+    """A paste of one line of bars used to be refused (Notion card, 13 Dec 2026)."""
+
+    def _chords(self, text):
+        from caspian.parsing.registry import get_global_registry
+        song = get_global_registry().parse(text)
+        return [c.symbol for s in song.sections for b in s.bars for c in b.content.chords]
+
+    def test_single_line(self):
+        assert self._chords("| C | A7 | Dm | G7 |") == ["C", "A7", "Dm", "G7"]
+
+    def test_no_spaces(self):
+        assert self._chords("|C|A7|Dm|G7|") == ["C", "A7", "Dm", "G7"]
+
+    def test_no_outer_pipes(self):
+        assert self._chords("C | A7 | Dm | G7") == ["C", "A7", "Dm", "G7"]
+
+    def test_two_chords_in_a_bar(self):
+        assert self._chords("| G | D | Am | G D | C |") == ["G", "D", "Am", "G", "D", "C"]
+
+    def test_repeat_bar_and_slashes(self):
+        assert self._chords("| C / / / | % | F | G |") == ["C", "C", "F", "G"]
+
+    def test_with_section_name(self):
+        assert self._chords("Verse:\n| C | A7 | Dm | G7 |") == ["C", "A7", "Dm", "G7"]
+
+    def test_bar_line_under_other_text(self):
+        assert self._chords("My song\n| Am | F | C | G |") == ["Am", "F", "C", "G"]
+
+    def test_chord_then_lyrics_is_not_bars(self):
+        from caspian.parsing.bar_notation_parser import BarNotationParser
+        assert not BarNotationParser().is_pure_bar_line("C | here comes the sun")
