@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buildTeacherNotes } from './teacherNotes';
+import { buildTeacherNotes, displaySymbol } from './teacherNotes';
 import type { ChordAnalysis, Key, Section } from '../types';
 
 const key: Key = { root_name: 'C', root: 0, mode: 'major', scale_pitches: [0, 2, 4, 5, 7, 9, 11] };
@@ -34,9 +34,9 @@ test('devices are counted with examples and one place per section, most telling 
   expect(n.devices.map(d => d.id)).toEqual(['line_cliche', 'secondary_dominant', 'borrowed']);
   const sd = n.devices[1];
   expect(sd.count).toBe(2);
-  expect(sd.examples).toEqual(['A7 (V7/ii)']);
+  expect(sd.examples).toEqual([{ text: 'A7 (V7/ii)' }]);
   expect(sd.places).toEqual([{ s: 0, c: 1, section: 'Verse', symbol: 'A7' }, { s: 2, c: 1, section: 'Verse', symbol: 'A7' }]);
-  expect(n.devices[2].examples).toEqual(['Fm (iv)']);
+  expect(n.devices[2].examples).toEqual([{ text: 'Fm (iv)' }]);
   expect(n.devices[0].learn).toBe('line_cliche');
 });
 
@@ -46,5 +46,49 @@ test('a song with every chord in the key has no devices, and key moves are liste
   const n = buildTeacherNotes([{ name: 'Verse', chords: [chord('C'), chord('F')] }, up], key);
   expect(n.devices).toEqual([]);
   expect(n.repeats).toBe(false);
-  expect(n.moves).toEqual([{ s: 1, section: 'Last chorus', to: d, relation: 'other' }]);
+  expect(n.moves).toEqual([{ s: 1, section: 'Last chorus', to: d, relation: 'other', home: false }]);
+});
+
+// Live check of Something (13 Dec 2026): verses with one chord changed got letters D, E, G.
+test('sections with mostly the same chords share a letter', () => {
+  const v1: Section = { name: 'Verse', chords: ['C', 'Cmaj7', 'C7', 'F', 'D7', 'G', 'Am', 'D', 'G'].map(x => chord(x)) };
+  const v2: Section = { name: 'Verse', chords: ['C', 'Cmaj7', 'C7', 'F', 'D7', 'G', 'Am', 'D7', 'G'].map(x => chord(x)) };
+  const br: Section = { name: 'Bridge', chords: ['A', 'C#m', 'F#m', 'D', 'G', 'A'].map(x => chord(x)) };
+  const n = buildTeacherNotes([v1, br, v2], key);
+  expect(n.form.map(p => p.letter)).toEqual(['A', 'B', 'A']);
+});
+
+test('a deceptive cadence shows where it lands; a chord in a key area names that key', () => {
+  const a: Key = { root_name: 'A', root: 9, mode: 'major', scale_pitches: [] };
+  const sec: Section = {
+    name: 'Bridge',
+    chords: [
+      chord('G/D', { deceptive_resolution: 'V-vi', is_diatonic: true }), chord('Am'),
+      borrowed('G', 'bVII'),
+    ],
+  };
+  sec.chords[2] = { ...sec.chords[2], local_key: a, local_numeral: 'bVII' };
+  const n = buildTeacherNotes([sec], key);
+  expect(n.devices.find(d => d.id === 'deceptive')!.examples).toEqual([{ text: 'G/D → Am' }]);
+  expect(n.devices.find(d => d.id === 'borrowed')!.examples).toEqual([{ text: 'G (bVII)', key: a }]);
+});
+
+// אין לי ארץ אחרת has a Dorian feel: its major IV is the mode, not a borrowed chord.
+test('the mode’s own chord is not listed as borrowed when the song has that feel', () => {
+  const dm: Key = { root_name: 'D', root: 2, mode: 'natural_minor', scale_pitches: [] };
+  const g = chord('G', { is_diatonic: false, roman_numeral: 'IV', interpretations: [
+    { type: 'borrowed', detail: 'Borrowed from D Dorian', confidence: 0.8 },
+  ] });
+  const sec: Section = { name: 'Verse', chords: [chord('Dm'), g, chord('Dm')] };
+  expect(buildTeacherNotes([sec], dm, 'dorian').devices).toEqual([]);
+  expect(buildTeacherNotes([sec], dm, null).devices.map(d => d.id)).toEqual(['borrowed']);
+});
+
+test('A4 reads as Asus4; going back to the song key is a return home', () => {
+  expect(displaySymbol('A4')).toBe('Asus4');
+  expect(displaySymbol('A4/E')).toBe('Asus4/E');
+  expect(displaySymbol('Am7')).toBe('Am7');
+  const a: Key = { root_name: 'A', root: 9, mode: 'major', scale_pitches: [] };
+  const solo: Section = { name: 'Solo', chords: [chord('C')], key, key_change: { from_key: a, to_key: key, relation: 'chromatic_mediant' } };
+  expect(buildTeacherNotes([solo], key).moves[0].home).toBe(true);
 });
