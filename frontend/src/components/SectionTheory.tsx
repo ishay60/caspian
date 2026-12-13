@@ -1,6 +1,7 @@
 import type { Cadence, KeyChange, Section } from '../types';
 import type { Translations } from '../lib/i18n';
 import { useSettings } from '../lib/settingsContext';
+import { modeAnchor, modeText } from '../lib/modes';
 
 const MODE_NAMES = ['major', 'natural_minor', 'harmonic_minor', 'melodic_minor', 'dorian', 'phrygian', 'phrygian_dominant', 'mixolydian'] as const;
 
@@ -53,6 +54,22 @@ export function SectionKeyLine({ section, songKeyRoot, songKeyMode }: {
             : t.noPivot}
         </>
       )}
+    </p>
+  );
+}
+
+/** The mode a section sounds in, when it has one of its own (a Freygish verse in a minor song). */
+export function SectionModeLine({ section }: { section: Section }) {
+  const { t } = useSettings();
+  const m = section.mode;
+  if (!m) return null;
+  return (
+    <p className="text-sm" data-testid="section-mode" style={{ color: 'var(--color-text-secondary)' }}>
+      {t.sectionMode}{' '}
+      <a href={modeAnchor(m.mode)} title={t.modeHeardTitle} className="font-semibold underline decoration-1 underline-offset-2" style={{ color: 'var(--color-text)' }}>
+        {modeText(m, t)}
+      </a>
+      {' · '}<span dir="ltr">{m.signature.split(' ').join(', ')}</span>
     </p>
   );
 }

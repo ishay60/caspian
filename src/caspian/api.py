@@ -134,6 +134,8 @@ class ChordAnalysisResponse(BaseModel):
     local_key: SectionKeyResponse | None = None
     local_numeral: str | None = None
     local_diatonic: bool = False
+    # The mode this chord is a signature chord of ("mixolydian" for bVII), if any.
+    mode_signature: str | None = None
 
 
 class BassNoteResponse(BaseModel):
@@ -218,6 +220,13 @@ class KeyCycleResponse(BaseModel):
     detail: str
 
 
+class ModeResponse(BaseModel):
+    mode: str            # mixolydian, dorian, lydian, aeolian, phrygian, phrygian_dominant
+    tonic: int
+    tonic_name: str
+    signature: str       # numerals of the chords that show it, e.g. "bVII"
+
+
 class SectionResponse(BaseModel):
     name: str
     chords: list[ChordAnalysisResponse]
@@ -233,6 +242,7 @@ class SectionResponse(BaseModel):
     cadences: list[CadenceResponse] = []
     key_areas: list[KeyAreaResponse] = []
     key_cycle: KeyCycleResponse | None = None
+    mode: ModeResponse | None = None   # set when the section has a mode of its own
 
 
 class KeyResponse(BaseModel):
@@ -305,6 +315,7 @@ class AnalyzeResponse(BaseModel):
     capo: int = 0
     # "mixolydian" or "dorian": the mode the song sounds in, within its major/minor key.
     modal_color: str | None = None
+    mode: ModeResponse | None = None
 
 
 class LlmSectionNarrative(BaseModel):
@@ -416,7 +427,14 @@ def _serialize_analysis(analysis: SongAnalysis) -> AnalyzeResponse:
         ),
         sections=[_serialize_section(s, key) for s in analysis.sections],
         modal_color=analysis.modal_color,
+        mode=_mode(analysis.mode),
     )
+
+
+def _mode(m) -> ModeResponse | None:
+    if m is None:
+        return None
+    return ModeResponse(mode=m.mode, tonic=m.tonic, tonic_name=m.tonic_name, signature=m.signature)
 
 
 def _section_key(k: Key) -> SectionKeyResponse:
@@ -485,6 +503,7 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
             moves=section.key_cycle.moves, start_root=section.key_cycle.start_root,
             detail=section.key_cycle.detail,
         ) if section.key_cycle else None,
+        mode=_mode(section.mode),
         name=section.name.strip(),  # "[ ]" in a paste: a section with no name
         chords=chords,
         bass_line=[_serialize_bass_note(bn, key) for bn in section.bass_line],
@@ -553,6 +572,7 @@ def _serialize_chord(ca: ChordAnalysis, key: Key) -> ChordAnalysisResponse:
         local_key=_section_key(ca.local_key) if ca.local_key else None,
         local_numeral=ca.local_numeral,
         local_diatonic=ca.local_diatonic,
+        mode_signature=ca.mode_signature,
     )
 
 

@@ -11,6 +11,7 @@ import { choiceKey, orderByChoice, setBorrowedChoice, useBorrowedChoice } from '
 import { chordWhy, plainChord } from '../lib/chordWhy';
 import { playChordsInTurn } from '../lib/playbackEngine';
 import { learnAnchor } from '../lib/learnContent';
+import { modeAnchor, modeName } from '../lib/modes';
 
 interface Props {
   chord: ChordAnalysis;
@@ -72,6 +73,14 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
         <a href={learnAnchor(fn)} className="text-xs underline" style={{ color: 'var(--color-text-secondary)' }} data-testid="chord-learn-more">
           {t.learnMore.replace('{name}', fnName)}
         </a>
+        {chord.mode_signature && (
+          <p className="text-sm mt-2" data-testid="chord-mode-signature" style={{ color: 'var(--color-text)' }}>
+            {t.modeSignatureChord.replace('{mode}', modeName(chord.mode_signature, t))}{' '}
+            <a href={modeAnchor(chord.mode_signature)} className="text-xs underline" style={{ color: 'var(--color-text-secondary)' }}>
+              {t.learnMore.replace('{name}', modeName(chord.mode_signature, t))}
+            </a>
+          </p>
+        )}
         {chord.deceptive_resolution && (
           <p className="text-sm mt-2" style={{ color: 'var(--color-text-secondary)' }}>{chord.deceptive_resolution}</p>
         )}

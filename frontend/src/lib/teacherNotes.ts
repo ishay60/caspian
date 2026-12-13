@@ -96,7 +96,9 @@ export function displaySymbol(symbol: string): string {
 }
 
 const sameKey = (a: Key, b: Key) => a.root === b.root && a.mode === b.mode;
-const MODE_NAME: Record<string, string> = { mixolydian: 'Mixolydian', dorian: 'Dorian' };
+const MODE_NAME: Record<string, string> = {
+  mixolydian: 'Mixolydian', dorian: 'Dorian', phrygian: 'Phrygian', phrygian_dominant: 'Phrygian Dominant',
+};
 
 /** Which device a chord shows, if any. A chord counts once, as its colour on the sheet says. */
 function chordDevice(

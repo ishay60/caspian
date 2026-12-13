@@ -13,6 +13,12 @@ export interface LearnTopic {
   exampleLabel: Record<Language, string>;
   example: string[];
   source: { label: string; url: string };
+  /** Shown under another topic (the modes under "Modes"), not in the page's top list. */
+  parent?: string;
+  /** The notes of the scale, e.g. "D E F G A B C" (for the modes). */
+  scale?: string;
+  /** Songs that use it, each with where that is said. */
+  songs?: { name: string; note?: Record<Language, string>; url: string }[];
 }
 
 /** Intervals above the root for the chord qualities the examples use. */
@@ -146,12 +152,129 @@ export const LEARN_TOPICS: LearnTopic[] = [
     id: 'modes',
     title: { en: 'Modes', he: 'מודוסים' },
     text: {
-      en: 'Major and minor are two of seven modes. Mixolydian is major with a lowered 7th, so in G it has F, not F#: G – F – C – G is pure Mixolydian rock. Dorian is minor with a raised 6th. When a borrowed chord comes from one of these modes, the chord panel names it: F in a G major song comes from G Mixolydian.',
-      he: 'מז׳ור ומינור הם שניים משבעה מודוסים. מיקסולידי הוא מז׳ור עם שביעית מונמכת, ולכן בסול יש בו F ולא F#: G – F – C – G הוא רוק מיקסולידי טהור. דורי הוא מינור עם שישית מוגבהת. כשאקורד שאול מגיע מאחד המודוסים האלה, חלון האקורד מציין אותו: F בשיר בסול מז׳ור מגיע מסול מיקסולידי.',
+      en: 'Major and minor are two of seven modes. All seven use the notes of one major scale, each starting from a different note, so each has its own mix of high and low steps and its own sound. Three are "major" (Ionian, Lydian, Mixolydian: a major chord on the home note), four are "minor" (Dorian, Phrygian, Aeolian, Locrian). A song sounds in a mode when the chord only that mode has keeps coming back and resolves home: F in a G song (Mixolydian), D in an A minor song (Dorian). Caspian names the mode next to the key when it hears that, marks those chords with a small dot, and names a section\'s own mode when it differs from the song\'s. The key and numerals stay major or minor, so the sheet still reads the usual way.',
+      he: 'מז׳ור ומינור הם שניים משבעה מודוסים. כל השבעה משתמשים בצלילים של סולם מז׳ור אחד, וכל אחד מתחיל מצליל אחר, ולכן לכל אחד יש סדר אחר של טונים וחצאי טונים וצליל משלו. שלושה הם "מז׳וריים" (יוני, לידי, מיקסולידי: אקורד מז׳ור על צליל הבית) וארבעה "מינוריים" (דורי, פריגי, אאולי, לוקרי). שיר נשמע במודוס כשהאקורד שרק למודוס הזה יש חוזר שוב ושוב ונפתר הביתה: F בשיר בסול (מיקסולידי), D בשיר בלה מינור (דורי). כספיאן כותב את המודוס ליד הסולם כשהוא שומע את זה, מסמן את האקורדים האלה בנקודה קטנה, ומציין מודוס של חלק כשהוא שונה מזה של השיר. הסולם והספרות נשארים מז׳ור או מינור, כך שהדף נקרא כרגיל.',
     },
     exampleLabel: { en: 'G Mixolydian: I – bVII – IV – I', he: 'סול מיקסולידי: I – bVII – IV – I' },
     example: ['G', 'F', 'C', 'G'],
-    source: { label: 'Twentieth- and Twenty-First-Century Music (Univ. of Iowa): Mode', url: 'https://pressbooks.uiowa.edu/twentieth-and-twenty-first-century-music/chapter/mode/' },
+    source: { label: 'Open Music Theory: Diatonic modes', url: 'https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/' },
+  },
+  {
+    id: 'mode-ionian', parent: 'modes', scale: 'C D E F G A B',
+    title: { en: 'Ionian (major)', he: 'יוני (מז׳ור)' },
+    text: {
+      en: 'The major scale itself. Its home chord is major, IV and V are major, and the 7th note is a half step under home, so V pulls hard back to I. Most pop, folk and Israeli songs are here, and Caspian says nothing extra about them.',
+      he: 'סולם המז׳ור עצמו. אקורד הבית מז׳ורי, IV ו-V מז׳וריים, והצליל השביעי נמצא חצי טון מתחת לבית, ולכן V נמשך חזק בחזרה ל-I. רוב שירי הפופ, הזמר והשירים הישראליים נמצאים כאן, וכספיאן לא מוסיף עליהם דבר.',
+    },
+    exampleLabel: { en: 'C Ionian: I – IV – V – I', he: 'דו יוני: I – IV – V – I' },
+    example: ['C', 'F', 'G', 'C'],
+    source: { label: 'Open Music Theory: Diatonic modes', url: 'https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/' },
+  },
+  {
+    id: 'mode-dorian', parent: 'modes', scale: 'A B C D E F# G',
+    title: { en: 'Dorian', he: 'דורי' },
+    text: {
+      en: 'Minor with a raised 6th. In A Dorian the 6th is F#, so the IV chord is D major instead of Dm. Its signature is the "Dorian shuttle": i – IV – i – IV. Caspian hears Dorian in a minor song when the major IV keeps going back to i.',
+      he: 'מינור עם שישית מוגבהת. בלה דורי השישית היא F#, ולכן אקורד ה-IV הוא D מז׳ור ולא Dm. הסימן שלו הוא "המעבורת הדורית": i – IV – i – IV. כספיאן שומע דורי בשיר מינורי כשה-IV המז׳ורי חוזר שוב ושוב ל-i.',
+    },
+    exampleLabel: { en: 'A Dorian: i – IV – i – IV', he: 'לה דורי: i – IV – i – IV' },
+    example: ['Am7', 'D', 'Am7', 'D'],
+    source: { label: 'Open Music Theory: Modal schemas', url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+    songs: [
+      { name: 'Oye Como Va (Tito Puente, Santana)', url: 'https://en.wikipedia.org/wiki/Dorian_mode' },
+      { name: 'Scarborough Fair', url: 'https://en.wikipedia.org/wiki/Dorian_mode' },
+      { name: 'Get Lucky (Daft Punk)', note: { en: 'a Dorian shuttle, though more ambiguous', he: 'מעבורת דורית, אם כי פחות חד־משמעית' }, url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+    ],
+  },
+  {
+    id: 'mode-phrygian', parent: 'modes', scale: 'E F G A B C D',
+    title: { en: 'Phrygian', he: 'פריגי' },
+    text: {
+      en: 'Minor with a lowered 2nd: the note just above home is only a half step up. That gives the bII chord (F in E Phrygian), a major chord that sinks straight back onto the minor tonic. Rocking between i and bII is the Phrygian sound of much metal and of flamenco.',
+      he: 'מינור עם שנייה מונמכת: הצליל שמעל הבית רחוק ממנו רק חצי טון. משם בא אקורד ה-bII (F במי פריגי), אקורד מז׳ור ששוקע ישר בחזרה לאקורד הבית המינורי. נדנוד בין i ל-bII הוא הצליל הפריגי של הרבה מטאל ופלמנקו.',
+    },
+    exampleLabel: { en: 'E Phrygian: i – bII – i – bII', he: 'מי פריגי: i – bII – i – bII' },
+    example: ['Em', 'F', 'Em', 'F'],
+    source: { label: 'Dummies: Phrygian mode on the guitar', url: 'https://www.dummies.com/art-center/music/guitar/how-to-play-the-guitar-in-phrygian-mode/' },
+    songs: [
+      { name: 'Remember Tomorrow (Iron Maiden)', note: { en: 'Em – F', he: 'Em – F' }, url: 'https://www.dummies.com/art-center/music/guitar/how-to-play-the-guitar-in-phrygian-mode/' },
+      { name: 'Symphony of Destruction (Megadeth)', note: { en: 'F5 – E5', he: 'F5 – E5' }, url: 'https://www.dummies.com/art-center/music/guitar/how-to-play-the-guitar-in-phrygian-mode/' },
+    ],
+  },
+  {
+    id: 'mode-phrygian_dominant', parent: 'modes', scale: 'E F G# A B C D',
+    title: { en: 'Phrygian dominant (Freygish, Hijaz)', he: 'פריגי דומיננטי (פריגיש, חיג׳אז)' },
+    text: {
+      en: 'Phrygian with a major 3rd, so home is a major chord with the half step above it: E F G# A B C D. It is the "Jewish scale" of Hebrew prayer and klezmer (Ahava Rabbah, Freygish) and maqam Hijaz in Arabic music. Its chords are I, bII, iv and vii (E, F, Am, Dm in E). A chord sheet usually writes it as the minor key a fifth below (E F Dm looks like A minor), so Caspian names the mode\'s own home chord: the E, not the Am.',
+      he: 'פריגי עם טרצה גדולה, כך שהבית הוא אקורד מז׳ור עם חצי טון מעליו: E F G# A B C D. זה "הסולם היהודי" של התפילה והכליזמר (אהבה רבה, פריגיש) ומקאם חיג׳אז במוזיקה הערבית. האקורדים שלו הם I, bII, iv ו-vii (E, F, Am, Dm במי). דף אקורדים כותב אותו בדרך כלל כמינור שנמצא קווינטה מתחתיו (E F Dm נראה כמו לה מינור), ולכן כספיאן מציין את אקורד הבית של המודוס עצמו: E, לא Am.',
+    },
+    exampleLabel: { en: 'G Phrygian dominant (Hava Nagila): I – iv – I – vii – I', he: 'סול פריגי דומיננטי (הבה נגילה): I – iv – I – vii – I' },
+    example: ['G', 'Cm', 'G', 'Fm', 'G'],
+    source: { label: 'Wikipedia: Phrygian dominant scale', url: 'https://en.wikipedia.org/wiki/Phrygian_dominant_scale' },
+    songs: [
+      { name: 'Hava Nagila (הבה נגילה)', note: { en: 'verse in G Phrygian dominant', he: 'הבית בסול פריגי דומיננטי' }, url: 'https://www.hooktheory.com/theorytab/view/abraham-zevi-idelsohn/hava-nagila' },
+      { name: 'Misirlou', url: 'https://en.wikipedia.org/wiki/Phrygian_dominant_scale' },
+      { name: 'הסולם הספרדי / פריגי דומיננטי (גיטר פריק)', note: { en: 'Hebrew lesson: E – F, chords I bII iv vii', he: 'שיעור בעברית: E – F, אקורדים I bII iv vii' }, url: 'https://guitarfreak.co.il/%D7%A1%D7%95%D7%9C%D7%9E%D7%95%D7%AA-%D7%A1%D7%95%D7%9C%D7%9D-%D7%A4%D7%A8%D7%99%D7%92%D7%99-%D7%93%D7%95%D7%9E%D7%99%D7%A0%D7%A0%D7%98-%D7%A1%D7%95%D7%9C%D7%9D-%D7%A1%D7%A4%D7%A8%D7%93%D7%99/' },
+    ],
+  },
+  {
+    id: 'mode-lydian', parent: 'modes', scale: 'C D E F# G A B',
+    title: { en: 'Lydian', he: 'לידי' },
+    text: {
+      en: 'Major with a raised 4th (F# in C). That turns the II chord major: D in C. Its signatures are the "Lydian shuttle" I – II – I – II and the Lydian cadence II – IV – I. A D7 that goes on to G is not Lydian: that is the V of V.',
+      he: 'מז׳ור עם רביעית מוגבהת (F# בדו). זה הופך את אקורד ה-II למז׳ורי: D בדו. הסימנים שלו הם "המעבורת הלידית" I – II – I – II והקדנצה הלידית II – IV – I. D7 שממשיך ל-G הוא לא לידי: זו הדומיננטה של הדומיננטה.',
+    },
+    exampleLabel: { en: 'C Lydian: I – II – IV – I', he: 'דו לידי: I – II – IV – I' },
+    example: ['C', 'D', 'F', 'C'],
+    source: { label: 'Open Music Theory: Modal schemas', url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+    songs: [
+      { name: 'Sara (Fleetwood Mac)', note: { en: 'Lydian shuttle', he: 'מעבורת לידית' }, url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+      { name: 'Forget You (Cee Lo Green)', note: { en: 'Lydian cadence', he: 'קדנצה לידית' }, url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+      { name: 'Blue Jay Way (The Beatles)', url: 'https://en.wikipedia.org/wiki/Lydian_mode' },
+    ],
+  },
+  {
+    id: 'mode-mixolydian', parent: 'modes', scale: 'G A B C D E F',
+    title: { en: 'Mixolydian', he: 'מיקסולידי' },
+    text: {
+      en: 'Major with a lowered 7th: F instead of F# in G. Home has no leading note, so instead of V – I, rock leans on bVII: I – bVII (the "subtonic shuttle") and bVII – IV – I (the "double plagal"). When a song in a major key keeps using the major chord a whole step below home, Caspian says Mixolydian.',
+      he: 'מז׳ור עם שביעית מונמכת: F במקום F# בסול. אין צליל מוביל אל הבית, ולכן במקום V – I הרוק נשען על bVII: I – bVII ("מעבורת התת־טוניקה") ו-bVII – IV – I ("הפלגאלית הכפולה"). כששיר במז׳ור חוזר שוב ושוב לאקורד המז׳ורי שטון שלם מתחת לבית, כספיאן אומר מיקסולידי.',
+    },
+    exampleLabel: { en: 'G Mixolydian: I – bVII – IV – I', he: 'סול מיקסולידי: I – bVII – IV – I' },
+    example: ['G', 'F', 'C', 'G'],
+    source: { label: 'Open Music Theory: Modal schemas', url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+    songs: [
+      { name: 'Sweet Home Alabama (Lynyrd Skynyrd)', url: 'https://en.wikipedia.org/wiki/Mixolydian_mode' },
+      { name: 'Norwegian Wood (The Beatles)', url: 'https://en.wikipedia.org/wiki/Mixolydian_mode' },
+      { name: 'Tired of Waiting for You (The Kinks)', note: { en: 'subtonic shuttle', he: 'מעבורת תת־טוניקה' }, url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+    ],
+  },
+  {
+    id: 'mode-aeolian', parent: 'modes', scale: 'A B C D E F G',
+    title: { en: 'Aeolian (natural minor)', he: 'אאולי (מינור טבעי)' },
+    text: {
+      en: 'Minor with no raised notes: no G# in A minor, so no major V. Instead the music moves through bVI and bVII: the "Aeolian shuttle" i – bVII – bVI – bVII and the "Aeolian cadence" bVI – bVII – i. Caspian says Aeolian when a minor song uses bVI and bVII and never the major V or the Dorian IV.',
+      he: 'מינור בלי צלילים מוגבהים: אין G# בלה מינור, ולכן אין V מז׳ורי. במקום זה המוזיקה עוברת דרך bVI ו-bVII: "המעבורת האאולית" i – bVII – bVI – bVII ו"הקדנצה האאולית" bVI – bVII – i. כספיאן אומר אאולי כששיר מינורי משתמש ב-bVI וב-bVII ואף פעם לא ב-V המז׳ורי או ב-IV הדורי.',
+    },
+    exampleLabel: { en: 'A Aeolian: i – bVII – bVI – bVII – i', he: 'לה אאולי: i – bVII – bVI – bVII – i' },
+    example: ['Am', 'G', 'F', 'G', 'Am'],
+    source: { label: 'Open Music Theory: Modal schemas', url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+    songs: [
+      { name: 'Somebody That I Used to Know (Gotye)', note: { en: 'Aeolian shuttle in the chorus', he: 'מעבורת אאולית בפזמון' }, url: 'https://viva.pressbooks.pub/openmusictheory/chapter/modal-schemas/' },
+      { name: 'All Along the Watchtower (Bob Dylan)', url: 'https://en.wikipedia.org/wiki/Aeolian_mode' },
+      { name: 'Losing My Religion (R.E.M.)', url: 'https://en.wikipedia.org/wiki/Aeolian_mode' },
+    ],
+  },
+  {
+    id: 'mode-locrian', parent: 'modes', scale: 'B C D E F G A',
+    title: { en: 'Locrian', he: 'לוקרי' },
+    text: {
+      en: 'The seventh mode: both the 2nd and the 5th are lowered, so the home chord is diminished (B D F). It is the only mode whose tonic chord is diminished, and it is almost never used in folk or pop. Caspian does not look for it.',
+      he: 'המודוס השביעי: גם השנייה וגם החמישית מונמכות, ולכן אקורד הבית מוקטן (B D F). זה המודוס היחיד שאקורד הבית שלו מוקטן, והוא כמעט לא מופיע בזמר ובפופ. כספיאן לא מחפש אותו.',
+    },
+    exampleLabel: { en: 'B Locrian: i° – bII – i°', he: 'סי לוקרי: i° – bII – i°' },
+    example: ['Bdim', 'C', 'Bdim'],
+    source: { label: 'Wikipedia: Locrian mode', url: 'https://en.wikipedia.org/wiki/Locrian_mode' },
   },
 ];
 

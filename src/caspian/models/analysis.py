@@ -9,6 +9,16 @@ from caspian.models.input import ChordLyricsLine
 from caspian.models.key import Key
 
 
+@dataclass
+class ModeReading:
+    """The mode a passage sounds in, read from its chords (analysis/modes.py)."""
+    mode: str                       # "mixolydian", "dorian", "lydian", "aeolian", "phrygian", "phrygian_dominant"
+    tonic: int                      # pitch class of the mode's home chord
+    tonic_name: str
+    signature: str                  # the numerals that show the mode, e.g. "bVII"
+    positions: list[int] = field(default_factory=list)   # indices of the chords that show it
+
+
 @dataclass(frozen=True)
 class AnalysisInterpretation:
     """A single interpretation of a chord's function."""
@@ -37,6 +47,8 @@ class ChordAnalysis:
     local_key: Key | None = None
     local_numeral: str | None = None
     local_diatonic: bool = False   # the chord belongs to local_key
+    # The mode this chord is a signature chord of (bVII in Mixolydian), if any.
+    mode_signature: str | None = None
 
 
 @dataclass
@@ -172,6 +184,7 @@ class SectionAnalysis:
     cadences: list[Cadence] = field(default_factory=list)
     key_areas: list[KeyArea] = field(default_factory=list)
     key_cycle: KeyCycle | None = None
+    mode: ModeReading | None = None      # the mode the section sounds in, if not plain major/minor
 
 
 @dataclass
@@ -183,3 +196,5 @@ class SongAnalysis:
     sections: list[SectionAnalysis] = field(default_factory=list)
     # "mixolydian" or "dorian" when the song in a major/minor key sounds in that mode.
     modal_color: str | None = None
+    # The mode the song sounds in (any of modes.MODES), with its home and signature chords.
+    mode: ModeReading | None = None

@@ -2,6 +2,7 @@ import type { ChordAnalysis } from '../types';
 import { getChordColor, getChordFunction, harmonicFunctions } from '../lib/chordColor';
 import { useSettings } from '../lib/settingsContext';
 import { FunctionMark } from './FunctionMark';
+import { modeName } from '../lib/modes';
 
 interface Props {
   chord: ChordAnalysis;
@@ -37,11 +38,15 @@ export function ChordBadge({ chord, selected, onClick }: Props) {
     >
       <span className="block font-semibold text-[1.0625rem] leading-tight" style={{ color }}>
         {chord.symbol}
+        {chord.mode_signature && (
+          <span aria-hidden data-testid="mode-signature-mark" title={t.modeSignatureShort.replace('{mode}', modeName(chord.mode_signature, t))}
+                className="inline-block align-super ms-0.5 rounded-full" style={{ width: 5, height: 5, backgroundColor: 'currentColor', opacity: 0.7 }} />
+        )}
       </span>
       <span className="flex items-center justify-center gap-1 text-xs leading-tight mt-0.5" style={{ color: 'var(--color-neutral)' }}>
         <span dir="ltr">{numeral}{local && <span style={{ fontSize: '0.85em', opacity: 0.8 }}>/{local}</span>}</span>
         <FunctionMark fn={fn} size={9} color={color} />
-        <span className="sr-only">{local ? ` ${t.inKey} ${local}` : ''}, {fnName}</span>
+        <span className="sr-only">{local ? ` ${t.inKey} ${local}` : ''}, {fnName}{chord.mode_signature ? `, ${t.modeSignatureShort.replace('{mode}', modeName(chord.mode_signature, t))}` : ''}</span>
       </span>
     </button>
   );
