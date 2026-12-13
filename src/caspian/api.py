@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from fastapi import HTTPException
 
 from caspian.sources.base import SearchResult, match_score, rank_results, song_query, title_guesses
-from caspian.sources.transliterate import is_latin_query, model_spellings, to_hebrew
+from caspian.sources.transliterate import HEBREW, is_latin_query, model_spellings, to_hebrew
 from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content
 from caspian.sources.tab4u import Tab4uSource
 from caspian.sources.converter import convert_raw_to_song_input, raw_to_editable_text
@@ -1029,6 +1029,8 @@ async def uberchord_proxy(chord_name: str):
 # Longest wait for Tab4u when the query is in English letters (seconds).
 # Hebrew queries took 0.6-0.9 s live; a stuck Tab4u search took 19.6 s.
 LATIN_TAB4U_TIMEOUT = 4.0
+# Results read from one Tab4u search page (it is one request either way).
+TAB4U_RESULTS = 50
 
 
 @app.get("/api/search-songs", response_model=SearchSongsResponse)
@@ -1083,7 +1085,10 @@ async def search_songs(
             # Ask for every version: the ranking below picks the best and keeps the rest.
             jobs.append(from_site("ug", UltimateGuitarSource, text, 50))
         if source in ["all", "tab4u"] and tab4u:
-            jobs.append(from_site("tab4u", Tab4uSource, text, limit, tab4u_timeout))
+            # Every result on Tab4u's page, not just the first `limit`: the page
+            # is fetched anyway, and "רק בשבילו" lists other songs with רק before
+            # it (live, 13 Dec 2026). The ranking below trims to `limit`.
+            jobs.append(from_site("tab4u", Tab4uSource, text, TAB4U_RESULTS, tab4u_timeout))
         return [r for found in await asyncio.gather(*jobs) for r in found]
 
     async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:
@@ -1128,6 +1133,19 @@ async def search_songs(
                 results = [r for r in results if not (r.url in seen or seen.add(r.url))]
         else:
             results = await ask(q)
+
+        # The rule spelling (last) comes from the word table, so it is the safest.
+        hebrew_words = (searched_as[-1:] if searched_as else [q]) if source != "ug" else []
+        words = [w for w in (hebrew_words[0].split() if hebrew_words else []) if HEBREW.search(w)]
+        if len(words) >= 2 and not any(
+            match_score(q, r, tuple(searched_as)) == 2 for r in results
+        ):
+            # Tab4u matches any of the words, so a short common one (רק) can fill
+            # its page with other songs. The longest word alone finds fewer.
+            longest = max(words, key=len)
+            more = await from_site("tab4u", Tab4uSource, longest, TAB4U_RESULTS, tab4u_timeout)
+            seen = {r.url for r in results}
+            results = results + [r for r in more if not (r.url in seen or seen.add(r.url))]
 
         if not any(match_score(q, r) >= 1 for r in results):
             # The sites search titles, so a song typed with its artist can

@@ -91,3 +91,22 @@ def test_tidy_checks_the_whole_write_up():
     out = _tidy(result, _analysis())
     assert out["sections"][0]["narrative"] == "Asus4 מוביל הביתה."
     assert out["overall_summary"] == "המהלך המטעה חוזר פעמיים."
+
+
+def test_words_seen_live_after_pr_165():
+    from caspian.analysis.llm_analysis import tidy_hebrew
+
+    assert tidy_hebrew("ההשיר נשמע melankolia.") == "השיר נשמע מלנכוליה."
+    assert tidy_hebrew("ההרמוניה וההמשך.") == "ההרמוניה וההמשך."  # real words with הה
+    assert tidy_hebrew("האקורד מפתר ל‑Dm.") == "האקורד נפתר ל‑Dm."
+    assert tidy_hebrew("שני חזרות של הפזמון.") == "שתי חזרות של הפזמון."
+    assert tidy_hebrew("מופיעה האקורד Gm.") == "מופיע האקורד Gm."
+    assert tidy_hebrew("הסולם הוא מינור D מינור.") == "הסולם הוא רה מינור."
+    assert tidy_hebrew("הצבע האפול.") == "הצבע האפל."
+
+
+def test_no_latin_words_left_in_hebrew():
+    from caspian.analysis.llm_analysis import tidy_hebrew
+
+    out = tidy_hebrew("זה נשמע כמו a groovy line ב‑Gmaj7, ii–V7/IV–bVII7 ו‑Asus4/C#.")
+    assert out == "זה נשמע כמו ב‑Gmaj7, ii–V7/IV–bVII7 ו‑Asus4/C#."

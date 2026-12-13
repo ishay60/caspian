@@ -166,7 +166,7 @@ def test_a_failed_search_is_not_kept(monkeypatch):
     client = TestClient(api.app)
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
-    assert asked == ["שיר חדש", "שיר חדש"]
+    assert asked.count("שיר חדש") == 2
 
 
 def test_a_loose_match_still_tries_the_hebrew_spelling(monkeypatch):
@@ -247,3 +247,33 @@ def test_common_words_spelled_from_the_table():
     assert to_hebrew("rak bishvilo") == "רק בשבילו"
     assert to_hebrew("halicha lekesaria") == "הליכה לקיסריה"
     assert to_hebrew("shir lashalom") == "שיר לשלום"
+
+
+def test_a_common_word_does_not_hide_the_song(monkeypatch):
+    # Live 13 Dec 2026: "רק בשבילו" listed אם רק תדברי and other songs with רק.
+    # Without the exact title, the longest word is searched alone, and every
+    # result on the page is read (not only the first `limit`).
+    limits = []
+    crowd = [r("tab4u", f"שיר רק {i}", "זמר") for i in range(30)]
+    asked = _fake_sources(monkeypatch, {
+        "רק בשבילו": crowd,
+        "בשבילו": [r("tab4u", "רק בשבילו", "אמן")],
+    })
+    original = api.Tab4uSource
+
+    class Counting(original):
+        async def search(self, text, limit=10):
+            limits.append(limit)
+            return await super().search(text, limit)
+
+    monkeypatch.setattr(api, "Tab4uSource", Counting)
+    body = TestClient(api.app).get("/api/search-songs", params={"q": "רק בשבילו", "source": "tab4u"}).json()
+    assert asked == ["רק בשבילו", "בשבילו"]
+    assert set(limits) == {api.TAB4U_RESULTS}
+    assert body["results"][0]["title"] == "רק בשבילו"
+
+
+def test_the_exact_title_needs_no_second_search(monkeypatch):
+    asked = _fake_sources(monkeypatch, {"רק בשבילו": [r("tab4u", "רק בשבילו", "אמן")]})
+    TestClient(api.app).get("/api/search-songs", params={"q": "רק בשבילו", "source": "tab4u"})
+    assert asked == ["רק בשבילו"]
