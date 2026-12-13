@@ -153,8 +153,8 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
         const chordStyle = { fontSize: 'calc(1.1rem * var(--play-scale, 1))', lineHeight: 1.3 };
         return (
           <section key={i} className="space-y-3">
-            {sectionHeading(section.name, t.part) && (
-              <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{sectionHeading(section.name, t.part)}</h3>
+            {sectionHeading(section.name, t) && (
+              <h3 className="label" style={{ color: 'var(--color-text-secondary)' }}>{sectionHeading(section.name, t)}</h3>
             )}
             {section.key_change && <SectionKeyLine section={section} />}
             {section.lines?.length && tabs.some(tab => tab.line === 0) ? (
