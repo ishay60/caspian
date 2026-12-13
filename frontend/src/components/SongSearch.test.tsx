@@ -224,6 +224,21 @@ test('tab rows name the part and version in Hebrew', async () => {
   localStorage.clear();
 });
 
+// Live sweep 13 Dec 2026: יש לי סיכוי listed UG's tab-only page above Tab4u's chords.
+test("a chord sheet comes before another site's tab-only page unless a tab is asked for", async () => {
+  const tab = { ...song('Slow Tide'), match: 2, kind: 'tab', url: 'https://ug/tab' };
+  const chords = { ...song('Slow Tide'), match: 2, source: 'tab4u', url: 'https://t4u/chords' };
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(answer(source === 'ug' ? [tab as never] : [chords as never])));
+  render(<SongSearch />);
+  typeQuery('slow tide');
+  await debounce();
+  expect(document.querySelector('.search-result-item .source-badge')?.textContent).toBe('T4U');
+  typeQuery('slow tide tab');
+  await debounce();
+  expect(document.querySelector('.search-result-item .source-badge')?.textContent).toBe('UG');
+});
+
 // 2026-12-13 roadmap card: an unrelated song with a tab further down the
 // list hid the "no tab" note for the song searched for.
 test("an unrelated song's tab doesn't hide the no-tab note", async () => {

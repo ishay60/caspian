@@ -66,10 +66,14 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const sources = Object.keys(bySource) as Source[];
   // Ties keep a fixed site order (the order the sites are asked in), never the
   // order their answers arrived, so the list doesn't reshuffle between searches.
+  // Equally good matches: a chord sheet before another site's tab-only page, unless
+  // a tab was asked for (live sweep 13 Dec 2026: יש לי סיכוי showed UG's tab first).
+  const wantsTab = TAB_WORDS.test(query);
+  const tabOnly = (r: SearchResult) => (!wantsTab && r.kind === 'tab' ? 1 : 0);
   const results: ChosenResult[] = sources.filter(s => Array.isArray(bySource[s]))
     .flatMap(s => bySource[s] as SearchResult[])
     .map((r, i) => ({ r, i }))
-    .sort((a, b) => ((b.r.match ?? 0) - (a.r.match ?? 0)) || (a.i - b.i))
+    .sort((a, b) => ((b.r.match ?? 0) - (a.r.match ?? 0)) || (tabOnly(a.r) - tabOnly(b.r)) || (a.i - b.i))
     .map(({ r }) => r)
     .map(applySheetChoice);
   const link = sheetLinkSource(query);
@@ -258,6 +262,8 @@ const tabName = (r: SearchResult, t: Translations) => {
   return r.version ? `${part} · ${t.ssTabVersion.replace('{n}', String(r.version))}` : part;
 };
 const TABS_SHOWN = 3;
+/** Words that ask for a tab, as the server reads them (sources/base.py _PART_WORDS, _KIND_WORDS). */
+const TAB_WORDS = /\b(tabs?|solo|intro|outro|riff)\b/i;
 
 function Rating({ result }: { result: SearchResult }) {
   const t = useTranslations();
