@@ -92,6 +92,7 @@ class FormatDetector:
             'data-content="chord"',
             'ultimate-guitar.com',
             'class="js-store"',
+            '[/ch]',  # UG's chord markup: [ch]Am[/ch]
         ]
         return any(indicator in text for indicator in ug_indicators)
 
@@ -387,6 +388,18 @@ class UGHTMLParser:
 
     def parse(self, text: str) -> SongInput:
         """Parse Ultimate Guitar HTML."""
+        # UG's own markup ("[ch]Am[/ch]" chords, "[tab]...[/tab]" blocks), e.g.
+        # copied from the page source: only [ch] text is a chord, so read it with
+        # the same reader as a searched UG song.
+        if "[/ch]" in text:
+            from caspian.sources.base import RawChordSheet
+            from caspian.sources.converter import convert_raw_to_song_input
+            from caspian.sources.ultimate_guitar import parse_ug_content
+
+            sheet = RawChordSheet(title="", artist="", source_url="", raw_text=text,
+                                  sections=parse_ug_content(text))
+            return convert_raw_to_song_input(sheet)
+
         from caspian.parsing.input_parser import parse_format_a
         from caspian.parsing.website_normalizer import (
             parse_ultimate_guitar_html,

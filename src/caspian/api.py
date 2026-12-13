@@ -694,6 +694,8 @@ def analyze(req: AnalyzeRequest):
         song_input = split_at_key_changes(song_input)
 
     analysis = analyze_song(song_input)
+    if not any(sec.chords for sec in analysis.sections) and not staves:
+        raise no_chords  # nothing to show: an empty song page helps no one
     resp = _serialize_analysis(analysis)
     resp.chords_from_tab = chords_from_tab
     summaries = [summarize_staff(st, analysis.key) for st in staves]
