@@ -30,7 +30,7 @@ from caspian.analysis.augmented import analyze_augmented
 from caspian.analysis.diminished import analyze_diminished
 from caspian.analysis.deceptive import detect_deceptive_resolution
 from caspian.analysis.loops import quiet_loop_deceptives
-from caspian.analysis.transposed_repeats import find_transposed_keys
+from caspian.analysis.transposed_repeats import find_key_segments, find_transposed_keys
 from caspian.analysis.bass_line import extract_bass_line, detect_chromatic_runs
 from caspian.analysis.patterns import detect_patterns
 from caspian.theory.scales import is_diatonic
@@ -190,7 +190,10 @@ def _apply_key_areas(result: SectionAnalysis, chords: list[Chord], key: Key) -> 
     D7 → Gmaj7 inside a section in B is V7–I in G, not a chord borrowed from
     B minor; each chord in another key gets that key and its numeral there.
     """
-    areas = find_key_areas(chords, key) or find_transposed_keys(chords, key)
+    # Whole passages moved to another key first (a chorus moved up, a verse
+    # sung a half step higher); then short stays reached by V7 or ii–V.
+    areas = find_transposed_keys(chords, key) or find_key_segments(chords, key) \
+        or find_key_areas(chords, key)
     if not areas:
         return
     result.key_areas = areas
