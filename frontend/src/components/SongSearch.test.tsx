@@ -185,6 +185,28 @@ test('a search with no tab anywhere says so', async () => {
   expect(screen.getByTestId('no-tab-note').textContent).toMatch(/no tab page/i);
 });
 
+// Roadmap card "open Guitar Pro tabs from search": a song with Guitar Pro files only
+// on UG lists them as links to UG, with how to open the downloaded file here.
+test("a song's Guitar Pro files are linked on its card, not opened", async () => {
+  const gp = (n: number) => ({ ...song('Master Of Puppets'), kind: 'gp', version: 1, url: `https://ug/gp-${n}` });
+  const card = { ...song('Master Of Puppets'), match: 2, gp_files: [gp(1), gp(2)] };
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(answer(source === 'ug' ? [card as never] : [])));
+  vi.mocked(api.fetchSheet).mockClear();
+  render(<SongSearch />);
+  typeQuery('master of puppets');
+  await debounce();
+  const links = screen.getAllByTestId('gp-file') as HTMLAnchorElement[];
+  expect(links.map(a => a.getAttribute('href'))).toEqual(['https://ug/gp-1', 'https://ug/gp-2']);
+  expect(links[0].target).toBe('_blank');
+  expect(links[0].rel).toContain('noopener');
+  expect(links[0].textContent).toMatch(/Guitar Pro file 1/);
+  expect(screen.getByTestId('gp-files').textContent).toMatch(/Open a Guitar Pro file/);
+  expect(screen.getByTestId('no-tab-note').textContent).toMatch(/only Guitar Pro files/);
+  fireEvent.click(links[0]);
+  expect(api.fetchSheet).not.toHaveBeenCalled();
+});
+
 // 2026-12-13 roadmap card: an unrelated song with a tab further down the
 // list hid the "no tab" note for the song searched for.
 test("an unrelated song's tab doesn't hide the no-tab note", async () => {

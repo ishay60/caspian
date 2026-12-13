@@ -29,6 +29,9 @@ class SearchResult(BaseModel):
             "lyrics" for a page with the words only (Tab4u "ללא אקורדים")
         part: For a tab, the part of the song it covers ("solo", "intro"), "" for all
         tabs: The song's tablature pages on the same source, best first
+        gp_files: The song's Guitar Pro files on the same source (UG "Pro"),
+            best first. Caspian doesn't download them: the user opens the page,
+            downloads the file and opens it with "Open Guitar Pro file".
     """
 
     source: str
@@ -43,6 +46,7 @@ class SearchResult(BaseModel):
     kind: str = "chords"
     part: str = ""
     tabs: list["SearchResult"] = Field(default_factory=list)
+    gp_files: list["SearchResult"] = Field(default_factory=list)
     match: int = 0  # set by rank_results: 2 the title, 1 every word, 0 a loose match
 
     def quality_score(self) -> float:
@@ -193,6 +197,9 @@ def match_score(query: str, r: "SearchResult", spellings: tuple[str, ...] = ()) 
     return plain
 
 
+_MAX_GP_FILES = 3
+
+
 def rank_results(
     query: str, results: list["SearchResult"], limit: int, spellings: tuple[str, ...] = ()
 ) -> list["SearchResult"]:
@@ -203,6 +210,8 @@ def rank_results(
     Keeps the best chord sheet of each song per source on the list, with the
     other chord sheets under it in `versions` and the song's tablature pages in
     `tabs`, best first. A song with tablature only is listed by its best tab.
+    Guitar Pro files join their song's card in `gp_files` (best three); a song
+    with Guitar Pro files only is left out, since Caspian can't open it itself.
     A part named in the query ("free bird solo") puts tabs of that part first,
     and asking for a tab or a part puts songs that have tablature first among
     equally good matches.
@@ -217,10 +226,15 @@ def rank_results(
 
     # A lyrics-only page has nothing to analyze: it goes after the matches that have chords.
     ranked = sorted(results, key=lambda r: (match(r), r.kind != "lyrics", r.quality_score()), reverse=True)
+    # Guitar Pro files are not cards of their own: each joins its song's card (below).
+    gp: dict[tuple, list[SearchResult]] = {}
     songs: dict[tuple, list[SearchResult]] = {}
     for r in ranked:
         key = (r.source, tuple(_words(r.title)), tuple(_words(r.artist)))
-        songs.setdefault(key, []).append(r.model_copy(update={"versions": [], "tabs": []}))
+        if r.kind == "gp":
+            gp.setdefault(key, []).append(r.model_copy())
+            continue
+        songs.setdefault(key, []).append(r.model_copy(update={"versions": [], "tabs": [], "gp_files": []}))
     # A song's tablature is often filed under a longer title ("Shine On You
     # Crazy Diamond Part I - V"): a chord sheet with no tab of its own also
     # lists the same artist's tabs whose title is its title plus a subtitle.
@@ -240,7 +254,7 @@ def rank_results(
     for key in absorbed:
         del songs[key]
     out: list[SearchResult] = []
-    for group in songs.values():
+    for key, group in songs.items():
         chords = [r for r in group if r.kind != "tab"]
         tabs = [r for r in group if r.kind == "tab"]
         tabs.sort(key=lambda r: r.part in wanted, reverse=True)  # stable: best first within each
@@ -250,6 +264,7 @@ def rank_results(
         else:
             best = tabs[0]
             best.tabs = tabs[1:]
+        best.gp_files = sorted(gp.get(key, []), key=lambda r: r.quality_score(), reverse=True)[:_MAX_GP_FILES]
         best.match = match(best)
         out.append(best)
     if wants_tab:

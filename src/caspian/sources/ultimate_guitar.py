@@ -33,15 +33,16 @@ def _extract_store(html: str) -> dict:
     return json.loads(html_module.unescape(match.group(1)))["store"]["page"]["data"]
 
 
-_KINDS = {"Chords": "chords", "Tabs": "tab"}
+_KINDS = {"Chords": "chords", "Tabs": "tab", "Pro": "gp"}
 
 
 def parse_search_page(html: str, limit: int = 10) -> list[SearchResult]:
-    """Parse a UG search page, keeping plain user "Chords" sheets and "Tabs" pages.
+    """Parse a UG search page, keeping user "Chords" sheets, "Tabs" pages and "Pro" (Guitar Pro) files.
 
-    Both are text pages anyone can open. Official/Pro entries (type None or
-    "Pro", a marketing_type) and Guitar Pro files are not text; ukulele, bass,
-    drums and video are other instruments.
+    Chords and Tabs are text pages anyone can open. A "Pro" row is a user's
+    Guitar Pro file (kind "gp"), listed so the user can get it from UG; it is
+    not fetched. UG's own Official/TabPro entries (a marketing_type, no type)
+    are paid; ukulele, bass, drums and video are other instruments.
     """
     results: list[SearchResult] = []
     for item in _extract_store(html).get("results", []):
@@ -295,9 +296,9 @@ class UltimateGuitarSource(ChordSheetSource):
     async def search(self, query: str, limit: int = 10) -> list[SearchResult]:
         """Chord sheets and tablature pages for the query.
 
-        UG lists them under separate types (300 = Chords, 200 = Tab), so both
-        are asked for, at the same time. If only one answers, its results are
-        returned; if neither does, the first error is raised.
+        UG lists them under separate types (300 = Chords, 200 = Tab, 500 =
+        Guitar Pro), so all are asked for at the same time. Whatever answers is
+        returned (each page once); if none does, the first error is raised.
         """
         if not query or not query.strip():
             raise ValueError("Search query cannot be empty")
@@ -305,13 +306,14 @@ class UltimateGuitarSource(ChordSheetSource):
         await self._rate_limit()
         value = song_query(query.strip())
         pages = await asyncio.gather(
-            *(self._search_page(value, kind, limit) for kind in ("300", "200")),
+            *(self._search_page(value, kind, limit) for kind in ("300", "200", "500")),
             return_exceptions=True,
         )
         errors = [p for p in pages if isinstance(p, BaseException)]
         if len(errors) == len(pages):
             raise errors[0]
-        return [r for p in pages if not isinstance(p, BaseException) for r in p]
+        found = [r for p in pages if not isinstance(p, BaseException) for r in p]
+        return list({r.url: r for r in reversed(found)}.values())[::-1]
 
     async def _search_page(self, value: str, kind: str, limit: int) -> list[SearchResult]:
         response = await self.client.get(
