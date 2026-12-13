@@ -168,3 +168,31 @@ def test_a_song_with_only_words_says_so_instead_of_opening_an_empty_page(tmp_pat
         assert r.status_code == 422
         assert "no chords" in r.json()["detail"]
         assert "Tab4u" in r.json()["detail"]
+
+
+def test_a_stated_key_the_chords_contradict_is_ignored(tmp_path):
+    # UG's "Atur Mitzchech" states G minor; the chords are D minor
+    # (Dm C/E F Gm E/G# A Dm), found on caspian.fly.dev in the Dec 13 audit.
+    sheet = RawChordSheet(
+        title="Atur", artist="X", source_url=UG_URL, key="Gm",
+        sections=[RawSection(name="Verse", lines=[
+            "| Dm | C/E | F | Gm | E/G# | A | Dm | Bb | G7 | A | Dm |",
+            "| Dm | C/E | F | Gm | E/G# | A | Dm | Eb | Gm | C | F | Gm | A | Dm |",
+        ])],
+    )
+    with patch.object(api, "cache", DiskCache(tmp_path)), \
+         patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(return_value=sheet)):
+        r = _get(TestClient(api.app))
+    key = r.json()["analysis"]["key"]
+    assert (key["root_name"], key["mode"]) == ("D", "natural_minor")
+
+
+def test_a_stated_key_that_fits_is_kept(tmp_path):
+    sheet = RawChordSheet(
+        title="Y", artist="X", source_url=UG_URL, key="C",
+        sections=[RawSection(name="Verse", lines=["| Am | F | C | G |", "| Am | F | C | G |"])],
+    )
+    with patch.object(api, "cache", DiskCache(tmp_path)), \
+         patch.object(api.UltimateGuitarSource, "fetch", AsyncMock(return_value=sheet)):
+        r = _get(TestClient(api.app))
+    assert r.json()["analysis"]["key"]["root_name"] == "C"

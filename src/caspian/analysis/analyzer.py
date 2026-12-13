@@ -28,7 +28,7 @@ from caspian.analysis.borrowed_chords import (
 )
 from caspian.analysis.augmented import analyze_augmented
 from caspian.analysis.diminished import analyze_diminished
-from caspian.analysis.deceptive import detect_deceptive_resolution
+from caspian.analysis.deceptive import detect_deceptive_resolution, is_backdoor_resolution
 from caspian.analysis.loops import quiet_loop_deceptives
 from caspian.analysis.transposed_repeats import find_key_segments, find_transposed_keys
 from caspian.analysis.bass_line import extract_bass_line, detect_chromatic_runs
@@ -68,8 +68,14 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
     prev_chords: list[Chord] = []
     sung: list[tuple[str, Chord, Key]] = []   # lines analysed so far, for repeats
     modulated_up = False   # the last section moved up through keys
-    for section in song_input.sections:
-        chords = _section_chords(section)
+    section_chords = [_section_chords(section) for section in song_input.sections]
+    # Each section's own key before neighbours are compared.
+    own_keys = [
+        detect_section_key(c, key) if len(c) >= _MIN_SECTION_CHORDS else None
+        for c in section_chords
+    ]
+    for index, section in enumerate(song_input.sections):
+        chords = section_chords[index]
         if not chords:
             section_key = prev_key
         elif len(chords) < _MIN_SECTION_CHORDS:
@@ -84,6 +90,8 @@ def analyze_song(song_input: SongInput) -> SongAnalysis:
                 # After a chorus that moved up key by key, the song ends in
                 # the last key, not back home (Love On Top's outro).
                 section_key = prev_key
+            following = own_keys[index + 1] if index + 1 < len(own_keys) else None
+            section_key = _neighbour_key(chords, section_key, key, [following, prev_key])
         section_key = _repeat_key(section, chords, section_key, sung)
         sung.extend((w, c, section_key) for w, c in line_openings(section))
         section_analysis = analyze_section(section, section_key)
@@ -145,6 +153,26 @@ def _fit_count(chords: list[Chord], key: Key) -> int:
     return sum(1 for c in chords if _fits(c, key))
 
 
+def _neighbour_key(chords: list[Chord], found: Key, home: Key, neighbours: list[Key | None]) -> Key:
+    """A section that left the home key takes a neighbour's key when its chords
+    fit that key just as well.
+
+    A vamp of two chords a fourth apart reads either way: D G is V–I in G or
+    I–IV in D. In "My Girl" the last verse is D G after the song has moved up
+    to D, and the chorus that follows is in D, so the verse is I–IV in D, as
+    the C F of the first verse was I–IV in C.
+    """
+    if not chords or _same_key(found, home):
+        return found
+    fit = _fit_count(chords, found)
+    for other in neighbours:
+        if other is None or _same_key(other, found) or _same_key(other, home):
+            continue
+        if _fit_count(chords, other) >= fit:
+            return other
+    return found
+
+
 def _section_chords(section: SectionInput) -> list[Chord]:
     """The section's chords in order, from bars if it has them."""
     symbols = (
@@ -181,7 +209,38 @@ def analyze_section(section: SectionInput, key: Key) -> SectionAnalysis:
     result.cadences = detect_cadences(chords, key)
     _apply_key_areas(result, chords, key)
     quiet_loop_deceptives(result.chords)
+    _mark_related_twos(result, key)
     return result
+
+
+_RELATED_TWO_QUALITIES = (ChordQuality.MINOR7, ChordQuality.MINOR, ChordQuality.HALF_DIMINISHED)
+
+
+def _mark_related_twos(result: SectionAnalysis, key: Key) -> None:
+    """Name the ii that goes with a secondary dominant (its "related ii").
+
+    Bbm7 Eb7 Abmaj7 in "Misty" (Eb) is a ii–V into IV: Bbm7 is ii7/IV, not a
+    v7 borrowed from somewhere: an "applied" ii–V that briefly tonicizes the
+    chord it leads to (https://en.wikipedia.org/wiki/Ii%E2%80%93V%E2%80%93I_progression).
+    """
+    chords = result.chords
+    for i, ca in enumerate(chords):
+        if ca.is_diatonic or ca.local_diatonic or ca.chord.quality not in _RELATED_TWO_QUALITIES:
+            continue
+        nxt = next((c for c in chords[i + 1:] if c.chord.symbol != ca.chord.symbol), None)
+        if nxt is None or not nxt.secondary_dominant or nxt.chord.root != (ca.chord.root + 5) % 12:
+            continue
+        target = nxt.secondary_dominant.split("/", 1)[1]
+        seven = "7" if ca.chord.quality == ChordQuality.MINOR7 else (
+            "ø7" if ca.chord.quality == ChordQuality.HALF_DIMINISHED else "")
+        two = f"ii{seven}/{target}"
+        # It is part of the applied ii–V, not a borrowing.
+        ca.interpretations = [it for it in ca.interpretations if it.type != "borrowed"]
+        ca.interpretations.insert(0, AnalysisInterpretation(
+            type="related_ii",
+            detail=f"{two}: with {nxt.chord.symbol} it makes a ii–V into {target}",
+            confidence=0.9,
+        ))
 
 
 def _apply_key_areas(result: SectionAnalysis, chords: list[Chord], key: Key) -> None:
@@ -540,6 +599,23 @@ def _analyze_chord(
             detail=(
                 f"Tritone substitute for {spell((chord.root + 6) % 12)}7: it slides down a half step "
                 f"to {target} instead of {spell((chord.root + 6) % 12)}7 falling a fifth to {target}"
+            ),
+            confidence=0.85,
+        ))
+
+    # Backdoor dominant: bVII7 -> I, the dominant borrowed from the parallel
+    # minor that reaches the tonic from a whole step below
+    # (https://en.wikipedia.org/wiki/Backdoor_progression).
+    if (
+        not analysis.is_diatonic and sec_dom is None and not tritone_sub
+        and is_backdoor_resolution(chord, moves_to)
+    ):
+        spell = lambda p: note_name_in_key(p, key.scale_pitches, key.mode, key_root_name=key.root_name)
+        analysis.interpretations.append(AnalysisInterpretation(
+            type="backdoor_dominant",
+            detail=(
+                f"Backdoor dominant: bVII7 of {spell(moves_to.root)}, resolving up a whole step "
+                f"instead of {spell((moves_to.root + 7) % 12)}7 falling a fifth"
             ),
             confidence=0.85,
         ))

@@ -28,6 +28,7 @@ from datetime import datetime, timedelta
 
 import logging
 
+from caspian.analysis.key_detector import stated_key_is_plausible
 from caspian.analysis.llm_analysis import (
     LLMNotConfiguredError,
     generate_llm_analysis,
@@ -41,7 +42,7 @@ from caspian.analysis.analyzer import analyze_song, analyze_section
 from caspian.analysis.key_split import split_at_key_changes
 from caspian.models.key import Key
 from caspian.models.input import ChordInput, SectionInput, SongInput
-from caspian.parsing.tab_reader import find_staves
+from caspian.parsing.tab_reader import find_staves, tuning_from_names
 from caspian.analysis.tab_notes import melody_against_chords, summarize_staff
 from caspian.analysis.tab_key import estimate_key
 from caspian.models.analysis import (
@@ -694,6 +695,8 @@ def analyze(req: AnalyzeRequest):
         song_input = split_at_key_changes(song_input)
 
     analysis = analyze_song(song_input)
+    if not any(sec.chords for sec in analysis.sections) and not staves:
+        raise no_chords  # nothing to show: an empty song page helps no one
     resp = _serialize_analysis(analysis)
     resp.chords_from_tab = chords_from_tab
     summaries = [summarize_staff(st, analysis.key) for st in staves]
@@ -727,8 +730,9 @@ def _song_from_tabs(staves, parsed: SongInput | None) -> SongInput | None:
 def _section_tabs(raw, key) -> list[TabResponse]:
     """The tablature of a fetched sheet, each staff tagged with its section."""
     tabs: list[TabResponse] = []
+    tuning = tuning_from_names(raw.tuning) if raw.tuning else None
     for i, section in enumerate(raw.sections):
-        staves = find_staves("\n".join(section.tabs))
+        staves = find_staves("\n".join(section.tabs), tuning)
         anchors = section.tab_anchors if len(section.tab_anchors) == len(staves) else []
         for n, staff in enumerate(staves):
             tab = _serialize_tab(summarize_staff(staff, key))
@@ -1036,6 +1040,19 @@ async def search_songs(
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
+def _all_chords(song: SongInput) -> list:
+    chords = []
+    for section in song.sections:
+        symbols = [c.symbol for c in section.chords] + [
+            bc.symbol for bar in section.bars for bc in bar.content.chords]
+        for sym in symbols:
+            try:
+                chords.append(parse_chord(sym))
+            except ValueError:
+                continue
+    return chords
+
+
 @app.get("/api/fetch-sheet", response_model=FetchSheetResponse)
 async def fetch_sheet(
     url: str = Query(..., description="URL to the chord sheet"),
@@ -1079,7 +1096,8 @@ async def fetch_sheet(
         key_estimated = False
         if not raw.key and not any(s.lines for s in raw.sections):
             # A tab page with no chords and no stated key: guess the key from its notes.
-            notes = [n.midi for s in raw.sections for staff in find_staves("\n".join(s.tabs))
+            tuning = tuning_from_names(raw.tuning) if raw.tuning else None
+            notes = [n.midi for s in raw.sections for staff in find_staves("\n".join(s.tabs), tuning)
                      for ev in staff.events for n in ev.notes]
             guess = estimate_key(notes)
             if guess:
@@ -1088,6 +1106,9 @@ async def fetch_sheet(
 
         try:
             song_input = convert_raw_to_song_input(raw)
+            if song_input.key and not stated_key_is_plausible(_all_chords(song_input), song_input.key):
+                # The site's key disagrees with its own chords: find it from them.
+                song_input = song_input.model_copy(update={"key": "", "key_mode": ""})
         except Exception as e:
             logger.error(f"Conversion failed for URL {url}: {e}")
             raise HTTPException(status_code=422, detail="We couldn't read the chords on this page. Try another version from the list.")

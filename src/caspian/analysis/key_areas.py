@@ -102,6 +102,12 @@ def find_key_areas(chords: list[Chord], home: Key) -> list[KeyArea]:
             continue  # it is the ii of an approach
         if i > 0 and chords[i - 1].root == c.root and chords[i - 1].quality == c.quality:
             continue  # the same chord again
+        if i > 0:
+            # Mid-section, a chord with no V7 or ii–V before it doesn't change
+            # the key on its own: it belongs to the key around it (Cm7 in "All
+            # the Things You Are" is the vi of the Eb that follows, and the C,
+            # Am and E chords of "Michelle" stay in one key).
+            continue
         starts[i] = (i, "none")
 
     keys: dict[int, Key] = {t: _key_of(chords[t]) for t in starts}

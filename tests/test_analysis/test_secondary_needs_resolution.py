@@ -22,8 +22,15 @@ def test_major_triad_that_resolves_is_a_secondary_dominant_even_after_repeats():
 
 
 def test_dominant_seventh_keeps_its_label_without_resolving():
+    b7 = analysed("key: Am\n[verse]\nAm B7 Am")[1]
+    assert b7.secondary_dominant == "V7/v"
+
+
+def test_dorian_four_seven_needs_to_resolve():
+    # Am7 D7 Am7 is the Dorian vamp of "Oye Como Va", not V7/VII
+    # (https://ethanhein.com/wp/2021/oye-como-va/).
     d7 = analysed("key: Am\n[verse]\nAm D7 Am")[1]
-    assert d7.secondary_dominant == "V7/VII"
+    assert d7.secondary_dominant is None
 
 
 def test_yom_shishi_d_is_not_v_of_vii():
