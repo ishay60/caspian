@@ -129,7 +129,7 @@ export function LeadSheetLine({ line, chords, size = 'play', pick }: {
 
 /** The whole song to read and play from: section names, chords over lyrics.
  * With onSelect, each chord can be tapped to see what it's doing. */
-export function PlayView({ sections, selected = null, onSelect, textScale = 1, tabsBySection = [] }: {
+export function PlayView({ sections, selected = null, onSelect, textScale = 1, tabsBySection = [], onEditStaff }: {
   sections: Section[];
   /** Tablature in each section, as written on the fetched sheet. */
   tabsBySection?: TabStaff[][];
@@ -137,6 +137,8 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
   onSelect?: (s: number, c: number) => void;
   /** Text size, as a multiple of the normal play size. */
   textScale?: number;
+  /** Replace a staff's text on the sheet and analyze again. */
+  onEditStaff?: (lines: string[], text: string) => void;
 }) {
   const t = useWords();
   return (
@@ -158,7 +160,7 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
             )}
             {section.key_change && <SectionKeyLine section={section} />}
             {section.lines?.length && tabs.some(tab => tab.line === 0) ? (
-              <TabNotes tabs={tabs.filter(tab => tab.line === 0)} inline />
+              <TabNotes tabs={tabs.filter(tab => tab.line === 0)} inline onEditStaff={onEditStaff} />
             ) : null}
             {section.lines?.length ? (
               section.lines.map((line, j) => {
@@ -167,7 +169,7 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
                 return (
                   <Fragment key={j}>
                     <LeadSheetLine line={line} chords={section.chords} pick={pick(readingChords(line).map(indexOf))} />
-                    {after.length > 0 && <TabNotes tabs={after} inline />}
+                    {after.length > 0 && <TabNotes tabs={after} inline onEditStaff={onEditStaff} />}
                   </Fragment>
                 );
               })
@@ -182,7 +184,7 @@ export function PlayView({ sections, selected = null, onSelect, textScale = 1, t
               // Staves before the first line, or with no place among the lines, go at the end.
               const placed = section.lines?.length ?? 0;
               const rest = placed === 0 ? tabs : tabs.filter(tab => tab.line == null || tab.line < 0 || tab.line > placed);
-              return rest.length > 0 && <TabNotes tabs={rest} inline />;
+              return rest.length > 0 && <TabNotes tabs={rest} inline onEditStaff={onEditStaff} />;
             })()}
           </section>
         );

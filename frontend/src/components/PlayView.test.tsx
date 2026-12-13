@@ -137,3 +137,20 @@ test('each staff sits right under the line it follows on the sheet', async () =>
   expect(text.indexOf('e|--1--|')).toBeLessThan(text.indexOf('second'));
   expect(text.indexOf('second')).toBeLessThan(text.indexOf('e|--2--|'));
 });
+
+// Live bug (2026-12-13): "Edit this tab" showed in Analysis but not in Play,
+// the view fetched sheets open in.
+test('a tab in Play can be edited', async () => {
+  const { SettingsProvider } = await import('../lib/settingsContext');
+  const riff: Section = { name: 'Intro', chords: [] };
+  const staff = {
+    tuning: ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'], bars: 1, repeat: 1, chords: [], events: [], section: 0,
+    lines: ['e|---0---|', 'B|-1---1-|'],
+  };
+  const onEditStaff = vi.fn();
+  render(<SettingsProvider><PlayView sections={[riff]} tabsBySection={[[staff]]} onEditStaff={onEditStaff} /></SettingsProvider>);
+  fireEvent.click(screen.getByTestId('tab-edit'));
+  fireEvent.change(within(screen.getByTestId('tab-staff-editor')).getByRole('textbox'), { target: { value: 'e|---2---|\nB|-1---1-|' } });
+  fireEvent.click(screen.getByTestId('tab-edit-apply'));
+  expect(onEditStaff).toHaveBeenCalledWith(['e|---0---|', 'B|-1---1-|'], 'e|---2---|\nB|-1---1-|');
+});
