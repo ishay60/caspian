@@ -131,7 +131,9 @@ export async function fetchSheet(url: string): Promise<AnalysisResult> {
     throw new Error(typeof body?.detail === 'string' ? body.detail : "Couldn't open this song. Try again in a moment.");
   }
 
-  return (await resp.json()).analysis;
+  const body = await resp.json();
+  // The sheet as paste-box text, so the user can correct it and keep their copy.
+  return { ...body.analysis, sheet_text: body.input_text || undefined };
 }
 
 export async function detectFormat(

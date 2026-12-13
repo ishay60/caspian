@@ -29,6 +29,8 @@ function AppContent() {
   const [inputMode, setInputMode] = useState<'paste' | 'search'>('search');
   const [showSheetUpload, setShowSheetUpload] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  // The paste box holds a fetched sheet for the user to correct.
+  const [editingSheet, setEditingSheet] = useState(false);
   const [inputOpen, setInputOpen] = useState(false);
   const [gpFile, setGpFile] = useState<{ name: string; data: Uint8Array } | null>(null);
   const gpInputRef = useRef<HTMLInputElement>(null);
@@ -50,6 +52,7 @@ function AppContent() {
   async function handleAnalyze(text: string) {
     currentInputRef.current = text;
     setPasteText(text); // what "Edit input" shows
+    setEditingSheet(false);
     currentSourceRef.current = '';
     setLoading(true);
     setError(null);
@@ -106,12 +109,23 @@ function AppContent() {
     // A searched song is its source, not the last pasted text.
     currentInputRef.current = '';
     currentSourceRef.current = sourceUrl;
+    setEditingSheet(false);
     setResult(analysis);
     setInputOpen(false);
     setShowSplitter(false);
     setError(null);
     // Open the song at its title, not at the scroll position of the search list.
     window.scrollTo({ top: 0 });
+  }
+
+  // "Correct this sheet": the fetched sheet goes into the paste box as text.
+  // Analyzing it makes it the user's own song (saved as text, not the site's link).
+  function handleEditSheet() {
+    if (!result?.sheet_text) return;
+    setPasteText(result.sheet_text);
+    setEditingSheet(true);
+    setInputMode('paste');
+    setInputOpen(true);
   }
 
   function handleScanComplete(inputText: string) {
@@ -257,6 +271,7 @@ function AppContent() {
               result={result}
               inputOpen={inputOpen}
               onToggleInput={() => setInputOpen(o => !o)}
+              onEditSheet={result.sheet_text && currentSourceRef.current ? handleEditSheet : undefined}
               inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
             />
           </SongTitleContext.Provider>
@@ -295,6 +310,11 @@ function AppContent() {
         </div>
 
         <div role="tabpanel" id={`panel-${inputMode}`} aria-labelledby={`tab-${inputMode}`}>
+          {inputMode === 'paste' && editingSheet && (
+            <p className="mb-3 text-sm leading-relaxed" dir="auto" data-testid="edit-sheet-hint" style={{ color: 'var(--color-text-secondary)' }}>
+              {t.editSheetHint}
+            </p>
+          )}
           {inputMode === 'paste' && (
             <InputForm
               onAnalyze={handleAnalyze}

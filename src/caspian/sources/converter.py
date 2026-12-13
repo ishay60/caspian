@@ -266,3 +266,57 @@ def _parse_legacy_chords(
         i += 1
 
     return chords, chord_lyrics_lines
+
+
+# A chord-diagram legend row ("Dm/F:   **3231", "A7sus4: x02030"): how to finger
+# a chord, not a chord of the song. The site reader skips it.
+_FINGERING_ROW = re.compile(r"^\s*[A-G]\S*:\s+[xX*\d]{6}\s*$")
+
+
+def raw_to_editable_text(raw: RawChordSheet) -> str:
+    """The fetched sheet as text the paste box reads back to the same song.
+
+    A user who wants to correct a fetched sheet (a wrong chord on Tab4u, a
+    missing section) edits this text and analyzes it, and the library keeps
+    their text instead of the site's page. Tab4u's own spellings (Bsus7) are
+    written the way the site reader reads them (B7sus4), since the paste
+    reader doesn't know the text came from Tab4u.
+    """
+    is_tab4u = "tab4u" in raw.source_url.lower()
+    out = [f"title: {raw.title}", f"artist: {raw.artist}"]
+    if raw.key:
+        out.append(f"key: {raw.key}")
+    if raw.capo:
+        out.append(f"Capo {raw.capo}")
+    out.append("")
+    for section in raw.sections:
+        lines = list(section.lines)
+        # section.tabs holds the staff lines, a blank line between staves; each
+        # staff goes back where it stood, after the first `tab_anchors[k]` lines.
+        staves = [st.strip("\n").split("\n") for st in "\n".join(section.tabs).split("\n\n") if st.strip()]
+        anchors = [section.tab_anchors[k] if k < len(section.tab_anchors) else len(lines)
+                   for k in range(len(staves))]
+        for k in sorted(range(len(staves)), key=lambda k: anchors[k], reverse=True):
+            at = min(anchors[k], len(lines))
+            lines[at:at] = ["", *staves[k], ""]
+        lines = [_editable_line(ln, is_tab4u) for ln in lines if not _FINGERING_ROW.match(ln)]
+        if not any(ln.strip() for ln in lines):
+            continue
+        # "[ ]" keeps a section with no name its own section.
+        out.append(f"[{section.name.strip() or ' '}]")
+        out.extend(lines)
+        out.append("")
+    text = "\n".join(out)
+    return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+
+
+def _editable_line(line: str, is_tab4u: bool) -> str:
+    if not is_tab4u or not _is_chord_line(line):
+        return line.rstrip()
+
+    def respell(m: re.Match) -> str:
+        new = normalize_chord_symbol(m.group())
+        # Keep the columns after it where they were, so chords stay over their words.
+        return new.ljust(len(m.group()))
+
+    return _CHORD_PATTERN.sub(respell, line).rstrip()
