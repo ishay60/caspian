@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -41,10 +43,24 @@ class LLMNotConfiguredError(Exception):
 class LLMBusyError(RuntimeError):
     """Every free provider is over its rate limit right now: try again in a minute."""
 
+    def __init__(self, message: str, *, limit: str | None = None, retry_in: float | None = None):
+        super().__init__(message)
+        self.limit = limit  # TPM / TPD / RPM / RPD, from the provider's message
+        self.retry_in = retry_in  # seconds, when the provider said
+
 
 # Groq's 429 says how long to wait: "Please try again in 292.5ms" / "in 1.5s".
 _RETRY_IN = re.compile(r"try again in\s+(?:(\d+)m)?([\d.]+)(ms|s)\b")
 _MAX_WAIT = 15.0  # seconds; longer than this, tell the visitor instead of holding the request
+
+
+# Groq's 429 names the limit hit: "... on tokens per day (TPD): Limit 200000, Used ...".
+_LIMIT_NAME = re.compile(r"\((TPM|TPD|RPM|RPD)\)")
+
+
+def _limit_hit(exc: Exception) -> str | None:
+    m = _LIMIT_NAME.search(str(exc))
+    return m.group(1) if m else None
 
 
 def _retry_after(exc: Exception) -> float | None:
@@ -175,6 +191,8 @@ def get_llm_config() -> tuple[str, str] | None:
 # Groq: https://console.groq.com/docs/openai
 # Cloudflare Workers AI: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+# Production model on https://console.groq.com/docs/models (checked 13 Dec 2026).
+DEFAULT_GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 DEFAULT_CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
 
@@ -183,12 +201,25 @@ def get_free_llm_providers() -> list[dict[str, str]]:
     providers = []
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
     if groq_key:
+        model = os.environ.get("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL
         providers.append({
             "name": "groq",
             "base_url": "https://api.groq.com/openai/v1",
             "api_key": groq_key,
-            "model": os.environ.get("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL,
+            "model": model,
         })
+        # Used only when the main model is over its limit. Groq lists each
+        # model's limits separately (console.groq.com/docs/rate-limits), and on
+        # 13 Dec 2026 120b ran out for every visitor. Set to "off" to disable.
+        fallback = os.environ.get("GROQ_FALLBACK_MODEL", "").strip() or DEFAULT_GROQ_FALLBACK_MODEL
+        if fallback.lower() != "off" and fallback != model:
+            providers.append({
+                "name": "groq-fallback",
+                "base_url": "https://api.groq.com/openai/v1",
+                "api_key": groq_key,
+                "model": fallback,
+                "only_after_busy": "1",
+            })
     cf_account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     cf_token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     if cf_account and cf_token:
@@ -493,6 +524,12 @@ async def _call_openai(
     from openai import AsyncOpenAI
 
     client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=90)
+    extra: dict[str, Any] = {}
+    if model.startswith("openai/gpt-oss"):
+        # Reasoning tokens are output tokens and use the same tokens-a-day
+        # budget; "low" is one of Groq's documented values for gpt-oss
+        # (https://console.groq.com/docs/reasoning).
+        extra["reasoning_effort"] = os.environ.get("GROQ_REASONING_EFFORT", "").strip() or "low"
     response = await client.chat.completions.create(
         model=model,
         max_tokens=4096,
@@ -500,7 +537,15 @@ async def _call_openai(
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
         ],
+        **extra,
     )
+    usage = getattr(response, "usage", None)
+    if usage is not None:
+        logger.info(
+            "LLM usage model=%s prompt=%s completion=%s total=%s",
+            model, getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None), getattr(usage, "total_tokens", None),
+        )
     return response.choices[0].message.content
 
 
@@ -511,7 +556,12 @@ async def _generate_free(user_prompt: str) -> str:
         raise LLMNotConfiguredError("No LLM provider configured")
     errors = []
     busy = True
+    limit: str | None = None
+    retry_in: float | None = None
+    last_busy = False
     for p in providers:
+        if p.get("only_after_busy") and not last_busy:
+            continue
         for attempt in (1, 2):
             try:
                 return await _call_openai(
@@ -525,12 +575,71 @@ async def _generate_free(user_prompt: str) -> str:
                 if attempt == 1 and wait is not None and wait <= _MAX_WAIT:
                     await asyncio.sleep(wait + 0.5)
                     continue
+                if rate_limited:
+                    limit = limit or _limit_hit(exc)
+                    if wait is not None:
+                        retry_in = wait if retry_in is None else min(retry_in, wait)
+                    logger.warning(
+                        "LLM %s %s rate limited: %s, retry in %s s",
+                        p["name"], p["model"], _limit_hit(exc), wait,
+                    )
+                last_busy = rate_limited
                 busy = busy and rate_limited
                 errors.append(f"{p['name']}: {exc}")
                 break
     if busy:
-        raise LLMBusyError("LLM providers rate limited: " + " | ".join(errors))
+        raise LLMBusyError(
+            "LLM providers rate limited: " + " | ".join(errors), limit=limit, retry_in=retry_in
+        )
     raise RuntimeError("LLM API call failed: " + " | ".join(errors))
+
+
+class WriteupCache:
+    """The model's raw answers, by prompt, on the Fly volume.
+
+    The same song asks the same prompt, and each write-up costs a few
+    thousand of the free plan's daily tokens. The raw text is kept, so the
+    checks in _tidy still run on every answer, including fixes added later.
+    """
+
+    def __init__(self, cache_dir: Path | str, max_age_days: float = 30):
+        self.dir = Path(cache_dir)
+        self.max_age = max_age_days * 86400
+
+    def _path(self, user_prompt: str) -> Path:
+        key = hashlib.sha256(f"{SYSTEM_PROMPT}\0{user_prompt}".encode()).hexdigest()
+        return self.dir / f"{key}.json"
+
+    def get(self, user_prompt: str) -> str | None:
+        path = self._path(user_prompt)
+        try:
+            if time.time() - path.stat().st_mtime > self.max_age:
+                return None
+            return json.loads(path.read_text(encoding="utf-8"))["raw"]
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def put(self, user_prompt: str, raw: str) -> None:
+        try:
+            self.dir.mkdir(parents=True, exist_ok=True)
+            self._path(user_prompt).write_text(json.dumps({"raw": raw}), encoding="utf-8")
+        except OSError:
+            logger.warning("Could not save write-up to cache", exc_info=True)
+
+
+writeup_cache = WriteupCache(os.environ.get("CASPIAN_WRITEUP_CACHE", ".data/writeups"))
+
+
+async def _generate_free_cached(user_prompt: str) -> str:
+    raw = writeup_cache.get(user_prompt)
+    if raw is not None:
+        logger.info("LLM write-up served from cache")
+        return raw
+    raw = await _generate_free(user_prompt)
+    # Only answers that parse into sections are worth keeping.
+    if raw and _parse_response(raw).get("sections"):
+        writeup_cache.put(user_prompt, raw)
+    return raw
 
 
 _MODE_WORDS = {
@@ -627,6 +736,12 @@ _HEBREW_FIXES = [
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מדיה\s+(?:ה?)כרומטית(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "אקורד ששורשו במרחק טרצה"),
     (re.compile(r"(?<![\u05d0-\u05ea])מודלי\s+(ה?מודוס)"), lambda m: m.group(1)),
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)פופ\s+המזרחי(?![\u05d0-\u05ea])"), lambda m: (m.group(1) or "ה") + "פופ המזרחי"),
+    # Live, 13 Dec 23:15 UTC, on יושב על הגדר.
+    (re.compile(r"קוואינט"), lambda m: "קווינט"),
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)קווינטים\s+(?:ה)?יורדים(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + "קווינטות " + m.group(1) + "יורדות"),
+    (re.compile(r"(?<![\u05d0-\u05ea])נשאר\s+(ה?)תחושת"), lambda m: "נשארת " + m.group(1) + "תחושת"),
+    (re.compile(r"(?<![\u05d0-\u05ea])מתוח[\-\u2011]מלנכולית(?![\u05d0-\u05ea])"), lambda m: "מתוחה ומלנכולית"),
     # Again at the end: "קאדנצאות" only becomes "קדנצאות" above.
     (re.compile(r"קדנצ(?:א|י)ות"), lambda m: "קדנצות"),
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
@@ -736,7 +851,7 @@ async def generate_llm_analysis(
     else:
         config = None if use_free else get_llm_config()
         if config is None:
-            return _tidy(_parse_response(await _generate_free(user_prompt)), analysis_json)
+            return _tidy(_parse_response(await _generate_free_cached(user_prompt)), analysis_json)
         provider, api_key = config
 
     try:

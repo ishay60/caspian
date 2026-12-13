@@ -37,3 +37,11 @@ def _fresh_search_cache(tmp_path, monkeypatch):
     from caspian.sources.cache import SearchCache
 
     monkeypatch.setattr(api, "search_cache", SearchCache(tmp_path / "search_results"))
+
+
+@pytest.fixture(autouse=True)
+def _fresh_writeup_cache(tmp_path, monkeypatch):
+    """Each test asks the (fake) model itself, not a write-up cached by another test."""
+    from caspian.analysis import llm_analysis
+
+    monkeypatch.setattr(llm_analysis, "writeup_cache", llm_analysis.WriteupCache(tmp_path / "writeups"))

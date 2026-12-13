@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AnalysisResult, LlmAnalysisResult, Section, Key, ChordAnalysis, TabStaff } from '../types';
-import { requestLlmAnalysis, getLlmStatus, LlmError } from '../api';
+import { requestLlmAnalysis, getLlmStatus, LlmError, llmErrorText } from '../api';
 import { useSettings } from '../lib/settingsContext';
 import { SectionView } from './SectionView';
+import { sectionHeadings } from '../lib/sectionName';
 import { PlayView } from './PlayView';
 import { SongChords } from './SongChords';
 import { TeacherNotes } from './TeacherNotes';
@@ -22,6 +23,7 @@ import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
 import { ColourKey } from './ColourKey';
 import { usePopover } from '../lib/usePopover';
+import { modeAnchor, modeText, transposeMode } from '../lib/modes';
 import { analyzeSectionChords } from '../api';
 import { harmonicFunctions, getChordFunction, countFunctions, FUNCTION_VAR } from '../lib/chordColor';
 
@@ -87,6 +89,7 @@ export function transposeSection(section: Section, semitones: number, songFlats?
     })),
     patterns: section.patterns,
     key: section.key ? transposeKey(section.key, semitones) : section.key,
+    mode: transposeMode(section.mode, semitones, flats),
     key_change: section.key_change && {
       ...section.key_change,
       from_key: transposeKey(section.key_change.from_key, semitones)!,
@@ -204,6 +207,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
     else (tabsBySection[tab.section] ??= []).push(tab);
   }
   const songFlats = result.key ? keyUsesFlats(result.key.root + transposeSemitones, result.key.mode) : false;
+  const songMode = transposeMode(result.mode, transposeSemitones, songFlats);
   const transposedSections =
     transposeSemitones === 0
       ? sections
@@ -356,7 +360,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
       });
       setLlmResult(res);
     } catch (err) {
-      if (err instanceof LlmError) setLlmError(err.code === 'llm_busy' ? t.llmBusy : t.llmFailed);
+      if (err instanceof LlmError) setLlmError(llmErrorText(err, t));
       else setLlmError(err instanceof Error ? err.message : 'LLM analysis failed');
     } finally {
       setLlmLoading(false);
@@ -433,7 +437,14 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
                   {t.keyEstimated}
                 </dd>
               )}
-              {currentKey && result.modal_color && (
+              {currentKey && songMode && (
+                <dd className="m-0 mt-1 text-sm sm:text-base text-end" data-testid="modal-feel">
+                  <a href={modeAnchor(songMode.mode)} title={t.modeHeardTitle} style={{ color: 'var(--color-on-cover-muted)' }}>
+                    {t.modalFeel.replace('{mode}', modeText(songMode, t))}
+                  </a>
+                </dd>
+              )}
+              {currentKey && !songMode && result.modal_color && (
                 <dd className="m-0 mt-1 text-sm sm:text-base text-end" data-testid="modal-feel">
                   <a href="#learn-modes" title={t.modalFeelTitle} style={{ color: 'var(--color-on-cover-muted)' }}>
                     {t.modalFeel.replace('{mode}', t[result.modal_color])}
@@ -591,7 +602,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
 
         {!tabOnly && (
           <TeacherNotes
-            sections={displaySections} songKey={currentKey} modalColor={result.modal_color}
+            sections={displaySections} songKey={currentKey} modalColor={result.modal_color} mode={songMode}
             onShow={showPlace}
           />
         )}
@@ -648,7 +659,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
                               style={{ color: 'var(--color-text)' }}
                               dir="auto"
                             >
-                              {s.name || <span className="sr-only">{t.sectionCol} {i + 1}</span>}
+                              {sectionHeadings(displaySections.map(x => x.name), t)[i]}
                             </a>
                             {editedSections.has(i) && <span className="text-sm" style={{ color: 'var(--color-neutral)' }}> ({t.edited})</span>}
                             <div className="sm:hidden mt-1">{colourChips(colored)}</div>
@@ -672,6 +683,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
               <div key={i} data-section-index={i}>
                 <SectionView
                   anchorId={sectionAnchor(i)}
+                  heading={sectionHeadings(displaySections.map(x => x.name), t)[i]}
                   section={section}
                   keyInfo={currentKey}
                   isEdited={editedSections.has(i)}

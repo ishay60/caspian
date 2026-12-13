@@ -54,12 +54,24 @@ export function octaveShift(pitches: number[]): number {
     const out = pitches.filter(p => p + shift < LOWEST || p + shift > HIGHEST).length;
     if (out < bestOut) { best = shift; bestOut = out; }
   }
-  return best;
+  // A few stray notes (a low rumble, a squeal) must not move a whole riff an octave: shift only when
+  // that brings back at least a tenth of the notes.
+  const out0 = pitches.filter(p => p < LOWEST || p > HIGHEST).length;
+  return out0 - bestOut >= Math.max(2, pitches.length * 0.1) ? best : 0;
 }
 
 /** String index and fret for each pitch of a chord, highest pitch first, each on the free string with the lowest fret
  *  (first position and open strings, the easiest to play). */
 export function placeChord(pitches: number[]): Map<number, number> {
+  const power = powerChordShape(pitches);
+  if (power) return power;
+  // A power chord over an open bass note struck with it (Blitzkrieg's E pedal under A7 D9): the shape, plus the bass.
+  const ps = [...new Set(pitches.map(fitPitch))].sort((a, b) => a - b);
+  const upper = ps.length >= 3 ? powerChordShape(ps.slice(1)) : null;
+  if (upper) {
+    const bass = STRINGS.findIndex((open, s) => open === ps[0] && !upper.has(s));
+    if (bass >= 0) return new Map([...upper, [bass, 0]]);
+  }
   const out = new Map<number, number>(); // string index -> fret
   for (const p of [...new Set(pitches.map(fitPitch))].sort((a, b) => b - a)) {
     let best: [number, number] | null = null;
@@ -71,6 +83,30 @@ export function placeChord(pitches: number[]): Map<number, number> {
     if (best) out.set(best[0], best[1]);
   }
   return out;
+}
+
+/** A power chord (root and fifth, maybe the octave) in the shape players use: root on the E or A string (D too
+ *  when the octave is played),
+ *  fifth and octave two frets up on the next strings (the octave a fret further on the B string), with the root
+ *  on the string that needs the lowest fret, for roots below G3. Riff tabs write them this way (for example One's chorus, G5 F#5 B5:
+ *  https://www.skyminds.net/metallica/one.tab). Null for anything else. */
+export function powerChordShape(pitches: number[]): Map<number, number> | null {
+  const ps = [...new Set(pitches.map(fitPitch))].sort((a, b) => a - b);
+  const root = ps[0];
+  const steps = ps.map(p => p - root);
+  // Only low in the neck (root below G3): higher up, a fifth is more likely two notes of a melody or chord.
+  if (root >= 55 || ps.length < 2 || ps.length > 3 || steps[1] !== 7 || (ps.length === 3 && steps[2] !== 12)) return null;
+  let best: Map<number, number> | null = null, bestFret = Infinity;
+  // Two-note fifths go on the E or A string (the movable shape riffs use: Blitzkrieg's D5 is A5 D7, not open D);
+  // with the octave on top, the D string too (Back In Black's open D5, x-x-0-2-3).
+  for (const s of ps.length === 3 ? [5, 4, 3] : [5, 4]) { // E, A, D (index into STRINGS, high e first)
+    const fret = root - STRINGS[s];
+    if (fret < 0 || fret + 3 > MAX_FRET || fret >= bestFret) continue;
+    const shape = new Map<number, number>([[s, fret], [s - 1, root + 7 - STRINGS[s - 1]]]);
+    if (ps.length === 3) shape.set(s - 2, root + 12 - STRINGS[s - 2]);
+    best = shape; bestFret = fret;
+  }
+  return best;
 }
 
 export interface TabOptions {

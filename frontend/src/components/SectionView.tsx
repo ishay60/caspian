@@ -12,7 +12,7 @@ import { StaffNotation } from './StaffNotation';
 import { ChordPlayer } from './ChordPlayer';
 import { PracticeMode } from './PracticeMode';
 import { LeadSheetLine } from './PlayView';
-import { SectionKeyLine, SectionTheoryDetails } from './SectionTheory';
+import { SectionKeyLine, SectionModeLine, SectionTheoryDetails } from './SectionTheory';
 import { SectionKeyAreas } from './KeyCycle';
 
 interface Props {
@@ -29,10 +29,12 @@ interface Props {
   onChordSelect?: (chord: ChordAnalysis | null) => void;
   /** DOM id used by the tracklist and spine to jump here */
   anchorId?: string;
+  /** The heading, when the parent numbers untitled sections */
+  heading?: string;
 }
 
 export function SectionView({
-  section, keyInfo, isEdited, onSectionUpdate, selectedIndex = null, onSelectChord, onPlaybackChord, onChordSelect, anchorId,
+  section, keyInfo, isEdited, onSectionUpdate, selectedIndex = null, onSelectChord, onPlaybackChord, onChordSelect, anchorId, heading,
 }: Props) {
   const { notation, t, dir } = useSettings();
   const [showAnalysis, setShowAnalysis] = useState(false);
@@ -134,7 +136,7 @@ export function SectionView({
       <header className="flex items-center justify-between gap-3 flex-wrap mb-5">
         <div className="flex items-center gap-3 min-w-0">
           <h2 id={anchorId ? `${anchorId}-title` : undefined} className="rehearsal" dir="auto">
-            {sectionHeading(section.name, t) || t.part + ' 1'}
+            {heading || sectionHeading(section.name, t) || t.part + ' 1'}
           </h2>
           <span className="text-sm tabular" style={{ color: 'var(--color-neutral)' }}>
             {barCount > 0 && <>{barCount} {t.barsCol.toLowerCase()}, </>}
@@ -177,6 +179,7 @@ export function SectionView({
 
       <div className="-mt-3 mb-5">
         <SectionKeyLine section={section} songKeyRoot={keyInfo?.root} songKeyMode={keyInfo?.mode} />
+        <SectionModeLine section={section} />
         <SectionKeyAreas section={section} />
       </div>
 

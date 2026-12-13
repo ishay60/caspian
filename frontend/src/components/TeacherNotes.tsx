@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import type { Key, Section } from '../types';
+import type { Key, ModeInfo, Section } from '../types';
+import { modeAnchor, modeText } from '../lib/modes';
 import { buildTeacherNotes, type DeviceId, type Example, type Place } from '../lib/teacherNotes';
 import { LEARN_TOPICS } from '../lib/learnContent';
 import { keyName } from '../lib/chordWhy';
@@ -34,15 +35,18 @@ function fill(template: string, values: Record<string, string>): string {
  * chords where it happens. Built from the analysis, so it says only what the
  * colours on the sheet say.
  */
-export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
+export function TeacherNotes({ sections, songKey, modalColor, mode, onShow }: {
   sections: Section[];
   songKey: Key | null;
   modalColor?: 'mixolydian' | 'dorian' | null;
+  /** The mode the song sounds in (newer servers; wins over modalColor). */
+  mode?: ModeInfo | null;
   /** Show a chord on the sheet (scroll to it and select it). */
   onShow: (s: number, c: number) => void;
 }) {
   const { t, language } = useSettings();
-  const notes = useMemo(() => buildTeacherNotes(sections, songKey, modalColor), [sections, songKey, modalColor]);
+  const songMode = mode?.mode ?? modalColor ?? null;
+  const notes = useMemo(() => buildTeacherNotes(sections, songKey, songMode), [sections, songKey, songMode]);
   if (notes.form.length === 0) return null;
   // Untitled sections (Tab4u) are numbered among themselves: חלק 1, 2, 3. Only those with chords count,
   // since only they appear here (a lyrics-only block would otherwise leave a gap: 1, 2, 4).
@@ -100,7 +104,9 @@ export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
             <dt className="font-semibold">{t.tnKey}</dt>
             <dd className="m-0" data-testid="tn-key">
               <bdi dir="ltr">{keyName(songKey, t)}</bdi>
-              {modalColor && <>{', '}<a href="#learn-modes" className="underline">{fill(t.tnFeel, { mode: t[modalColor] })}</a></>}
+              {mode
+                ? <>{', '}<a href={modeAnchor(mode.mode)} className="underline">{fill(t.tnFeel, { mode: modeText(mode, t) })}</a></>
+                : modalColor && <>{', '}<a href="#learn-modes" className="underline">{fill(t.tnFeel, { mode: t[modalColor] })}</a></>}
               {notes.moves.length + notes.visits.length > 0 && (
                 <ul className="m-0 mt-1 ps-5 list-disc space-y-0.5">
                   {notes.moves.map(m => (

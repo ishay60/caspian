@@ -285,8 +285,20 @@ def rank_results(
         title = _words(r.title)
         return title == q or all(w in title + _words(r.artist) for w in q)
 
+    def covered(r: "SearchResult") -> int:
+        # Among equal matches, the title that covers more of the query: for
+        # "שיר אהבה בדואי יהודית רביץ", Broza's שיר אהבה בדואי before Jane
+        # Bordeaux's "שיר אהבה" (live, 13 Dec 2026).
+        # Only titles that are the start or end of the query count here.
+        title = _words(r.title)
+        whole = q if q else _words(query)
+        if 2 <= len(title) < len(whole) and title in (whole[:len(title)], whole[-len(title):]):
+            return len(title)
+        return 0
+
     ranked = sorted(
-        results, key=lambda r: (match(r), by_artist(r), exact(r), r.kind != "lyrics", r.quality_score()),
+        results,
+        key=lambda r: (match(r), covered(r), by_artist(r), exact(r), r.kind != "lyrics", r.quality_score()),
         reverse=True,
     )
     # Guitar Pro files are not cards of their own: each joins its song's card (below).
@@ -332,10 +344,10 @@ def rank_results(
         out.append(best)
     if wants_tab:
         # Stable: keeps the order above within each group.
-        out.sort(key=lambda r: (match(r), by_artist(r), r.kind == "tab" or bool(r.tabs)), reverse=True)
+        out.sort(key=lambda r: (match(r), covered(r), by_artist(r), r.kind == "tab" or bool(r.tabs)), reverse=True)
     else:
         # A song's chord sheet before another site's tab-only page of it when no tab
         # was asked for (live sweep 13 Dec 2026: יש לי סיכוי listed UG's tab above
         # Tab4u's chords).
-        out.sort(key=lambda r: (match(r), by_artist(r), r.kind != "tab"), reverse=True)
+        out.sort(key=lambda r: (match(r), covered(r), by_artist(r), r.kind != "tab"), reverse=True)
     return out[:limit]

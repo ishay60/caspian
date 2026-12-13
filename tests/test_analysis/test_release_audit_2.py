@@ -254,3 +254,56 @@ def test_stated_key_over_power_chord_tonic_yields_to_scale_fit():
     # A tonic that shows its third keeps the stated mode (Michelle in E, borrowed chords).
     michelle = [parse_chord(c) for c in "E Am C D C B7 E Am C D C B7 E Em G B7 E".split()]
     assert stated_key_is_plausible(michelle, "E")
+
+
+def _parsed_sections(progs):
+    from caspian.parsing.chord_parser import parse_chord
+    return [[parse_chord(c) for c in p.split()] for p in progs]
+
+
+def test_stated_key_most_sections_disagree_with_is_dropped():
+    # UG states D for Fade to Black; its pre-verses and verses are Am C G Em,
+    # and only the outro sits on D5 E5 G5 F#5.
+    from caspian.analysis.key_detector import stated_key_is_plausible
+    secs = _parsed_sections([
+        "Am C G Em " * 4,
+        "Am C G Em " * 3 + "Am C G E A C A D5 E5",
+        "C5 A C G#5 F#5 E A C A D5 E5 C5 A C G#5 F#5 E",
+        "Am C G Em " * 4,
+        "Am C G Em " * 3 + "Am C G E A C",
+        "A D5 E5 C5 A C G#5 F#5 E " * 2,
+        "D5 E5 D5 E5 G5 F#5 D5 " * 2,
+    ])
+    chords = [c for s in secs for c in s]
+    ends = [s[-1] for s in secs]
+    assert stated_key_is_plausible(chords, "D", ends)
+    assert not stated_key_is_plausible(chords, "D", ends, secs)
+
+
+def test_modal_song_whose_sections_start_on_stated_tonic_keeps_it():
+    # Sweet Home Alabama: D C G in every section reads G major on its own,
+    # but each section starts on D, so UG's D (Mixolydian) stays.
+    from caspian.analysis.key_detector import stated_key_is_plausible
+    secs = _parsed_sections(["D C G " * 4, "D C G " * 4 + "F C", "D C G " * 3])
+    chords = [c for s in secs for c in s]
+    assert stated_key_is_plausible(chords, "D", [s[-1] for s in secs], secs)
+
+
+def test_auto_key_follows_sections_that_rest_in_another_key():
+    # Livin' on a Prayer (Tab4u, no stated key): the C chords, a final chorus
+    # moved up to G minor (its F chords fit C) and a sheet ending on C made
+    # the whole-sheet count lean to C major. Its sections open and come to
+    # rest on Em; Hooktheory has the song in E minor, the outro in G minor.
+    verse = "Em Em Em C D Em Em Em Em C D Em"
+    chorus = "Em C D G C D Em C D Em C D Em"
+    up = "Gm Eb F Bb Eb F Gm Eb F F Bb Eb F"
+    song = SongInput(title="t", artist="a", sections=[
+        SectionInput(name=n, chords=[ChordInput(symbol=c) for c in prog.split()])
+        for n, prog in [
+            ("Intro", "C D Em C D Em C"), ("Verse", verse), ("Pre", "C D D Em C D D Em C D D C D"),
+            ("Chorus", chorus), ("Verse", verse), ("Chorus", chorus),
+            ("Bridge", "Em C C C"), ("Chorus", up), ("Chorus", up), ("Ending", "Em C"),
+        ]
+    ])
+    key = analyze_song(song).key
+    assert (key.root_name, key.mode) == ("E", "natural_minor")

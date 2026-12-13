@@ -149,6 +149,7 @@ _STATED_KEY_GAP = 3.0
 
 def stated_key_is_plausible(
     chords: list[Chord], key_name: str, section_ends: list[Chord] | None = None,
+    sections: list[list[Chord]] | None = None,
 ) -> bool:
     """Whether a key a chord site states (UG's "tonality") agrees with the chords.
 
@@ -173,7 +174,79 @@ def stated_key_is_plausible(
         # A key that power chords never show the third of: UG's "E" for Iron
         # Man, whose E is always E5 and whose chords fit E minor (B5 D5 E5 G5).
         return False
+    if sections and not _sections_agree(sections, stated_at):
+        return False
     return not _relative_rules_instead(chords, stated_at, best, section_ends or [])
+
+
+# A stated key that the sections holding at least this share of the chords
+# don't read in, while another key holds more, is dropped.
+_SECTION_SHARE = 1 / 3
+# ... unless more than this share of the sections start on its tonic.
+_TONIC_REST_SHARE = 1 / 4
+
+
+def _sections_agree(sections: list[list[Chord]], stated: tuple[int, str]) -> bool:
+    """Whether the song's sections, read on their own, bear out the stated key.
+
+    UG states D for Fade to Black; reading its sections on their own is how a
+    teacher would check that. Each section of four or more chords is read on
+    its own; when the stated key (or its relative, which shares its notes)
+    holds under a third of those chords, another key holds more, and few
+    sections start on the stated tonic, the stated key goes and the chords
+    decide.
+    """
+    return key_by_sections(sections, stated, ends_home=True) is None
+
+
+def key_by_sections(
+    sections: list[list[Chord]], key: tuple[int, str], ends_home: bool = False,
+) -> tuple[int, str] | None:
+    """The key most of the song's sections read in, when it isn't this one.
+
+    Each section of four or more chords is read on its own and weighted by its
+    chord count. When this key (or its relative, which shares its notes) holds
+    under a third of those chords, another key holds more, and no more than a
+    quarter of the sections start on this key's tonic, that other key is
+    returned; otherwise None. With ends_home, that other key must also be
+    where at least half of its own sections come to rest (end on its tonic):
+    a jazz verse that opens on ii-V's (Stella by Starlight) or a verse that
+    circles F#m C#m before landing on E (And I Love Her) reads in a key it
+    never rests in.
+
+    Sections that start on the tonic (Sweet Home Alabama's D C G, Oye Como
+    Va's Am7 D7) keep it whatever key their chords alone suggest: modal songs
+    read as their relative major. Livin' on a Prayer's whole-sheet count
+    leaned to C (its many C chords, an F-heavy final chorus a third up and a
+    sheet ending on C), though its sections open on Em and read E minor.
+    """
+    weight: dict[tuple[int, str], int] = {}
+    rests: dict[tuple[int, str], list[bool]] = {}
+    total = 0
+    starts = 0
+    counted = 0
+    for chords in sections:
+        if len(chords) < _MIN_SECTION_CHORDS:
+            continue
+        counted += 1
+        if chords[0].root % 12 == key[0]:
+            starts += 1
+        k = _auto_detect_key(chords)
+        at = (k.root % 12, k.mode)
+        weight[at] = weight.get(at, 0) + len(chords)
+        rests.setdefault(at, []).append(_is_tonic(chords[-1], at[0], at[1]))
+        total += len(chords)
+    if not total or starts > counted * _TONIC_REST_SHARE:
+        return None
+    pitch, mode = key
+    rel = ((pitch + 3) % 12, "major") if mode == "natural_minor" else ((pitch + 9) % 12, "natural_minor")
+    held = weight.get(key, 0) + weight.get(rel, 0)
+    top_key = max(weight, key=weight.__getitem__)
+    if held >= total * _SECTION_SHARE or weight[top_key] <= held:
+        return None
+    if ends_home and sum(rests[top_key]) * 2 < len(rests[top_key]):
+        return None
+    return top_key
 
 
 def _tonic_is_power(chords: list[Chord], pitch: int) -> bool:

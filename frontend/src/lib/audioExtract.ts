@@ -53,7 +53,7 @@ export function onsetTimes(notes: HeardNote[]): number[] {
  * The tempo whose half-beat grid best explains the gaps between note starts.
  * Gaps in tunes are mostly whole multiples of an eighth note; among tempos
  * that fit equally well, a prior around 110 bpm picks the likely one
- * (most songs sit between about 70 and 160 bpm). Range 60-180 bpm.
+ * (most songs sit between about 70 and 160 bpm). Range 60-180 bpm, reported as 60-150.
  */
 export function estimateTempo(starts: number[]): number | null {
   const gaps = starts.slice(1).map((t, i) => t - starts[i]).filter(g => g > 0.08 && g < 4);
@@ -71,7 +71,10 @@ export function estimateTempo(starts: number[]): number | null {
     const score = fit / gaps.length * 4 + prior;
     if (score > bestScore) { bestScore = score; best = bpm; }
   }
-  return best;
+  // Above 150 the eighth-note grid is the same as a sixteenth-note grid at half the tempo, which is how
+  // rock riffs are usually written (Back In Black: 91 bpm with 16th-note runs, guitarworld.com lesson);
+  // a real recording of it came out at 180 (13 Dec 2026).
+  return best > 150 ? best / 2 : best;
 }
 
 /** Each note's place in 16ths from the first note, at `bpm`, snapped to the grid. */
@@ -160,8 +163,25 @@ export function splitAtDips(notes: FrameNote[], loud: number[], onsets: number[]
   return out;
 }
 
+/**
+ * Drop faint blips: a note much quieter than the clip's typical note (under `ratio` of the median
+ * loudness) and short (under `maxSeconds`). Distorted or bright guitar makes Basic Pitch report
+ * such blips high above the real notes (tested on real riffs 13 Dec 2026: amplitude 0.3-0.48 and
+ * under 0.16 s, against 0.64-0.9 for the played notes), and they pull the tab an octave off.
+ */
+export function dropFaint<T extends HeardNote>(notes: T[], ratio = 0.6, maxSeconds = 0.2, cover = true): T[] {
+  if (notes.length < 8) return notes;
+  const amps = notes.map(n => n.amplitude).sort((a, b) => a - b);
+  const median = amps[Math.floor(amps.length / 2)];
+  const end = (n: HeardNote) => n.startTimeSeconds + n.durationSeconds;
+  // A faint note heard while a much louder one sounds is a blip of it, however long.
+  const underLouder = (n: HeardNote) => notes.some(m => m !== n && m.amplitude * ratio > n.amplitude &&
+    m.startTimeSeconds < end(n) && n.startTimeSeconds < end(m));
+  return notes.filter(n => !(n.amplitude < median * ratio && (n.durationSeconds < maxSeconds || (cover && underLouder(n)))));
+}
+
 export function extractNotes(frames: number[][], onsets: number[][], contours: number[][], variant = 'best', loud?: number[]): Extracted {
-  if (variant === 'best' || variant === 'pr167' || variant === 'pr181' || variant.startsWith('bt') || variant.startsWith('dip')) {
+  if (variant === 'best' || variant === 'pr167' || variant === 'pr181' || variant === 'pr191' || variant === 'nofaint' || variant.startsWith('faint') || variant.startsWith('bt') || variant.startsWith('dip')) {
     // Tuned on scripts/audio-eval (24 clips): onset 0.7, frame 0.3, 5 frames, no inferred onsets,
     // short attacks joined to their note. Splitting held notes at later onset peaks and merging
     // touching same-pitch notes were tried and lowered F1 (77.9-80.7% and 74.9%), so they're out.
@@ -177,7 +197,11 @@ export function extractNotes(frames: number[][], onsets: number[][], contours: n
     const timed = noteFramesToTime(addPitchBendsToNoteEvents(contours, events)).map((n, i) => ({
       ...n, heardAt: n.startTimeSeconds - (events[i].startFrame - early[i].startFrame) / FPS,
     }));
-    const kept = cleanNotes(timed) as typeof timed;
+    const cleaned = cleanNotes(timed) as typeof timed;
+    // 'faint:ratio:seconds:cover' tries other dropFaint settings; 'pr*' and 'nofaint' leave it out.
+    const [, fr, fs, fc] = variant.startsWith('faint') ? variant.split(':') : [];
+    const kept = variant.startsWith('pr') || variant === 'nofaint' ? cleaned
+      : dropFaint(cleaned, fr ? Number(fr) : undefined, fs ? Number(fs) : undefined, fc ? fc === '1' : undefined);
     const peaks = kept.map(n => ({ ...n }));
     const notes: HeardNote[] = kept.map(({ heardAt, ...n }) => ({ ...n, startTimeSeconds: heardAt }));
     const gridFrom = peaks;
