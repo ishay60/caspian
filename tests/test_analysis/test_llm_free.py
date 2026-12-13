@@ -17,7 +17,7 @@ from caspian.analysis.llm_analysis import (
 )
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-FREE_ENV = ("GROQ_API_KEY", "GROQ_MODEL", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_MODEL")
+FREE_ENV = ("GROQ_API_KEY", "GROQ_MODEL", "GROQ_FALLBACK_MODEL", "GROQ_REASONING_EFFORT", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_MODEL")
 
 
 @pytest.fixture(autouse=True)
@@ -143,10 +143,72 @@ class TestFreeProviders:
         monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "acc")
         monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "cf")
         p = get_free_llm_providers()
-        assert [x["name"] for x in p] == ["groq", "cloudflare"]
+        assert [x["name"] for x in p] == ["groq", "groq-fallback", "cloudflare"]
         assert p[0]["base_url"] == "https://api.groq.com/openai/v1"
         assert p[0]["model"] == "openai/gpt-oss-120b"
-        assert p[1]["base_url"] == "https://api.cloudflare.com/client/v4/accounts/acc/ai/v1"
+        assert p[1]["model"] == "openai/gpt-oss-20b"
+        assert p[2]["base_url"] == "https://api.cloudflare.com/client/v4/accounts/acc/ai/v1"
+
+    def test_fallback_can_be_turned_off(self, monkeypatch):
+        monkeypatch.setenv("GROQ_API_KEY", "g")
+        monkeypatch.setenv("GROQ_FALLBACK_MODEL", "off")
+        assert [x["name"] for x in get_free_llm_providers()] == ["groq"]
+
+    @pytest.mark.anyio
+    async def test_fallback_model_only_after_main_model_is_over_its_limit(self, monkeypatch):
+        class Limited(Exception):
+            status_code = 429
+
+        monkeypatch.setenv("GROQ_API_KEY", "g")
+        ok = '{"sections": [{"name": "v", "narrative": "n"}], "overall_summary": "ok"}'
+        day = Limited("Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD): "
+                      "Limit 200000, Used 199000, Requested 3000. Please try again in 7m12.5s.")
+        call = AsyncMock(side_effect=[day, ok])
+        monkeypatch.setattr(llm_analysis, "_call_openai", call)
+        out = await generate_llm_analysis({"sections": []}, use_free=True)
+        assert out["overall_summary"] == "ok"
+        assert [c.kwargs["model"] for c in call.call_args_list] == ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+
+        # A plain outage of the main model does not spend the fallback's quota.
+        call = AsyncMock(side_effect=RuntimeError("500"))
+        monkeypatch.setattr(llm_analysis, "_call_openai", call)
+        with pytest.raises(RuntimeError):
+            await generate_llm_analysis({"title": "Down", "sections": []}, use_free=True)
+        assert call.call_count == 1
+
+    @pytest.mark.anyio
+    async def test_busy_says_which_limit(self, monkeypatch):
+        class Limited(Exception):
+            status_code = 429
+
+        monkeypatch.setenv("GROQ_API_KEY", "g")
+        day = Limited("on tokens per day (TPD): Limit 200000. Please try again in 7m12.5s.")
+        monkeypatch.setattr(llm_analysis, "_call_openai", AsyncMock(side_effect=day))
+        with pytest.raises(llm_analysis.LLMBusyError) as err:
+            await generate_llm_analysis({"sections": []}, use_free=True)
+        assert err.value.limit == "TPD" and err.value.retry_in == pytest.approx(432.5)
+
+    @pytest.mark.anyio
+    async def test_same_song_is_written_once(self, monkeypatch):
+        monkeypatch.setenv("GROQ_API_KEY", "g")
+        ok = '{"sections": [{"name": "v", "narrative": "n"}], "overall_summary": "ok"}'
+        call = AsyncMock(return_value=ok)
+        monkeypatch.setattr(llm_analysis, "_call_openai", call)
+        song = {"title": "T", "sections": [{"name": "v", "chords": []}]}
+        first = await generate_llm_analysis(song, use_free=True)
+        second = await generate_llm_analysis(song, use_free=True)
+        assert first == second and call.call_count == 1
+        await generate_llm_analysis({**song, "title": "Other"}, use_free=True)
+        assert call.call_count == 2
+
+    @pytest.mark.anyio
+    async def test_unparsed_answer_is_not_cached(self, monkeypatch):
+        monkeypatch.setenv("GROQ_API_KEY", "g")
+        call = AsyncMock(return_value="sorry, plain text")
+        monkeypatch.setattr(llm_analysis, "_call_openai", call)
+        await generate_llm_analysis({"sections": []}, use_free=True)
+        await generate_llm_analysis({"sections": []}, use_free=True)
+        assert call.call_count == 2
 
     def test_cloudflare_needs_both_values(self, monkeypatch):
         monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "cf")
@@ -203,6 +265,13 @@ class TestEndpoint:
         r = client.post("/api/llm-analyze", json=body)
         assert r.status_code == 429
         assert "free narratives" in r.json()["detail"]
+
+    def test_busy_reports_the_limit(self, client, monkeypatch):
+        busy = llm_analysis.LLMBusyError("x", limit="TPD", retry_in=432.5)
+        monkeypatch.setattr(api, "generate_llm_analysis", AsyncMock(side_effect=busy))
+        r = client.post("/api/llm-analyze", json=self.body())
+        assert r.status_code == 503
+        assert r.json()["detail"] == {"code": "llm_busy", "limit": "TPD", "retry_in": 432.5}
 
     def test_failure_does_not_use_up_the_quota(self, client, monkeypatch):
         body = self.body()
