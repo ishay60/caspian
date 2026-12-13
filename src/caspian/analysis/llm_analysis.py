@@ -499,6 +499,14 @@ _HEBREW_FIXES = [
     (re.compile(r"(ה?)מדי?א?נטים\s+ה?כרומטיים"), lambda m: m.group(1) + "אקורדים ששורשם במרחק טרצה"),
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מדי?א?נט\s+ה?כרומטי"), lambda m: m.group(1) + "אקורד ששורשו במרחק טרצה"),
     (re.compile(r"קו הבס הפדלי"), lambda m: "נקודת העוגב"),
+    # Live, 13 Dec 18:40 UTC, on יום שישי חזר.
+    (re.compile(r"קוונט"), lambda m: "קווינט"),
+    (re.compile(r"קאדנצ"), lambda m: "קדנצ"),
+    (re.compile(r"קדנציות"), lambda m: "קדנצות"),
+    (re.compile(r"(ה?)אקורד(ים)?\s+(?:ה?)כרומטי(?:ים)?\s+(?:ה?)ממדי(?:ים)?"),
+     lambda m: m.group(1) + ("אקורדים ששורשם" if m.group(2) else "אקורד ששורשו") + " במרחק טרצה"),
+    (re.compile(r"ריצות בתחתית"), lambda m: "קווים כרומטיים בבס"),
+    (re.compile(r"ריצה בתחתית"), lambda m: "קו כרומטי בבס"),
     (re.compile(r"(?<![\u05d0-\u05ea])הקדנצית(?![\u05d0-\u05ea])"), lambda m: "הקדנצה"),
     # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
