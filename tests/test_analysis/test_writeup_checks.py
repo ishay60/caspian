@@ -1,0 +1,93 @@
+"""Facts handed to the write-up model, and checks on its answer."""
+
+from caspian.analysis.llm_analysis import _tidy, compact_analysis
+from caspian.analysis.writeup_checks import (
+    check_intervals,
+    display_symbol,
+    drop_false_borrowed,
+    interval_fact,
+)
+
+
+def test_interval_fact():
+    assert interval_fact("Ab", "A", False) == "semitone up"
+    assert interval_fact("G", "D", False) == "perfect fourth down"
+    assert interval_fact("B", "Eb", True) == "טרצה גדולה למעלה"
+    assert interval_fact("C", "C", False) is None
+
+
+def test_wrong_interval_corrected():
+    # Live 13 Dec 2026: four keys a semitone apart called "a major third apart".
+    text = "The keys Ab, A, Bb and B are a major third apart. C to G is a perfect fifth."
+    assert check_intervals(text, False) == (
+        "The keys Ab, A, Bb and B are a semitone apart. C to G is a perfect fifth."
+    )
+    assert check_intervals("המעבר מ‑Ab ל‑A במרחק טרצה גדולה.", True) == "המעבר מ‑Ab ל‑A במרחק חצי טון."
+
+
+def test_right_or_unclear_intervals_left_alone():
+    for text in (
+        "A semitone up from C to C#.",           # the article "A" is not a note
+        "G down to D, a perfect fifth.",         # a fifth down is a fourth up
+        "In the third verse C moves to D.",      # "third" alone is not an interval
+        "C, E and G: a major third and more.",   # notes not all one distance apart
+        "F ו‑A במרחק טרצה.",                     # bare טרצה: either third
+    ):
+        hebrew = "טרצה" in text
+        assert check_intervals(text, hebrew) == text
+
+
+def test_false_borrowed_sentence_dropped():
+    text = "Gm הוא iv שנשאל מהמודוס הדורי. Bb שאול מהמינור. D הוא טוניקה."
+    assert drop_false_borrowed(text, {"Bb"}, {"Gm", "Bb", "D"}) == "Bb שאול מהמינור. D הוא טוניקה."
+    kept = "Gm is not borrowed; it belongs to D minor."
+    assert drop_false_borrowed(kept, set(), {"Gm"}) == kept
+
+
+def test_sus4_names():
+    assert display_symbol("A4") == "Asus4"
+    assert display_symbol("A4/C#") == "Asus4/C#"
+    assert display_symbol("A7") == "A7"
+    assert display_symbol("Asus4") == "Asus4"
+
+
+def _analysis():
+    def chord(sym, roman, borrowed=False):
+        c = {"symbol": sym, "roman_numeral": roman, "is_diatonic": not borrowed}
+        if borrowed:
+            c["interpretations"] = [{"type": "borrowed", "detail": "Borrowed from D minor"}]
+        return c
+
+    return {
+        "title": "אין לי ארץ אחרת",
+        "artist": "גלי עטרי",
+        "key": {"root_name": "D", "mode": "natural_minor"},
+        "sections": [{
+            "name": "בית",
+            "chords": [chord("Dm", "i"), chord("Gm", "iv"), chord("A4", "V"), chord("Bb", "bVI", True)],
+            "key_areas": [
+                {"key": {"root_name": "Ab", "mode": "major"}},
+                {"key": {"root_name": "A", "mode": "major"}},
+                {"key": {"root_name": "Bb", "mode": "major"}},
+            ],
+        }],
+    }
+
+
+def test_digest_has_intervals_and_sus4():
+    digest = compact_analysis(_analysis())
+    section = digest["sections"][0]
+    assert section["key_areas"] == (
+        "Ab major → (חצי טון למעלה) A major → (חצי טון למעלה) Bb major"
+    )
+    assert any(c.startswith("Asus4=") for c in section["chords"])
+
+
+def test_tidy_checks_the_whole_write_up():
+    result = {
+        "sections": [{"name": "בית", "narrative": "Gm שהוא iv נשאל מהמודוס הדורי. A4 מוביל הביתה."}],
+        "overall_summary": "המהלך המדומה חוזר שני פעמים.",
+    }
+    out = _tidy(result, _analysis())
+    assert out["sections"][0]["narrative"] == "Asus4 מוביל הביתה."
+    assert out["overall_summary"] == "המהלך המטעה חוזר פעמיים."
