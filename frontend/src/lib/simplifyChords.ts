@@ -15,7 +15,7 @@
  * Each change carries the reason, so the UI can say what is lost.
  */
 
-import type { Section } from '../types';
+import type { ChordAnalysis, Key, Section } from '../types';
 import { parseChordRoot, pitchToName, transposePitch } from './transpose';
 
 export type SimplifyReason = 'dim' | 'halfdim' | 'aug' | 'domExt' | 'sus' | 'color' | 'bass';
@@ -106,16 +106,55 @@ export function simplifiedPitches(symbol: string): { root: number; pitches: numb
   return { root, pitches: tpl.map(i => (root + i) % 12) };
 }
 
+// Readings that belong to the diminished chord itself, not to its stand-in.
+const DIM_READINGS = ['chromatic_approach_from', 'chromatic_approach_to', 'rootless_dom7b9', 'common_tone_dim'];
+
+/**
+ * Re-read a simplified chord in its key, so it gets its own colour: B7 that
+ * replaced D#dim in G is the dominant of Em (a secondary dominant), not a
+ * diminished chord. In a minor key the major V (E7 in A minor) is diatonic,
+ * from harmonic minor (https://en.wikipedia.org/wiki/Minor_scale#Harmonic_minor_scale).
+ */
+export function reclassify(c: ChordAnalysis, symbol: string, key: Key | null | undefined, flats = false): ChordAnalysis {
+  const [rootName, root, q] = parseChordRoot(symbol);
+  const { pitches } = simplifiedPitches(symbol);
+  const base: ChordAnalysis = {
+    ...c, symbol, root, bass: root, root_name: rootName, bass_name: rootName, pitches, is_inverted: false,
+  };
+  if (!key) return base;
+  const minor = key.mode.includes('minor') || key.mode === 'aeolian';
+  const harmonicV = minor && root === (key.root + 7) % 12 && q !== 'm';
+  const diatonic = harmonicV || pitches.every(p => key.scale_pitches.includes(p));
+  let interpretations = c.interpretations.filter(i => !DIM_READINGS.includes(i.type) && i.type !== 'secondary_dominant');
+  let secondary: string | null = null;
+  if (diatonic) {
+    interpretations = interpretations.filter(i => i.type !== 'borrowed');
+  } else if (q === '7') {
+    const target = (root + 5) % 12;
+    if (target !== key.root && key.scale_pitches.includes(target)) {
+      secondary = `V7/${pitchToName(target, flats)}`;
+      interpretations = [...interpretations, { type: 'secondary_dominant', detail: `V7 of ${pitchToName(target, flats)}`, confidence: 0.9 }];
+    }
+  }
+  return {
+    ...base,
+    is_diatonic: diatonic,
+    local_diatonic: diatonic ? base.local_diatonic : false,
+    secondary_dominant: secondary,
+    interpretations,
+  };
+}
+
 /** A section with every chord replaced by its simpler stand-in. */
-export function simplifySection(section: Section, flats = false): Section {
+export function simplifySection(section: Section, flats = false, songKey?: Key | null): Section {
   const sym = (s: string) => simplifyChordSymbol(s, flats)?.symbol ?? s;
+  const key = section.key ?? songKey;
   return {
     ...section,
     chords: section.chords.map(c => {
       const simple = simplifyChordSymbol(c.symbol, flats);
       if (!simple) return c;
-      const { root, pitches } = simplifiedPitches(simple.symbol);
-      return { ...c, symbol: simple.symbol, root, bass: root, root_name: parseChordRoot(simple.symbol)[0], bass_name: parseChordRoot(simple.symbol)[0], pitches, is_inverted: false };
+      return reclassify(c, simple.symbol, c.local_key ?? key, flats);
     }),
     lines: section.lines?.map(l => ({ ...l, chords: l.chords.map(([col, s]) => [col, sym(s)] as [number, string]) })),
     bass_line: section.bass_line?.map(bn => ({ ...bn, chord_symbol: sym(bn.chord_symbol) })),
