@@ -122,7 +122,7 @@ class TestWriteUpWording:
         assert runs == ["descending G-F#"]
 
     def test_prompt_asks_for_hebrew_terms(self):
-        assert "קדנצה מדומה" in llm_analysis.SYSTEM_PROMPT
+        assert "קדנצה מטעה" in llm_analysis.SYSTEM_PROMPT
         assert "נקודת עוגב" in llm_analysis.SYSTEM_PROMPT
 
 
@@ -262,6 +262,13 @@ def test_tidy_hebrew_names_the_chromatic_mediant():
     assert tidy_hebrew("מודולציות בין ארבעה מפתחות") == "מודולציות בין ארבעה סולמות"
     assert tidy_hebrew("וב‑line clichés מוסיף") == "וקווים כרומטיים מעל צליל קבוע מוסיף"
     assert "backdoor" not in tidy_hebrew("וב‑backdoor dominant, מה")
+    # Live, 13 Dec 19:15 UTC, הללויה again.
+    assert "back" not in tidy_hebrew("בעוד שה‑back‑door dominant (Gb7) מעניק")
+    assert tidy_hebrew("מודולציות למפתחות סמוכים") == "מודולציות לסולמות סמוכים"
+    assert tidy_hebrew("במפתח של A") == "בסולם של A"
+    assert tidy_hebrew("מהמודוסים הפירי והדוריאני") == "מהמודוסים הפריגי והדורי"
+    assert tidy_hebrew("והבס הקרומטי") == "והבס הכרומטי"
+    assert tidy_hebrew("קווי הקו הכרומטיים") == "קווים הכרומטיים"
 
 
 def test_english_song_keeps_english_key_names():

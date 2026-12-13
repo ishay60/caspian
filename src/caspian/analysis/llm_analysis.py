@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
 from typing import Any
+
+from caspian.analysis.writeup_checks import (
+    check_intervals,
+    display_symbol,
+    drop_false_borrowed,
+    interval_fact,
+)
 
 # Load .env from project root if present
 _ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -16,6 +24,9 @@ if _ENV_FILE.exists():
         if line and not line.startswith("#") and "=" in line:
             key, _, value = line.partition("=")
             os.environ.setdefault(key.strip(), value.strip())
+
+
+logger = logging.getLogger(__name__)
 
 
 class LLMNotConfiguredError(Exception):
@@ -52,8 +63,11 @@ cadence only at the end of a section.
 - "chromatic mediant of X" names the chord it relates to: always name both chords, \
 e.g. "E7 to G". Use the term only where the data marks it.
 - "chromatic_bass_runs" are lines in the bass; "pedal" is a held bass note under changing chords.
-Call a chord borrowed only where the data says so; a chord of the key (iv in a minor \
-key, Gm in D minor) is not borrowed.
+Use only facts the data gives. Call a chord borrowed only where its entry says \
+"Borrowed from"; a chord of the key (iv in a minor key, Gm in D minor) is not borrowed, and \
+the mode it comes from is the one the data names. Intervals between keys are given in \
+brackets in "key_areas" and "key_change" (e.g. "semitone up"): copy them, and never work \
+out an interval between keys yourself.
 Explain why each device matters to the listener, in plain words. Never invent a device \
 the data doesn't show; the data has chords only, so say nothing specific about melody, \
 voicings or instrumentation. Spell chords exactly as the data does. Never mention the data \
@@ -82,8 +96,10 @@ Never write a mode's English name.
 - "סולם מקביל" means only the relative key (רה מינור and פה מז'ור). For the same tonic \
 in major and minor (רה מינור to רה מז'ור), say "אותה טוניקה במז'ור".
 - קדנצה אותנטית for V–I, קדנצה פלגאלית for IV–I, חצי קדנצה for a section ending on V, \
-קדנצה מדומה for a deceptive cadence (and "מהלך מדומה" when it is not at the end). \
-Plural: קדנצות.
+קדנצה מטעה for a deceptive cadence at the end of a section, and "מהלך מטעה" for one \
+in the middle. Plural: קדנצות.
+- Say "פעמיים" (twice), never "שני פעמים"; "הסולם", never "הסולמת"; a progression is \
+"המהלך", never "הקידום".
 - "נקודת עוגב" means only a held bass note (pedal); never use it for anything else.
 - Secondary dominants are "דומיננטות שניוניות"; a chain of falling fifths is "קווינטות \
 יורדות" (as in מעגל הקווינטות). Never write made-up words such as "סעקונדרי", "מדנט", \
@@ -166,7 +182,7 @@ _FUNCTION_LETTER = {"tonic": "T", "subdominant": "S", "dominant": "D"}
 
 def _chord_label(chord: dict[str, Any]) -> str:
     """One chord as `symbol=roman:F` (F = function), plus what makes it notable."""
-    label = f"{chord.get('symbol', '?')}={chord.get('roman_numeral', '?')}"
+    label = f"{display_symbol(chord.get('symbol', '?'))}={chord.get('roman_numeral', '?')}"
     local = chord.get("local_key") or {}
     if chord.get("local_numeral") and local:
         label += f">{chord['local_numeral']}/{local.get('root_name')}"
@@ -319,7 +335,9 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
             relation = kc.get("relation")
             if hebrew:
                 relation = _HEBREW_RELATION.get(relation or "", relation)
-            change = f"from {frm_name} to {to_name} ({relation})"
+            change = f"from {frm_name} to {to_name} ({relation}"
+            step = interval_fact(frm.get("root_name"), to.get("root_name"), hebrew)
+            change += f", {step})" if step else ")"
             if kc.get("pivot_symbol"):
                 change += f", pivot {kc['pivot_symbol']} = {kc.get('pivot_from_numeral')} → {kc.get('pivot_to_numeral')}"
             entry["key_change"] = change
@@ -333,9 +351,15 @@ def compact_analysis(analysis_json: dict[str, Any]) -> dict[str, Any]:
             entry["line_cliches"] = cliches
         areas = section.get("key_areas") or []
         if areas:
-            entry["key_areas"] = " ".join(
-                (a.get("key") or {}).get("root_name", "?") for a in areas
-            )
+            # Each step's interval is worked out here: the model gets them wrong
+            # (it called Ab, A, Bb, B "a major third apart", live 13 Dec 2026).
+            keys = [a.get("key") or {} for a in areas]
+            text = _latin_key(keys[0].get("root_name"), keys[0].get("mode"))
+            for prev, nxt in zip(keys, keys[1:]):
+                step = interval_fact(prev.get("root_name"), nxt.get("root_name"), hebrew)
+                text += f" → ({step}) " if step else " → "
+                text += _latin_key(nxt.get("root_name"), nxt.get("mode"))
+            entry["key_areas"] = text
         cycle = section.get("key_cycle")
         if cycle:
             entry["key_cycle"] = f"major thirds: {', '.join(cycle.get('keys') or [])}"
@@ -509,12 +533,28 @@ _HEBREW_FIXES = [
     (re.compile(r"ריצה בתחתית"), lambda m: "קו כרומטי בבס"),
     # Live, 13 Dec 19:05 UTC, on הללויה: English and transliterated terms.
     (re.compile(r"(?<![\u05d0-\u05ea])(ה?)(?:פרי?גיאן|פריגיאני)(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "פריגי"),
-    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)דוריאן(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "דורי"),
-    (re.compile(r"(?<![\u05d0-\u05ea])(ו?ב?ה?)מפתחות(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "סולמות"),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})דוריא[נן](?:י|ית)?(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "דורי"),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})פירי(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "פריגי"),
+    (re.compile(r"קרומטי"), lambda m: "כרומטי"),
+    (re.compile(r"קווי (?:ה)?קו (ה?כרומטי)(?:ים)?"), lambda m: "קווים " + m.group(1) + "ים"),
+    # A key is סולם; "מפתח" in a write-up is always the English "key" translated.
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})מפתח(ות)?(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + ("סולמות" if m.group(2) else "סולם")),
     (re.compile(r"(?:ב?[\-\u2011])?line\s+clich[eé]s?", re.IGNORECASE), lambda m: "קווים כרומטיים מעל צליל קבוע"),
-    (re.compile(r"(?:ב?[\-\u2011])?backdoor\s+dominants?", re.IGNORECASE), lambda m: "דומיננטה מהמעלה השביעית המונמכת (bVII7)"),
+    (re.compile(r"(?:ה?[\-\u2011])?back[\-\u2011\s]?door\s+dominants?", re.IGNORECASE), lambda m: "דומיננטה מהמעלה השביעית המונמכת (bVII7)"),
     (re.compile(r"(?<![\u05d0-\u05ea])הקדנצית(?![\u05d0-\u05ea])"), lambda m: "הקדנצה"),
+    # Live, 13 Dec 19:15 UTC, on אין לי ארץ אחרת.
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})דוריו[נן](?![\u05d0-\u05ea])"), lambda m: m.group(1) + "דורי"),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})סולמת(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "סולם"),
+    (re.compile(r"(?<![\u05d0-\u05ea])(?:שני|שתי)\s+פעמים(?![\u05d0-\u05ea])"), lambda m: "פעמיים"),
+    (re.compile(r"(?<![\u05d0-\u05ea])([ובלמה]{0,3})קידום(?![\u05d0-\u05ea])"), lambda m: m.group(1) + "מהלך"),
+    # "מהלך" stays (masculine, so the sentence still agrees); "מטעה" is the
+    # usual word (musicindex.co.il: קדנצה מדומה, also called קדנצה מטעה).
+    (re.compile(r"(?<![\u05d0-\u05ea])(ה?)מהלך(\s+ה?)מדומה(?![\u05d0-\u05ea])"),
+     lambda m: m.group(1) + "מהלך" + m.group(2) + "מטעה"),
     # "fifths" read as "whole" (שלמים): "בחמישה שלמים יורדים".
+    # Again at the end: "קאדנצאות" only becomes "קדנצאות" above.
+    (re.compile(r"קדנצ(?:א|י)ות"), lambda m: "קדנצות"),
     (re.compile(r"(?:ב)?חמישה שלמים (יורדים|עולים)"),
      lambda m: "בקווינטות " + ("יורדות" if m.group(1) == "יורדים" else "עולות")),
 ]
@@ -524,17 +564,51 @@ def tidy_hebrew(text: str) -> str:
     """Fix the free model's known slips in a Hebrew write-up (English mode names, made-up words)."""
     for pattern, repl in _HEBREW_FIXES:
         text = pattern.sub(repl, text)
+    # English words still left (chords and numerals aside) are logged, so the
+    # next ones can be added here.
+    left = [w for w in re.findall(r"[A-Za-z][A-Za-z'\-]{3,}", text) if not _CHORDISH.fullmatch(w)]
+    if left:
+        logger.info("English left in Hebrew write-up: %s", ", ".join(sorted(set(left))))
     return text
 
 
+# Chord symbols and roman numerals that look like words: "Gmaj7", "sus4", "Bbm7b5".
+_CHORDISH = re.compile(r"[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|M)?[0-9b#/A-Ga-z]*|[ivIV]+[0-9a-z]*|sus[0-9]*|add[0-9]*")
+
+
+def _chord_facts(analysis_json: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """(every chord symbol, the symbols the analysis marks borrowed), as the model saw them."""
+    chords: set[str] = set()
+    borrowed: set[str] = set()
+    for section in analysis_json.get("sections") or []:
+        for c in section.get("chords") or []:
+            sym = display_symbol(c.get("symbol") or "")
+            if not sym:
+                continue
+            chords.add(sym)
+            if not c.get("is_diatonic", True) and any(
+                i.get("type") == "borrowed" for i in c.get("interpretations") or []
+            ):
+                borrowed.add(sym)
+    return chords, borrowed
+
+
+def _check(text: str, hebrew: bool, chords: set[str], borrowed: set[str]) -> str:
+    text = display_symbol(text)
+    text = check_intervals(text, hebrew)
+    text = drop_false_borrowed(text, borrowed, chords)
+    return tidy_hebrew(text) if hebrew else text
+
+
 def _tidy(result: dict[str, Any], analysis_json: dict[str, Any]) -> dict[str, Any]:
-    if not _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}"):
-        return result
+    """Check the write-up against the analysis's facts, and fix Hebrew slips."""
+    hebrew = _is_hebrew(f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}")
+    chords, borrowed = _chord_facts(analysis_json)
     for section in result.get("sections") or []:
         if isinstance(section.get("narrative"), str):
-            section["narrative"] = tidy_hebrew(section["narrative"])
+            section["narrative"] = _check(section["narrative"], hebrew, chords, borrowed)
     if isinstance(result.get("overall_summary"), str):
-        result["overall_summary"] = tidy_hebrew(result["overall_summary"])
+        result["overall_summary"] = _check(result["overall_summary"], hebrew, chords, borrowed)
     return result
 
 

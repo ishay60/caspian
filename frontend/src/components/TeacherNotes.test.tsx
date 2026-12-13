@@ -38,3 +38,24 @@ test('Hebrew', () => {
   expect(screen.getByText('הערות למורה')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'דומיננטה משנית' }).getAttribute('href')).toBe('#learn-secondary_dominant');
 });
+
+// Live check (13 Dec 2026): untitled Tab4u sections read "(B) · (C)"; "Middle 8 2".
+test('untitled sections are Part n; a name ending in a number is told apart in brackets', () => {
+  const sd = verse.chords[1];
+  const untitled: Section = { name: '', chords: [chord('C'), sd] };
+  const m8: Section = { name: 'Middle 8', chords: [chord('F'), sd] };
+  render(<SettingsProvider><TeacherNotes sections={[untitled, m8, { ...m8 }]} songKey={key} onShow={() => {}} /></SettingsProvider>);
+  expect(screen.getByTestId('tn-form').textContent).toContain('Part 1');
+  expect(screen.getAllByTestId('tn-place').map(p => p.textContent)).toEqual(['Part 1', 'Middle 8 (1)', 'Middle 8 (2)']);
+});
+
+test('untitled sections are numbered among themselves', () => {
+  const sd = verse.chords[1];
+  const named: Section = { name: 'Chorus', chords: [chord('G'), sd] };
+  const u = (x: string): Section => ({ name: '', chords: [chord(x), sd] });
+  render(<SettingsProvider><TeacherNotes sections={[named, u('C'), named, u('D')]} songKey={key} onShow={() => {}} /></SettingsProvider>);
+  const form = screen.getByTestId('tn-form').textContent ?? '';
+  expect(form).toContain('Part 1');
+  expect(form).toContain('Part 2');
+  expect(form).not.toContain('Part 4');
+});

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Key, Section } from '../types';
-import { buildTeacherNotes, type DeviceId, type Place } from '../lib/teacherNotes';
+import { buildTeacherNotes, type DeviceId, type Example, type Place } from '../lib/teacherNotes';
 import { LEARN_TOPICS } from '../lib/learnContent';
 import { keyName } from '../lib/chordWhy';
 import { sectionHeading } from '../lib/sectionName';
@@ -42,16 +42,23 @@ export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
   onShow: (s: number, c: number) => void;
 }) {
   const { t, language } = useSettings();
-  const notes = useMemo(() => buildTeacherNotes(sections, songKey), [sections, songKey]);
+  const notes = useMemo(() => buildTeacherNotes(sections, songKey, modalColor), [sections, songKey, modalColor]);
   if (notes.form.length === 0) return null;
-  const name = (n: string) => sectionHeading(n, t) || n;
-  // A name that comes back ("Verse", "Verse") is told apart by its turn: "Verse 2".
+  // An untitled section (Tab4u) is "Part 3", by its place in the song.
+  // Untitled sections are numbered among themselves: חלק 1, 2, 3 (not by place in the song).
+  const untitled = sections.map((x, i) => (x.name.trim() ? -1 : i)).filter(i => i >= 0);
+  const name = (n: string, s: number) => sectionHeading(n, t) || `${t.part} ${untitled.indexOf(s) + 1}`;
+  // A name that comes back ("Verse", "Verse") is told apart by its turn: "Verse 2",
+  // or "Middle 8 (2)" when the name already ends in a number.
   const placeName = (p: { s: number; section: string }) => {
+    const base = name(p.section, p.s);
+    if (!p.section.trim()) return base;
     const same = sections.filter(x => x.name === p.section).length;
-    if (same < 2) return name(p.section);
+    if (same < 2) return base;
     const turn = sections.slice(0, p.s + 1).filter(x => x.name === p.section).length;
-    return `${name(p.section)} ${turn}`;
+    return /\d$/.test(base) ? `${base} (${turn})` : `${base} ${turn}`;
   };
+  const example = (e: Example) => (e.key ? `${e.text} ${fill(t.tnInKey, { key: keyName(e.key, t) })}` : e.text);
   const title = (id: string) => LEARN_TOPICS.find(x => x.id === id)?.title[language] ?? id;
   const deviceName = (id: DeviceId) => (id === 'key_cycle' ? t.keyCycle : title(LEARN_TOPICS.some(x => x.id === id) ? id : 'other'));
 
@@ -76,7 +83,7 @@ export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
               <span key={part.s}>
                 {i > 0 && ' · '}
                 <bdi>
-                  {name(part.name)}
+                  {name(part.name, part.s)}
                   {notes.repeats && ` (${part.letter})`}
                   {part.times > 1 && ` ×${part.times}`}
                 </bdi>
@@ -96,7 +103,9 @@ export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
                   {notes.moves.map(m => (
                     <li key={`m${m.s}`}>
                       <button type="button" className="underline underline-offset-2 cursor-pointer text-start" onClick={() => onShow(m.s, 0)}>
-                        {fill(t.tnMoves, { section: placeName({ s: m.s, section: m.section }), key: keyName(m.to, t), relation: relationText(m.relation, t) })}
+                        {m.home
+                          ? fill(t.tnReturns, { section: placeName({ s: m.s, section: m.section }), key: keyName(m.to, t) })
+                          : fill(t.tnMoves, { section: placeName({ s: m.s, section: m.section }), key: keyName(m.to, t), relation: relationText(m.relation, t) })}
                       </button>
                     </li>
                   ))}
@@ -127,7 +136,7 @@ export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
                       <a href={`#learn-${d.learn}`} className="font-semibold underline">{deviceName(d.id)}</a>
                     </span>
                     {' · '}{d.count === 1 ? t.tnOnce : fill(t.tnTimes, { n: String(d.count) })}
-                    {': '}<bdi dir="ltr">{d.examples.join(', ')}</bdi>
+                    {': '}{d.examples.map((e, i) => <span key={i}>{i > 0 && ', '}<bdi>{example(e)}</bdi></span>)}
                     <div className="flex flex-wrap gap-x-3" style={{ color: 'var(--color-text-secondary)' }}>
                       {d.places.slice(0, 4).map(placeButton)}
                     </div>
