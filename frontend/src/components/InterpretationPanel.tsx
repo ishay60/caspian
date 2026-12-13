@@ -1,6 +1,7 @@
 import type { ChordAnalysis, Key } from '../types';
 import type { Translations } from '../lib/i18n';
 import { useSettings } from '../lib/settingsContext';
+import { localizeDetail } from '../lib/localizeDetail';
 import { orderByChoice, useBorrowedChoice } from '../lib/borrowedChoice';
 
 interface Props {
@@ -39,7 +40,7 @@ function getTypeColor(type: string): string {
 }
 
 export function InterpretationPanel({ chord, keyInfo = null }: Props) {
-  const { t } = useSettings();
+  const { t, language } = useSettings();
   const choice = useBorrowedChoice(keyInfo, chord.symbol);
   if (chord.interpretations.length === 0) return null;
 
@@ -51,7 +52,7 @@ export function InterpretationPanel({ chord, keyInfo = null }: Props) {
           <li key={i} className="text-sm">
             <span className="font-semibold" style={{ color: getTypeColor(interp.type) }}>{getTypeLabel(interp.type, t)}</span>
             <span className="tabular" style={{ color: 'var(--color-neutral)' }}> {Math.round(interp.confidence * 100)}%</span>
-            <span style={{ color: 'var(--color-text-secondary)' }}> {interp.detail}</span>
+            <span style={{ color: 'var(--color-text-secondary)' }}> {localizeDetail(interp.detail, language)}</span>
           </li>
         ))}
       </ul>

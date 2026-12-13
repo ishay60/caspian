@@ -1,5 +1,6 @@
 import type { ChordAnalysis, Key } from '../types';
 import { useSettings } from '../lib/settingsContext';
+import { bassMotionLabel, localizeDetail } from '../lib/localizeDetail';
 import { getChordColor, getChordFunction, harmonicFunctions } from '../lib/chordColor';
 import { PianoKeyboard } from './PianoKeyboard';
 import { GuitarDiagram } from './GuitarDiagram';
@@ -22,7 +23,7 @@ interface Props {
 
 /** Everything about one chord: what it is, what it does, and what could replace it. */
 export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApplySubstitution, context }: Props) {
-  const { notation, t } = useSettings();
+  const { notation, t, language } = useSettings();
   const color = getChordColor(chord);
   const fn = getChordFunction(chord);
   const fnInfo = harmonicFunctions(t).find(f => f.id === fn);
@@ -40,7 +41,7 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
   const role = harmonicRoleName(chord.harmonic_function, t);
   if (role) facts.push([t.harmonicRole, role]);
   if (chord.bass_motion_from_previous) {
-    facts.push([t.bassMotion, chord.bass_motion_from_previous.replace(/_/g, ' ')]);
+    facts.push([t.bassMotion, bassMotionLabel(chord.bass_motion_from_previous, language)]);
   }
   if (chord.common_tones_with_previous.length > 0) {
     facts.push([t.commonTonesPrev, chord.common_tones_with_previous.join(', ')]);
@@ -135,7 +136,7 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
                     {Math.round(interp.confidence * 100)}%
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span style={{ color: picked ? 'var(--color-text)' : 'var(--color-text-secondary)' }}>{interp.detail}</span>
+                    <span style={{ color: picked ? 'var(--color-text)' : 'var(--color-text-secondary)' }}>{localizeDetail(interp.detail, language)}</span>
                     {canPick && interp.type === 'borrowed' && (picked ? (
                       <>
                         <span className="font-semibold" style={{ color: 'var(--color-borrowed)' }}>{t.yourPick}</span>
@@ -144,7 +145,7 @@ export function ChordDetailPanel({ chord, keyInfo, prevChord, nextChord, onApply
                       </>
                     ) : (
                       <button type="button" className="underline" style={{ color: 'var(--color-neutral)' }}
-                        aria-label={`${t.useThisSource}: ${interp.detail}`}
+                        aria-label={`${t.useThisSource}: ${localizeDetail(interp.detail, language)}`}
                         onClick={() => setBorrowedChoice(pickKey, interp.detail)}>{t.useThisSource}</button>
                     ))}
                   </span>
