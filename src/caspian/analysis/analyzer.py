@@ -29,6 +29,7 @@ from caspian.analysis.borrowed_chords import (
 from caspian.analysis.augmented import analyze_augmented
 from caspian.analysis.diminished import analyze_diminished
 from caspian.analysis.deceptive import detect_deceptive_resolution
+from caspian.analysis.loops import quiet_loop_deceptives
 from caspian.analysis.bass_line import extract_bass_line, detect_chromatic_runs
 from caspian.analysis.patterns import detect_patterns
 from caspian.theory.scales import is_diatonic
@@ -149,6 +150,7 @@ def analyze_section(section: SectionInput, key: Key) -> SectionAnalysis:
     result.line_cliches = detect_line_cliches(chords)
     result.cadences = detect_cadences(chords, key)
     _apply_key_areas(result, chords, key)
+    quiet_loop_deceptives(result.chords)
     return result
 
 
