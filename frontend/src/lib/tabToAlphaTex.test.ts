@@ -11,20 +11,19 @@ const staff: TabStaff = {
   ],
 };
 
-test('each bar shares a 4/4 bar evenly, empty slots and bars rest', () => {
+test('a text tab plays one column per beat, each bar as long as its columns; an empty bar rests', () => {
   const tex = tabToAlphaTex([staff], 120);
   expect(tex).toContain('\\tempo 120');
   expect(tex).toContain('\\tuning (E4 B3 G3 D3 A2 E2)');
-  expect(tex.split('\n').pop()).toBe(':4 (7.6 9.5 8.4 8.3 7.2) 5.1 7.2 r | :1 r');
+  expect(tex.split('\n').pop()).toBe('\\ts (3 4) (7.6 9.5 8.4 8.3 7.2).4 5.1.4 7.2.4 | \\ts (4 4) r.1');
 });
 
 test('a repeated staff is written out as many times as it is played', () => {
   const tex = tabToAlphaTex([{ ...staff, bars: 1, repeat: 2 }]);
-  expect(tex.split('\n').pop()).toBe(':4 (7.6 9.5 8.4 8.3 7.2) 5.1 7.2 r | :4 (7.6 9.5 8.4 8.3 7.2) 5.1 7.2 r');
+  expect(tex.split('\n').pop()).toBe('\\ts (3 4) (7.6 9.5 8.4 8.3 7.2).4 5.1.4 7.2.4 | \\ts (3 4) (7.6 9.5 8.4 8.3 7.2).4 5.1.4 7.2.4');
 });
 
-test('with positions from the spacing, each note starts at its place and lasts until the next', () => {
-  // "|-7---7-------7-|": quarter, half, quarter.
+test('spacing on the tab does not change the timing: it is not the rhythm', () => {
   const spaced: TabStaff = {
     tuning: ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'], bars: 1, repeat: 1, chords: [],
     events: [
@@ -33,17 +32,14 @@ test('with positions from the spacing, each note starts at its place and lasts u
       { bar: 0, position: 0.75, notes: [], frets: ['2:7'] },
     ],
   };
-  expect(tabToAlphaTex([spaced]).split('\n').pop()).toBe('7.2.4 7.2.2 7.2.4');
+  expect(tabToAlphaTex([spaced]).split('\n').pop()).toBe('\\ts (3 4) 7.2.4 7.2.4 7.2.4');
 });
 
-test('a late first note rests until it, and an odd gap is a note plus a rest', () => {
-  const spaced: TabStaff = {
+test('a bar with more than 16 columns plays as bars of up to 16 beats', () => {
+  const long: TabStaff = {
     tuning: ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'], bars: 1, repeat: 1, chords: [],
-    events: [
-      { bar: 0, position: 0.125, notes: [], frets: ['1:5'] },
-      { bar: 0, position: 0.5, notes: [], frets: ['6:7', '5:9'] },
-    ],
+    events: Array.from({ length: 20 }, () => ({ bar: 0, notes: [], frets: ['1:0'] })),
   };
-  // starts on the 3rd 16th; 6 16ths = a quarter + an eighth rest; then a half.
-  expect(tabToAlphaTex([spaced]).split('\n').pop()).toBe('r.8 5.1.4 r.8 (7.6 9.5).2');
+  const bars = tabToAlphaTex([long]).split('\n').pop()!.split(' | ');
+  expect(bars.map(b => b.split(' ')[0] + ' ' + b.split(' ')[1])).toEqual(['\\ts (16', '\\ts (4']);
 });
