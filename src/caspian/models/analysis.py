@@ -181,3 +181,5 @@ class SongAnalysis:
     artist: str
     key: Key
     sections: list[SectionAnalysis] = field(default_factory=list)
+    # "mixolydian" or "dorian" when the song in a major/minor key sounds in that mode.
+    modal_color: str | None = None
