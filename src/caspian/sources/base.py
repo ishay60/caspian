@@ -160,7 +160,7 @@ def _subtitled(title: list[str], name: list[str]) -> bool:
             and title[:len(name)] == name)
 
 
-def match_score(query: str, r: "SearchResult") -> int:
+def match_score(query: str, r: "SearchResult", spellings: tuple[str, ...] = ()) -> int:
     """2: the title is the query; 1: every query word is in the title or artist; 0: neither.
 
     A title that is the query plus a short subtitle also counts as the title
@@ -179,7 +179,9 @@ def match_score(query: str, r: "SearchResult") -> int:
     return plain
 
 
-def rank_results(query: str, results: list["SearchResult"], limit: int) -> list["SearchResult"]:
+def rank_results(
+    query: str, results: list["SearchResult"], limit: int, spellings: tuple[str, ...] = ()
+) -> list["SearchResult"]:
     """Order search results by how well they match the query, then by rating.
 
     Exact title match > every query word in title/artist > the rest, so a
@@ -197,7 +199,7 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
     wants_tab = bool(asked - {"chords", "chord"})
 
     def match(r: "SearchResult") -> int:
-        return match_score(query, r)
+        return match_score(query, r, spellings)
 
     # A lyrics-only page has nothing to analyze: it goes after the matches that have chords.
     ranked = sorted(results, key=lambda r: (match(r), r.kind != "lyrics", r.quality_score()), reverse=True)

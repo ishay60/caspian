@@ -224,3 +224,16 @@ def test_model_spelling_keeps_only_hebrew_letters(monkeypatch):
     # Both models answered the same: searched once.
     assert asyncio.run(transliterate.model_spellings("ahava rishona")) == ["אהבה ראשונה"]
     transliterate._spelled.clear()
+
+
+def test_and_is_written_on_the_next_word():
+    assert to_hebrew("ani ve ata") == "אני ואתה"
+    assert sounds_like("ani ve ata", "אני ואתה") == 2
+
+
+def test_a_title_spelled_as_searched_ranks_first():
+    # Live 13 Dec 2026: "ani ve ata" searched אני ואתה but listed Alanis Morissette
+    # first, because no rule matched the title.
+    results = [r("tab4u", "Head over feet", "Alanis Morissette"), r("tab4u", "אני ואתה", "אריק איינשטיין")]
+    top = rank_results("ani ve ata", results, limit=5, spellings=("אני ואתה",))
+    assert top[0].title == "אני ואתה" and top[0].match == 2
