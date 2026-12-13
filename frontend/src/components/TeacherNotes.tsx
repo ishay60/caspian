@@ -45,7 +45,9 @@ export function TeacherNotes({ sections, songKey, modalColor, onShow }: {
   const notes = useMemo(() => buildTeacherNotes(sections, songKey, modalColor), [sections, songKey, modalColor]);
   if (notes.form.length === 0) return null;
   // An untitled section (Tab4u) is "Part 3", by its place in the song.
-  const name = (n: string, s: number) => sectionHeading(n, t) || `${t.part} ${s + 1}`;
+  // Untitled sections are numbered among themselves: חלק 1, 2, 3 (not by place in the song).
+  const untitled = sections.map((x, i) => (x.name.trim() ? -1 : i)).filter(i => i >= 0);
+  const name = (n: string, s: number) => sectionHeading(n, t) || `${t.part} ${untitled.indexOf(s) + 1}`;
   // A name that comes back ("Verse", "Verse") is told apart by its turn: "Verse 2",
   // or "Middle 8 (2)" when the name already ends in a number.
   const placeName = (p: { s: number; section: string }) => {

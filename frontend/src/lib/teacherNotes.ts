@@ -100,12 +100,17 @@ const MODE_NAME: Record<string, string> = { mixolydian: 'Mixolydian', dorian: 'D
 
 /** Which device a chord shows, if any. A chord counts once, as its colour on the sheet says. */
 function chordDevice(
-  chord: ChordAnalysis, next: ChordAnalysis | undefined, home: Key | null, modalColor?: string | null,
+  chord: ChordAnalysis, next: ChordAnalysis | undefined, sectionKey: Key | null, songKey: Key | null,
+  modalColor?: string | null,
 ): { id: DeviceId; example: Example } | null {
   const sym = displaySymbol(chord.symbol);
-  // A chord heard in a key area is named in that key ("G (bVII) in A major").
-  const local = chord.local_key && home && !sameKey(chord.local_key, home) ? chord.local_key : undefined;
-  const numeral = (local && chord.local_numeral) || chord.roman_numeral;
+  // A chord heard in another key than the song's is named in that key: a key area
+  // inside the section, or the section's own key after a modulation ("G (bVII) in
+  // A major" in Something's bridge, whose numerals are in A).
+  const inArea = chord.local_key && sectionKey && !sameKey(chord.local_key, sectionKey) ? chord.local_key : undefined;
+  const inSection = sectionKey && songKey && !sameKey(sectionKey, songKey) ? sectionKey : undefined;
+  const local = inArea ?? inSection;
+  const numeral = (inArea && chord.local_numeral) || chord.roman_numeral;
   if (has(chord, 'tritone_substitution')) return { id: 'tritone_sub', example: { text: sym, key: local } };
   const fn = getChordFunction(chord);
   if (fn === 'secondary_dominant' && has(chord, 'secondary_dominant')) {
@@ -128,7 +133,11 @@ function chordDevice(
 }
 
 /** Share of chords two sections have in common, in order (1 = the same). */
-function likeness(a: string[], b: string[]): number {
+function likeness(a0: string[], b0: string[]): number {
+  // A chord held over two bars is one chord, and a section written out with an
+  // extra bar or a turnaround is still the same section.
+  const collapse = (x: string[]) => x.filter((c, i) => c !== x[i - 1]);
+  const a = collapse(a0), b = collapse(b0);
   if (a.length === 0 || b.length === 0) return 0;
   const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = 1; i <= a.length; i++) {
@@ -136,7 +145,10 @@ function likeness(a: string[], b: string[]): number {
       dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
     }
   }
-  return (2 * dp[a.length][b.length]) / (a.length + b.length);
+  const common = dp[a.length][b.length];
+  // One is the other with chords added (Middle 8 with a two-bar tag): the same part.
+  if (common === Math.min(a.length, b.length) && common >= 4) return 1;
+  return (2 * common) / (a.length + b.length);
 }
 
 /** Sections this alike get the same letter: a verse with one chord changed is still A. */
@@ -192,7 +204,7 @@ export function buildTeacherNotes(
   sections.forEach((section, s) => {
     const home = section.key ?? songKey;
     section.chords.forEach((chord, c) => {
-      const dev = chordDevice(chord, section.chords[c + 1] ?? sections[s + 1]?.chords[0], home, modalColor);
+      const dev = chordDevice(chord, section.chords[c + 1] ?? sections[s + 1]?.chords[0], home, songKey, modalColor);
       if (dev) add(dev.id, dev.example, { s, c, section: section.name, symbol: chord.symbol });
     });
     for (const lc of section.line_cliches ?? []) {

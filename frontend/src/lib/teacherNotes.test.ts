@@ -92,3 +92,16 @@ test('A4 reads as Asus4; going back to the song key is a return home', () => {
   const solo: Section = { name: 'Solo', chords: [chord('C')], key, key_change: { from_key: a, to_key: key, relation: 'chromatic_mediant' } };
   expect(buildTeacherNotes([solo], key).moves[0].home).toBe(true);
 });
+
+// Live check of release 160: the bridge is in A major (its numerals are), so its
+// chords must say so; a Middle 8 with a tag kept a letter of its own.
+test('chords in a section that modulated name its key; a section with chords added keeps its letter', () => {
+  const a: Key = { root_name: 'A', root: 9, mode: 'major', scale_pitches: [] };
+  const bridge: Section = { name: 'Bridge', key: a, chords: [chord('A'), borrowed('G', 'bVII'), chord('A')] };
+  const n = buildTeacherNotes([bridge], key);
+  expect(n.devices[0].examples).toEqual([{ text: 'G (bVII)', key: a }]);
+  const m1: Section = { name: 'Middle 8', chords: ['A', 'C#m', 'F#m', 'A', 'D', 'G', 'A'].map(x => chord(x)) };
+  const m2: Section = { name: 'Middle 8', chords: ['A', 'A', 'C#m', 'F#m', 'A', 'D', 'G', 'A', 'C', 'G', 'F', 'Eb', 'D'].map(x => chord(x)) };
+  const v: Section = { name: 'Verse', chords: ['C', 'Cmaj7', 'C7', 'F'].map(x => chord(x)) };
+  expect(buildTeacherNotes([m1, v, m2], key).form.map(p => p.letter)).toEqual(['A', 'B', 'A']);
+});

@@ -185,7 +185,8 @@ def test_a_loose_match_still_tries_the_hebrew_spelling(monkeypatch):
 
     monkeypatch.setattr(api, "model_spellings", spelled)
     body = TestClient(api.app).get("/api/search-songs", params={"q": "ahava rishona", "source": "tab4u"}).json()
-    assert sorted(asked) == sorted(["ahava rishona", "אהבה ראשונה", "אהבה רישונה"])
+    # The word table now spells it the same way, so it is searched once.
+    assert sorted(asked) == sorted(["ahava rishona", "אהבה ראשונה"])
     titles = [x["title"] for x in body["results"]]
     assert titles[0] == "אהבה ראשונה"
     assert titles.count("אהבה ממבט ראשון") == 1  # found by every spelling, listed once
@@ -237,3 +238,12 @@ def test_a_title_spelled_as_searched_ranks_first():
     results = [r("tab4u", "Head over feet", "Alanis Morissette"), r("tab4u", "אני ואתה", "אריק איינשטיין")]
     top = rank_results("ani ve ata", results, limit=5, spellings=("אני ואתה",))
     assert top[0].title == "אני ואתה" and top[0].match == 2
+
+
+def test_common_words_spelled_from_the_table():
+    # Missed live on 13 Dec 2026: the rules wrote רך בישבילו and הליחה לכסריה.
+    from caspian.sources.transliterate import to_hebrew
+
+    assert to_hebrew("rak bishvilo") == "רק בשבילו"
+    assert to_hebrew("halicha lekesaria") == "הליכה לקיסריה"
+    assert to_hebrew("shir lashalom") == "שיר לשלום"
