@@ -1123,6 +1123,19 @@ async def search_songs(
             raise
         return spellings, [r for a in answers for r in a]
 
+    # "free bird solo", "hotel california tab": words beyond the song's name ask for a tab.
+    wants_tab = bool({w.casefold() for w in q.split()} - {w.casefold() for w in song_query(q).split()}
+                     - {"chords", "chord"})
+
+    def answers(r: SearchResult) -> bool:
+        # Whether a result can answer the query by itself. A Guitar Pro file is
+        # only a link on a song's card, and with no card it is not listed: "Chão
+        # de Giz Zé Ramalho" found UG's Guitar Pro file, skipped the title-only
+        # search and listed nothing relevant (live sweep 13 Dec 2026). A tab
+        # page with no chords answers only a query that asked for a tab: "hine
+        # ma tov" matched UG's tab page and never searched Tab4u's Hebrew chords.
+        return r.kind != "gp" and (r.kind != "tab" or wants_tab)
+
     try:
         searched_as: list[str] = []
         if is_latin_query(q):
@@ -1134,7 +1147,7 @@ async def search_songs(
             # loosely and missed אהבה ראשונה (live, 13 Dec 2026).
             hebrew_search = asyncio.ensure_future(hebrew_spellings(q))
             results = await ask(q)
-            if any(match_score(q, r) == 2 for r in results):
+            if any(match_score(q, r) == 2 for r in results if answers(r)):
                 # The typed title was found: don't wait for the Hebrew spellings.
                 hebrew_search.cancel()
             else:
@@ -1147,7 +1160,7 @@ async def search_songs(
         else:
             results = await ask(q)
 
-        if not any(match_score(q, r) >= 1 for r in results):
+        if not any(match_score(q, r) >= 1 for r in results if answers(r)):
             # The sites search titles, so a song typed with its artist can
             # find nothing ("So What Miles Davis" gave David Guetta songs; "So
             # What" alone finds it, live 13 Dec 2026). Try the query without
