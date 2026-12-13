@@ -56,10 +56,10 @@ def test_search_page_keeps_chord_sheets_and_tab_pages():
     chords = parse_search_page(CHORDS_PAGE, limit=50)
     assert [(r.kind, r.version) for r in chords] == [("chords", 1), ("chords", 2)]
     tabs = parse_search_page(TABS_PAGE, limit=50)
-    # Official, Guitar Pro and private entries are not text pages anyone can open.
+    # Official and private entries are skipped; a user's Guitar Pro file is kept as "gp".
     assert [(r.kind, r.title, r.part, r.version) for r in tabs] == [
         ("tab", "Night Heron", "", 1), ("tab", "Night Heron", "solo", 1),
-        ("tab", "Night Heron", "intro", 2), ("tab", "Slow Tide", "", 1),
+        ("tab", "Night Heron", "intro", 2), ("gp", "Night Heron", "", 1), ("tab", "Slow Tide", "", 1),
     ]
 
 
@@ -118,8 +118,9 @@ def test_search_asks_for_chords_and_tabs():
         return httpx.Response(200, text=CHORDS_PAGE if params["type"] == "300" else TABS_PAGE)
 
     results = asyncio.run(_search(handler, "night heron solo"))
-    assert sorted(asked) == [("night heron", "200"), ("night heron", "300")]
-    assert {r.kind for r in results} == {"chords", "tab"}
+    assert sorted(asked) == [("night heron", "200"), ("night heron", "300"), ("night heron", "500")]
+    assert {r.kind for r in results} == {"chords", "tab", "gp"}
+    assert len({r.url for r in results}) == len(results)  # a page found by two types is listed once
 
 
 def test_no_tab_pages_is_not_a_failed_search():
@@ -222,3 +223,39 @@ def test_a_caption_written_after_a_bar_line_loses_the_bar():
         "          D|--12-|\r\n          A|-----|\r\n          E|-----|[/tab]\r\n"
     )
     assert [s.name for s in parse_ug_content(content)] == ["Tab", "Guitar 2"]
+
+
+# Guitar Pro search (type 500), shaped like UG's answer for "master of puppets" (13 Dec 2026):
+# UG's own paid entries first (no type, a marketing_type), then users' files of type "Pro".
+GP_PAGE = _store({"results": [
+    {"type": None, "marketing_type": "official", "song_name": "Night Heron", "artist_name": "The Reeds",
+     "tab_url": "https://www.ultimate-guitar.com/pro/?x"},
+    {"type": None, "marketing_type": "TabPro", "song_name": "Night Heron", "artist_name": "The Reeds",
+     "tab_url": "https://www.ultimate-guitar.com/pro/?y"},
+    _item("Pro", "Night Heron", "The Reeds", 1, 3.2, 5),
+    _item("Pro", "Night Heron", "The Reeds", 2, 4.6, 13),
+    _item("Pro", "Night Heron", "The Reeds", 3, 4.3, 22),
+    _item("Pro", "Night Heron", "The Reeds", 4, 0, 0),
+    _item("Pro", "Lone Gp Song", "The Reeds", 1, 4.5, 40),
+]})
+
+
+def test_guitar_pro_files_join_their_songs_card():
+    gp = parse_search_page(GP_PAGE, 50)
+    assert {r.kind for r in gp} == {"gp"}                    # UG's paid entries are left out
+    top = rank_results("night heron", parse_search_page(CHORDS_PAGE, 50) + gp, limit=10)
+    assert (top[0].kind, top[0].version) == ("chords", 1)
+    assert [g.version for g in top[0].gp_files] == [3, 2, 1]  # best three by rating and votes
+    assert top[0].tabs == []
+
+
+def test_a_song_with_guitar_pro_files_only_gets_no_card():
+    # Caspian can't open a Guitar Pro file from the search, so it isn't a song to open.
+    top = rank_results("lone gp song", parse_search_page(GP_PAGE, 50), limit=10)
+    assert top == []
+
+
+def test_guitar_pro_files_dont_change_the_tab_order():
+    top = rank_results("night heron solo", _results() + parse_search_page(GP_PAGE, 50), limit=10)
+    assert [t.part for t in top[0].tabs] == ["solo", "", "intro"]
+    assert len(top[0].gp_files) == 3

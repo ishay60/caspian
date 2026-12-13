@@ -83,6 +83,8 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const anyTab = results.some(r => (best === 0 || (r.match ?? 0) === best)
     && (r.kind === 'tab' || (r.tabs?.length ?? 0) > 0));
   const noTabNoteShown = finished && results.length > 0 && !anyTab;
+  // No tab page, but Guitar Pro files on UG: the note says how to open one here.
+  const gpOnly = noTabNoteShown && results.some(r => (best === 0 || (r.match ?? 0) === best) && (r.gp_files?.length ?? 0) > 0);
 
   /** Open a sheet. `remember` makes it the user's pick for its song. */
   const openSheet = async (url: string, remember: { source: string; artist?: string; title?: string } | null) => {
@@ -197,7 +199,7 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
           </div>
           {noTabNoteShown && (
             <p className="no-results-hint" data-testid="no-tab-note" style={{ marginBottom: 12 }}>
-              {t.ssNoTabNote}
+              {gpOnly ? t.ssNoTabNoteGp : t.ssNoTabNote}
             </p>
           )}
 
@@ -271,6 +273,7 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
   const [showAllTabs, setShowAllTabs] = useState(false);
   const others = result.versions ?? [];
   const tabs = result.tabs ?? [];
+  const gpFiles = result.gp_files ?? [];
   const isTab = result.kind === 'tab';
   const sourceBadge = result.source === 'ultimate_guitar' ? 'UG' : 'T4U';
   const sourceBadgeColor = result.source === 'ultimate_guitar' ? 'blue' : 'green';
@@ -322,6 +325,23 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
               onClick={() => setShowAllTabs(v => !v)}
             >{showAllTabs ? t.ssFewerTabs : (tabs.length - TABS_SHOWN === 1 ? t.ssMoreTabOne : t.ssMoreTabMany).replace('{n}', String(tabs.length - TABS_SHOWN))}</button>
           )}
+        </div>
+      )}
+
+      {gpFiles.length > 0 && (
+        <div className="tab-versions" onClick={e => e.stopPropagation()} data-testid="gp-files">
+          <p className="tab-versions-title">{t.ssGpTitle}</p>
+          <ul className="versions-list">
+            {gpFiles.map((v, i) => (
+              <li key={v.url}>
+                <a href={v.url} target="_blank" rel="noopener noreferrer" data-testid="gp-file">
+                  <span className="version-name">{t.ssGpFile.replace('{n}', String(i + 1))} ↗</span>
+                  <Rating result={v} />
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="gp-hint">{t.ssGpHint}</p>
         </div>
       )}
 
