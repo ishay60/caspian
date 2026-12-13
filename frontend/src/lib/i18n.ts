@@ -266,6 +266,15 @@ const en = {
   simplifySus: 'You lose the suspended note that wants to resolve.',
   simplifyColor: 'Same chord without the added colour note.',
   simplifyBass: 'You lose the bass note under the chord.',
+  segTitle: 'Section Segmentation',
+  segHint: 'This song has no section markers. Click + between lines to mark where new sections begin.',
+  segCount: 'Sections: {sections} · Lines: {lines}',
+  segSkip: 'Skip',
+  segAnalyze: 'Analyze with Sections',
+  segRemoveBreak: 'Remove section break',
+  segAddBreak: 'Add section break',
+  segVerse: 'Verse', segChorus: 'Chorus', segBridge: 'Bridge', segPreChorus: 'Pre-Chorus', segIntro: 'Intro',
+  segOutro: 'Outro', segInstrumental: 'Instrumental', segInterlude: 'Interlude', segSolo: 'Solo',
 
   // Song library & search
   savedSongs: 'Saved songs',
@@ -629,6 +638,15 @@ const he: Translations = {
   simplifySus: 'הולך לאיבוד הצליל המושהה שרוצה להיפתר.',
   simplifyColor: 'אותו אקורד בלי צליל הצבע הנוסף.',
   simplifyBass: 'הולך לאיבוד צליל הבס שמתחת לאקורד.',
+  segTitle: 'חלוקה לחלקים',
+  segHint: 'לשיר הזה אין סימוני חלקים. לחצו + בין שורות כדי לסמן איפה מתחיל חלק חדש.',
+  segCount: 'חלקים: {sections} · שורות: {lines}',
+  segSkip: 'דלג',
+  segAnalyze: 'נתח עם החלקים',
+  segRemoveBreak: 'הסר חלוקה',
+  segAddBreak: 'הוסף חלוקה',
+  segVerse: 'בית', segChorus: 'פזמון', segBridge: 'גשר', segPreChorus: 'טרום פזמון', segIntro: 'פתיחה',
+  segOutro: 'סיום', segInstrumental: 'קטע כלי', segInterlude: 'קטע מעבר', segSolo: 'סולו',
 
   // Song library & search
   savedSongs: 'שירים שמורים',

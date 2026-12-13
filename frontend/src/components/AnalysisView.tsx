@@ -206,7 +206,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditS
       : sections.map(s => transposeSection(s, transposeSemitones, songFlats));
   const simplifyList = simplifyChanges(transposedSections.flatMap(s => s.chords.map(c => c.symbol)), songFlats);
   const displaySections = simplify && simplifyList.length > 0
-    ? transposedSections.map(s => simplifySection(s, s.key ? keyUsesFlats(s.key.root + transposeSemitones, s.key.mode) : songFlats))
+    ? transposedSections.map(s => simplifySection(s, s.key ? keyUsesFlats(s.key.root, s.key.mode) : songFlats, currentKey))
     : transposedSections;
   const reasonText: Record<SimplifyReason, string> = {
     dim: t.simplifyDim, halfdim: t.simplifyHalfdim, aug: t.simplifyAug, domExt: t.simplifyDomExt,

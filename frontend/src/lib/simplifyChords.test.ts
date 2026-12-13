@@ -38,3 +38,31 @@ describe('simplifyChanges / simplifiedPitches', () => {
     expect(simplifiedPitches('B7')).toEqual({ root: 11, pitches: [11, 3, 6, 9] });
   });
 });
+
+import { reclassify } from './simplifyChords';
+import type { ChordAnalysis, Key } from '../types';
+
+const G: Key = { root_name: 'G', root: 7, mode: 'major', scale_pitches: [7, 9, 11, 0, 2, 4, 6] };
+const Am: Key = { root_name: 'A', root: 9, mode: 'natural_minor', scale_pitches: [9, 11, 0, 2, 4, 5, 7] };
+const chord = (over: Partial<ChordAnalysis>): ChordAnalysis => ({
+  symbol: 'X', root_name: 'C', root: 0, quality: '', bass_name: 'C', bass: 0, pitches: [], is_inverted: false,
+  roman_numeral: '', is_diatonic: false, diatonic_in_scales: [], interpretations: [], bass_motion_from_previous: null,
+  common_tones_with_previous: [], common_tones_with_next: [], deceptive_resolution: null, secondary_dominant: null, ...over,
+});
+
+describe('reclassify', () => {
+  it('reads B7 (from D#dim) in G as the dominant of Em, not diminished', () => {
+    const r = reclassify(chord({ interpretations: [{ type: 'chromatic_approach_to', detail: '', confidence: 1 }] }), 'B7', G);
+    expect(r.secondary_dominant).toBe('V7/E');
+    expect(r.interpretations.map(i => i.type)).toEqual(['secondary_dominant']);
+    expect(r.is_diatonic).toBe(false);
+  });
+  it('reads E7 (from G#dim7) in A minor as diatonic V', () => {
+    const r = reclassify(chord({ interpretations: [{ type: 'rootless_dom7b9', detail: '', confidence: 1 }] }), 'E7', Am);
+    expect(r.is_diatonic).toBe(true);
+    expect(r.interpretations).toEqual([]);
+  });
+  it('keeps C (from Cmaj7) diatonic in G', () => {
+    expect(reclassify(chord({ is_diatonic: true }), 'C', G).is_diatonic).toBe(true);
+  });
+});
