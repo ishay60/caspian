@@ -11,6 +11,7 @@ import { SongLibrary } from './components/SongLibrary';
 import { UserMenu } from './components/UserMenu';
 import { colourKeyEntries } from './lib/chordColor';
 import { learnAnchor } from './lib/learnContent';
+import { replaceStaff } from './lib/tabEdit';
 import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
@@ -143,6 +144,18 @@ function AppContent() {
     setEditingSheet(true);
     setInputMode('paste');
     setInputOpen(true);
+  }
+
+  // A tab staff edited on the sheet goes back into the song's text, which is
+  // analyzed again (a fetched sheet then becomes the user's own text, as with "Correct this sheet").
+  function sourceText(): string {
+    return currentInputRef.current || result?.sheet_text || '';
+  }
+  function handleEditStaff(lines: string[], text: string) {
+    const next = replaceStaff(sourceText(), lines, text);
+    if (next === null) { setError(t.tabEditNotFound); return; }
+    setPasteText(next);
+    handleAnalyze(next);
   }
 
   function handleScanComplete(inputText: string) {
@@ -303,6 +316,7 @@ function AppContent() {
               inputOpen={inputOpen}
               onToggleInput={() => setInputOpen(o => !o)}
               onEditSheet={result.sheet_text && currentSourceRef.current ? handleEditSheet : undefined}
+              onEditStaff={sourceText() ? handleEditStaff : undefined}
               inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
             />
           </SongTitleContext.Provider>
