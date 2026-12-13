@@ -15,7 +15,7 @@ from caspian.models.key import Key
 from caspian.theory.pitch import note_name_in_key
 
 _MAJOR = {ChordQuality.MAJOR, ChordQuality.DOMINANT7, ChordQuality.MAJOR7, ChordQuality.MAJOR6}
-_MINOR = {ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6}
+_MINOR = {ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6, ChordQuality.MINOR_MAJOR7}
 
 _INTERVAL_NAMES = {3: "a minor third", 4: "a major third", 8: "a major third", 9: "a minor third"}
 
