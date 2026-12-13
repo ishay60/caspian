@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import asyncio
 import time
 import json as _json
@@ -516,8 +518,8 @@ def _serialize_chord(ca: ChordAnalysis, key: Key) -> ChordAnalysisResponse:
         root_name = note_name_in_key(chord.root, scale_pitches, mode, key_root_name=krn)
         bass_name = note_name_in_key(chord.bass, scale_pitches, mode, key_root_name=krn)
         suffix = chord.symbol[len(chord.root_name):]
-        if "/" in suffix:
-            quality_part = suffix.split("/", 1)[0]
+        if "/" in suffix and re.fullmatch(r"[A-G][#b]?", suffix.rsplit("/", 1)[1]):
+            quality_part = suffix.rsplit("/", 1)[0]
             symbol = root_name + quality_part + "/" + bass_name
         else:
             symbol = root_name + suffix
