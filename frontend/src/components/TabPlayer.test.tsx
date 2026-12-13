@@ -23,3 +23,27 @@ test('a Guitar Pro file is loaded as it is, with its real rhythm, not turned int
   expect(calls.tex).toBeUndefined();
   expect(screen.getByTestId('tab-player').textContent).toContain('real rhythm');
 });
+
+const staff = {
+  tuning: ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'], bars: 1, repeat: 1, chords: [],
+  events: [{ bar: 0, notes: [], frets: ['1:0'] }, { bar: 0, notes: [], frets: ['1:3'] }],
+};
+
+test('a matching transcription gives a pasted tab its rhythm, when the server offers it', async () => {
+  const { SongTitleContext } = await import('../lib/songTitle');
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ rhythm: { lengths: [2, 6], bpm: 100, aligned: 1 } }) })));
+  render(<SettingsProvider><SongTitleContext.Provider value="Some Song"><TabPlayer tabs={[staff]} /></SongTitleContext.Provider></SettingsProvider>);
+  await waitFor(() => expect(screen.getByTestId('tab-player').textContent).toContain('matching Guitar Pro transcription (100%'));
+  await waitFor(() => expect(calls.tex).toContain('\\tempo 100'));
+  expect(calls.tex).toContain('0.1.8 3.1.4 r.8');
+  vi.unstubAllGlobals();
+});
+
+test('switched off on the server, the tab keeps one note per beat', async () => {
+  const { SongTitleContext } = await import('../lib/songTitle');
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })));
+  render(<SettingsProvider><SongTitleContext.Provider value="Some Song"><TabPlayer tabs={[staff]} /></SongTitleContext.Provider></SettingsProvider>);
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.getByTestId('tab-player').textContent).toContain('No rhythm');
+  vi.unstubAllGlobals();
+});

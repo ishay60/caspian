@@ -777,6 +777,20 @@ def analyze_section_endpoint(req: AnalyzeSectionRequest):
     return _serialize_section(section_analysis, key)
 
 
+class ArchiveRhythmRequest(BaseModel):
+    title: str
+    staves: list[dict]
+
+
+@app.post("/api/archive-rhythm")
+def archive_rhythm_endpoint(req: ArchiveRhythmRequest):
+    """Note lengths for a pasted tab from a near-identical Guitar Pro transcription. 404 while switched off."""
+    from caspian.analysis import archive_rhythm
+    if not archive_rhythm.enabled():
+        raise HTTPException(status_code=404, detail="Not available")
+    return {"rhythm": archive_rhythm.find_rhythm(req.title, req.staves)}
+
+
 @app.get("/api/chord-completions")
 def chord_completions_endpoint(
     prefix: str,

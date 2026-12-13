@@ -10,7 +10,8 @@
  * (https://alphatab.net/docs/guides/supported-formats).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { SongTitleContext } from '../lib/songTitle';
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type { TabStaff } from '../types';
 import { columnCount, tabToAlphaTex, tapRhythm } from '../lib/tabToAlphaTex';
@@ -79,6 +80,20 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
   // Tap-along: one tap per column gives a pasted tab the rhythm you tap.
   const [tapping, setTapping] = useState<number[] | null>(null);
   const [tapped, setTapped] = useState<{ lengths: number[]; bpm: number } | null>(null);
+  // Rhythm from a near-identical Guitar Pro transcription, when the server has that switched on.
+  const title = useContext(SongTitleContext);
+  const [archive, setArchive] = useState<{ lengths: number[]; bpm: number; aligned: number } | null>(null);
+  useEffect(() => {
+    setArchive(null);
+    if (!tabs || !title) return;
+    let gone = false;
+    fetch('/api/archive-rhythm', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, staves: tabs }),
+    }).then(r => (r.ok ? r.json() : null)).then(j => { if (!gone && j?.rhythm) setArchive(j.rhythm); }).catch(() => {});
+    return () => { gone = true; };
+  }, [tabs, title]);
+  const rhythm = tapped ?? archive;
   const needed = tabs ? columnCount(tabs) : 0;
   const tap = () => {
     if (!tapping) return;
@@ -125,7 +140,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       a.error.on(() => setFailed(true));
       a.scoreLoaded.on(score => { setTracks(score.tracks.map((tr, i) => tr.name || `${i + 1}`)); setTrack(0); });
       if (file) a.load(file);
-      else a.tex(tapped ? tabToAlphaTex(tabs ?? [], tapped.bpm, tapped.lengths) : tabToAlphaTex(tabs ?? [], bpm));
+      else a.tex(rhythm ? tabToAlphaTex(tabs ?? [], rhythm.bpm, rhythm.lengths) : tabToAlphaTex(tabs ?? [], bpm));
       api.current = a;
     }).catch(() => setFailed(true));
     return () => {
@@ -133,7 +148,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       api.current?.destroy();
       api.current = null;
     };
-  }, [tabs, file, bpm, tapped]);
+  }, [tabs, file, bpm, rhythm]);
 
   const button = 'px-2 py-1 text-xs rounded-[var(--radius-md)] border';
   return (
@@ -193,7 +208,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
         </div>
       ) : (
         <p dir="auto" className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>
-          {file ? t.gpRealRhythm : tapped ? t.tapYours : t.tabPracticeTiming}
+          {file ? t.gpRealRhythm : tapped ? t.tapYours : archive ? t.archiveRhythm.replace('{pct}', String(Math.round(archive.aligned * 100))) : t.tabPracticeTiming}
         </p>
       )}
       <div ref={host} className="tab-player-score" style={{ background: '#fff', color: '#000', borderRadius: 'var(--radius-md)' }} />

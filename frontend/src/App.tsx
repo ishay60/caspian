@@ -13,6 +13,7 @@ import { colourKeyEntries } from './lib/chordColor';
 import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
+import { SongTitleContext } from './lib/songTitle';
 
 const TabPlayer = lazy(() => import('./components/TabPlayer'));
 const GP_FILES = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -251,12 +252,14 @@ function AppContent() {
         )}
 
         {result && !showSplitter && (
-          <AnalysisView
-            result={result}
-            inputOpen={inputOpen}
-            onToggleInput={() => setInputOpen(o => !o)}
-            inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
-          />
+          <SongTitleContext.Provider value={result.title ?? ''}>
+            <AnalysisView
+              result={result}
+              inputOpen={inputOpen}
+              onToggleInput={() => setInputOpen(o => !o)}
+              inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
+            />
+          </SongTitleContext.Provider>
         )}
       </main>
 
