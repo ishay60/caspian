@@ -280,3 +280,13 @@ def test_title_typed_with_the_wrong_artist_comes_first():
     assert rank_results("אגדת דשא שלמה ארצי", results, 3)[0].title == "אגדת דשא"
     results = [r("tab4u", "באה מאהבה", "יהודית רביץ"), r("tab4u", "שיר אהבה בדואי", "דיויד ברוזה")]
     assert rank_results("שיר אהבה בדואי יהודית רביץ", results, 3)[0].title == "שיר אהבה בדואי"
+
+
+def test_the_longer_title_wins_when_the_artist_is_wrong():
+    # Live 13 Dec 2026, 23:15: Jane Bordeaux's "שיר אהבה" came before Broza's song.
+    from caspian.sources.base import rank_results
+    from caspian.sources.transliterate import to_hebrew
+
+    results = [r("ug", "שיר אהבה", "Jane Bordeaux"), r("tab4u", "שיר אהבה בדואי", "דיויד ברוזה")]
+    assert rank_results("שיר אהבה בדואי יהודית רביץ", results, 3)[0].title == "שיר אהבה בדואי"
+    assert to_hebrew("ma avarech") == "מה אברך"

@@ -189,3 +189,10 @@ def test_rate_limit_waits_once_then_says_busy(monkeypatch):
     monkeypatch.setattr(L, "_call_openai", always)
     with pytest.raises(L.LLMBusyError):
         asyncio.run(L._generate_free("p"))
+
+
+def test_word_forms_seen_live_at_23_15():
+    from caspian.analysis.llm_analysis import tidy_hebrew
+
+    assert tidy_hebrew("הקוואינטים היורדים") == "הקווינטות היורדות"
+    assert tidy_hebrew("נשאר תחושת מתח, תחושת מתוח-מלנכולית.") == "נשארת תחושת מתח, תחושת מתוחה ומלנכולית."
