@@ -63,7 +63,7 @@ _WORDS.update({
     "acheret": "אחרת", "acher": "אחר", "harbe": "הרבה", "kach": "קח", "kchi": "קחי",
     "lehitraot": "להתראות", "shuv": "שוב", "rachok": "רחוק", "karov": "קרוב",
     "rishon": "ראשון", "rishona": "ראשונה", "ose": "עושה", "oseh": "עושה",
-    "machar": "מחר", "etmol": "אתמול", "halaila": "הלילה", "hayom": "היום",
+    "avarech": "אברך", "evarech": "אברך", "machar": "מחר", "etmol": "אתמול", "halaila": "הלילה", "hayom": "היום",
 })
 # One-letter words written on the next word: "lekesaria" is ל + קיסריה.
 _PREFIXES = (("she", "ש"), ("ve", "ו"), ("ha", "ה"), ("be", "ב"), ("ba", "ב"), ("le", "ל"),
