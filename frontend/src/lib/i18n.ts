@@ -159,6 +159,7 @@ const en = {
   reset: 'Reset',
   capo: 'Capo',
   noCap: 'No capo',
+  soundsIn: 'Capo {capo} · sounds in {key}',
   capoFret: 'Capo: fret',
 
   // Song library & search
@@ -227,6 +228,10 @@ const en = {
   applyingSubstitution: 'Applying…',
   chordFunction: 'Function',
   otherNonDiatonic: 'Non-diatonic',
+  otherDef: 'Outside the key, and none of the reasons above explains it: a chromatic colour chord.',
+  colourKey: 'Colour key',
+  showMeanings: 'What they mean',
+  hideMeanings: 'Hide meanings',
   selectChordHint: 'Tap a chord to inspect it.',
   playingTools: 'Playing tools',
   autoScroll: 'Auto-scroll',
@@ -386,6 +391,7 @@ const he: Translations = {
   reset: 'איפוס',
   capo: 'קאפו',
   noCap: 'ללא קאפו',
+  soundsIn: 'קאפו {capo} · נשמע ב-{key}',
   capoFret: 'קאפו: סוגר',
 
   // Song library & search
@@ -454,6 +460,10 @@ const he: Translations = {
   applyingSubstitution: 'מחליף…',
   chordFunction: 'תפקיד',
   otherNonDiatonic: 'לא דיאטוני',
+  otherDef: 'מחוץ לסולם, ואף אחת מהסיבות שלמעלה לא מסבירה אותו: אקורד צבע כרומטי.',
+  colourKey: 'מקרא צבעים',
+  showMeanings: 'מה הם אומרים',
+  hideMeanings: 'הסתרת ההסברים',
   selectChordHint: 'הקישו על אקורד כדי לבחון אותו.',
   playingTools: 'כלי נגינה',
   autoScroll: 'גלילה אוטומטית',

@@ -9,7 +9,7 @@ import { SectionSplitter } from './components/SectionSplitter';
 import { SettingsBar } from './components/SettingsBar';
 import { SongLibrary } from './components/SongLibrary';
 import { UserMenu } from './components/UserMenu';
-import { harmonicFunctions } from './lib/chordColor';
+import { colourKeyEntries } from './lib/chordColor';
 import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
@@ -100,6 +100,8 @@ function AppContent() {
     setInputOpen(false);
     setShowSplitter(false);
     setError(null);
+    // Open the song at its title, not at the scroll position of the search list.
+    window.scrollTo({ top: 0 });
   }
 
   function handleScanComplete(inputText: string) {
@@ -108,7 +110,7 @@ function AppContent() {
     setShowSheetUpload(false);
   }
 
-  const functions = harmonicFunctions(t);
+  const functions = colourKeyEntries(t);
   const hasResult = Boolean(result);
   const legend = functions.map(f => (
     <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">

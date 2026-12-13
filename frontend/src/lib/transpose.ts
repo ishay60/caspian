@@ -1,6 +1,29 @@
 /** Transposition utilities for chord symbols and pitch classes. */
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+
+// How keys are named, with the fewest sharps or flats: Ab major, not G# major
+// (8 sharps); G# minor and C# minor, whose relative majors are B and E.
+const MAJOR_KEY_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+const MINOR_KEY_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'] as const;
+
+function isMinorMode(mode: string): boolean {
+  return /minor|aeolian|dorian|phrygian|locrian/i.test(mode);
+}
+
+/** The usual name of a key's tonic: Ab major, G# minor, Bb major, F# major. */
+export function keyRootName(pitch: number, mode: string): string {
+  const pc = ((pitch % 12) + 12) % 12;
+  return (isMinorMode(mode) ? MINOR_KEY_NAMES : MAJOR_KEY_NAMES)[pc];
+}
+
+/** Whether a key is written with flats (F, Bb, Eb... major; D, G, C... minor). */
+export function keyUsesFlats(pitch: number, mode: string): boolean {
+  const name = keyRootName(pitch, mode);
+  if (name.includes('b')) return true;
+  return isMinorMode(mode) ? ['D', 'G', 'C', 'F'].includes(name) : name === 'F';
+}
 
 /**
  * Map from note name (including flats) to pitch class (0-11).
@@ -16,9 +39,9 @@ const NAME_TO_PITCH: Record<string, number> = {
   'B': 11, 'Cb': 11,
 };
 
-/** Get the note name for a pitch class (0-11). Always returns sharp notation. */
-export function pitchToName(pitch: number): string {
-  return NOTE_NAMES[((pitch % 12) + 12) % 12];
+/** Get the note name for a pitch class (0-11): sharps, or flats in a flat key. */
+export function pitchToName(pitch: number, flats = false): string {
+  return (flats ? FLAT_NAMES : NOTE_NAMES)[((pitch % 12) + 12) % 12];
 }
 
 /** Transpose a pitch class by N semitones, wrapping within 0-11. */
@@ -71,14 +94,14 @@ export function parseChordRoot(symbol: string): [string, number, string] {
  *   transposeChordSymbol('Bbmaj7', 1) -> 'Bmaj7'
  *   transposeChordSymbol('A/C#', 2)   -> 'B/D#'
  */
-export function transposeChordSymbol(symbol: string, semitones: number): string {
+export function transposeChordSymbol(symbol: string, semitones: number, flats = false): string {
   // At 0, preserve API spelling (e.g. Bb in D minor); do not normalize to sharps
   if (semitones === 0) return symbol;
 
   const [_rootName, rootPitch, remainder] = parseChordRoot(symbol);
 
   const newRootPitch = transposePitch(rootPitch, semitones);
-  const newRootName = pitchToName(newRootPitch);
+  const newRootName = pitchToName(newRootPitch, flats);
 
   // Check if there's a slash chord (bass note)
   const slashIndex = remainder.indexOf('/');
@@ -89,7 +112,7 @@ export function transposeChordSymbol(symbol: string, semitones: number): string 
     // Parse and transpose the bass note
     const [_bassName, bassPitch, bassRemainder] = parseChordRoot(bassStr);
     const newBassPitch = transposePitch(bassPitch, semitones);
-    const newBassName = pitchToName(newBassPitch);
+    const newBassName = pitchToName(newBassPitch, flats);
 
     return `${newRootName}${quality}/${newBassName}${bassRemainder}`;
   }

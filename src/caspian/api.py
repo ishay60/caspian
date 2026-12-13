@@ -37,6 +37,7 @@ from caspian.substitution.engine import suggest_substitutions
 from caspian.parsing.chord_parser import parse_chord
 from caspian.parsing.registry import get_global_registry
 from caspian.analysis.analyzer import analyze_song, analyze_section
+from caspian.analysis.key_split import split_at_key_changes
 from caspian.models.key import Key
 from caspian.models.input import ChordInput, SectionInput, SongInput
 from caspian.parsing.tab_reader import find_staves
@@ -51,6 +52,7 @@ from caspian.models.analysis import (
     SongAnalysis,
 )
 from caspian.theory.pitch import note_name_in_key
+from caspian.sources.capo import capo_from_text
 from caspian.sources.cache import DiskCache
 from caspian.db import JsonFileSongRepository, SongDocument
 from caspian.auth import JsonFileUserRepository
@@ -289,6 +291,9 @@ class AnalyzeResponse(BaseModel):
     chords_from_tab: bool = False
     # True when the sheet states no key and has no chords: the key is a guess from the tab's notes.
     key_estimated: bool = False
+    # The capo fret the fetched sheet names. The key and chords are the shapes
+    # played; the song sounds this many half steps higher.
+    capo: int = 0
 
 
 class LlmSectionNarrative(BaseModel):
@@ -409,6 +414,12 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
     def spell(p: int) -> str:
         return note_name_in_key(p, key.scale_pitches, key.mode, key_root_name=key.root_name)
 
+    chords = [_serialize_chord(ca, key) for ca in section.chords]
+    # Diatonic chords are spelled in the key (F#maj7 -> Gbmaj7 in Bb minor):
+    # spell the lyric lines' chords the same way, or the sheet can't find the
+    # chord a name stands for, and shows it uncoloured.
+    respelled = {ca.chord.symbol: c.symbol for ca, c in zip(section.chords, chords) if ca.chord.symbol != c.symbol}
+
     kc = section.key_change
     return SectionResponse(
         key=_section_key(key),
@@ -441,12 +452,14 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
             detail=section.key_cycle.detail,
         ) if section.key_cycle else None,
         name=section.name,
-        chords=[_serialize_chord(ca, key) for ca in section.chords],
+        chords=chords,
         bass_line=[_serialize_bass_note(bn, key) for bn in section.bass_line],
         chromatic_runs=[_serialize_chromatic_run(cr, key) for cr in section.chromatic_runs],
         patterns=[PatternResponse(type=p.type, detail=p.detail, positions=p.positions)
                   for p in section.patterns],
-        lines=[ChordLyricsLineResponse(chords=cl.chords, lyrics=cl.lyrics, aligned=cl.aligned)
+        lines=[ChordLyricsLineResponse(
+                   chords=[(col, respelled.get(sym, sym)) for col, sym in cl.chords],
+                   lyrics=cl.lyrics, aligned=cl.aligned)
                for cl in section.lines],
         bars=[_serialize_bar(bar, key) for bar in section.bars],
     )
@@ -672,6 +685,10 @@ def analyze(req: AnalyzeRequest):
         if song_input is None:
             raise no_chords
         chords_from_tab = True
+    else:
+        # A paste with no blank lines between verses is one long section:
+        # split it where the key changes, so the key change shows.
+        song_input = split_at_key_changes(song_input)
 
     analysis = analyze_song(song_input)
     resp = _serialize_analysis(analysis)
@@ -1047,6 +1064,7 @@ async def fetch_sheet(
             analysis_response = _serialize_analysis(analysis)
             analysis_response.tabs = _section_tabs(raw, analysis.key)
             analysis_response.key_estimated = key_estimated
+            analysis_response.capo = raw.capo or capo_from_text(raw.raw_text or "")
         except Exception as e:
             logger.error(f"Analysis failed for URL {url}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to analyze: {str(e)}")

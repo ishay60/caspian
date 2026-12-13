@@ -19,6 +19,9 @@ _HEADER_RE = re.compile(r"\[(?!/?(?:tab|ch)\])([^\[\]]+)\](.*)")
 _TAB_STAFF_RE = re.compile(r"^[A-Ga-g][#b]?\s*\|.*-")  # e|---0---| tablature
 # Chord-fingering legend: "E*     x79997", "F#m*   x9(11)(11)(10)9" (tags removed)
 _LEGEND_RE = re.compile(r"\s*[A-G]\S*\s+(?:[xX0-9]|\(\d{1,2}\)){6}\s*")
+# "[ch]D[/ch]  = [ch]E[/ch]": a table of the chords in another capo position or key
+# (Hey Jude, ver 7, lists four of them under the song), not part of the song.
+_EQUIVALENCE_RE = re.compile(r"\s*\[ch\][^\[]+\[/ch\]\s*(?:=|->|→)\s*\[ch\][^\[]+\[/ch\]\s*")
 _METER_RE = re.compile(r"\(?\d{1,2}/\d{1,2}\)?")  # "(2/4)": a time change, not words
 
 
@@ -93,6 +96,7 @@ def parse_tab_page(html: str, url: str) -> RawChordSheet:
         title=tab["song_name"],
         artist=tab["artist_name"],
         key=_shape_key(tonality, capo),
+        capo=capo,
         sections=parse_ug_content(content),
         source_url=url,
         raw_text=content,
@@ -215,8 +219,8 @@ def parse_ug_content(content: str) -> list[RawSection]:
             sections.append(current)
             line = header.group(2)
             after_words = False
-        elif _is_legend(line):
-            continue  # "[ch]E7[/ch]   x79797": a fingering, not part of the song
+        elif _is_legend(line) or _EQUIVALENCE_RE.fullmatch(line):
+            continue  # "[ch]E7[/ch]   x79797" or "[ch]D[/ch] = [ch]E[/ch]": not part of the song
 
         row = _chord_row(line)
         if not row.strip():

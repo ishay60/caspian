@@ -9,13 +9,14 @@ import { usePlayTextScale } from '../hooks/useAutoScroll';
 import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
-import { transposeChordSymbol, transposePitch, pitchToName } from '../lib/transpose';
+import { transposeChordSymbol, transposePitch, pitchToName, keyRootName, keyUsesFlats } from '../lib/transpose';
 import { Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
 import { BottomSheet } from './BottomSheet';
 import { TabNotes } from './TabNotes';
 import { HarmonyBand } from './HarmonyBand';
 import { FunctionMark } from './FunctionMark';
+import { ColourKey } from './ColourKey';
 import { usePopover } from '../lib/usePopover';
 import { analyzeSectionChords } from '../api';
 import { harmonicFunctions, getChordFunction, countFunctions, FUNCTION_VAR } from '../lib/chordColor';
@@ -51,23 +52,29 @@ function useMediaQuery(query: string) {
 }
 
 /** Apply transposition to all chord data in a section */
-export function transposeSection(section: Section, semitones: number): Section {
+export function transposeSection(section: Section, semitones: number, songFlats?: boolean): Section {
+  if (semitones === 0) return section;
+  // Spell the moved chords for the key they land in: Bb in F major, A# in B major.
+  const flats = section.key
+    ? keyUsesFlats(section.key.root + semitones, section.key.mode)
+    : Boolean(songFlats);
+  const sym = (s: string) => transposeChordSymbol(s, semitones, flats);
+  const name = (p: number) => pitchToName(transposePitch(p, semitones), flats);
   return {
     ...section,
-    chords: section.chords.map(c => transposeChord(c, semitones)),
-    lines: section.lines?.map(l => ({ ...l, chords: l.chords.map(([col, sym]) => [col, transposeChordSymbol(sym, semitones)] as [number, string]) })),
+    chords: section.chords.map(c => transposeChord(c, semitones, flats)),
+    lines: section.lines?.map(l => ({ ...l, chords: l.chords.map(([col, sym_]) => [col, sym(sym_)] as [number, string]) })),
     bass_line: section.bass_line?.map(bn => ({
       ...bn,
       pitch: transposePitch(bn.pitch, semitones),
-      name: pitchToName(transposePitch(bn.pitch, semitones)),
-      chord_symbol: transposeChordSymbol(bn.chord_symbol, semitones),
+      name: name(bn.pitch),
+      chord_symbol: sym(bn.chord_symbol),
     })),
     chromatic_runs: section.chromatic_runs?.map(cr => ({
       ...cr,
       notes: cr.notes.map(n => {
-        const idx = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(n);
-        if (idx >= 0) return pitchToName(transposePitch(idx, semitones));
-        return n;
+        const idx = noteIndex(n);
+        return idx >= 0 ? name(idx) : n;
       }),
     })),
     patterns: section.patterns,
@@ -76,56 +83,56 @@ export function transposeSection(section: Section, semitones: number): Section {
       ...section.key_change,
       from_key: transposeKey(section.key_change.from_key, semitones)!,
       to_key: transposeKey(section.key_change.to_key, semitones)!,
-      pivot_symbol: section.key_change.pivot_symbol && transposeChordSymbol(section.key_change.pivot_symbol, semitones),
+      pivot_symbol: section.key_change.pivot_symbol && sym(section.key_change.pivot_symbol),
     },
     key_areas: section.key_areas?.map(a => ({ ...a, key: transposeKey(a.key, semitones)! })),
     key_cycle: section.key_cycle && {
       ...section.key_cycle,
-      keys: section.key_cycle.keys.map(n => transposeNoteName(n, semitones)),
+      keys: section.key_cycle.keys.map(n => sym(n)),
       start_root: transposePitch(section.key_cycle.start_root, semitones),
     },
     line_cliches: section.line_cliches?.map(lc => ({
       ...lc,
-      notes: lc.notes.map(n => transposeNoteName(n, semitones)),
-      held_tones: lc.held_tones.map(n => transposeNoteName(n, semitones)),
-      chord_symbols: lc.chord_symbols.map(sym => transposeChordSymbol(sym, semitones)),
+      notes: lc.notes.map(n => sym(n)),
+      held_tones: lc.held_tones.map(n => sym(n)),
+      chord_symbols: lc.chord_symbols.map(s => sym(s)),
     })),
   };
 }
 
-/** A note name such as "Eb" or "F#", moved by semitones (the chord-symbol logic handles spelling). */
-function transposeNoteName(name: string, semitones: number): string {
-  return transposeChordSymbol(name, semitones);
+/** The pitch class of a note name, sharp or flat ("Bb" and "A#" are 10), or -1. */
+function noteIndex(n: string): number {
+  const sharp = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(n);
+  return sharp >= 0 ? sharp : ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'].indexOf(n);
 }
 
-function transposeChord(c: ChordAnalysis, semitones: number): ChordAnalysis {
+function transposeChord(c: ChordAnalysis, semitones: number, flats: boolean): ChordAnalysis {
   return {
     ...c,
-    symbol: transposeChordSymbol(c.symbol, semitones),
-    root_name: pitchToName(transposePitch(c.root, semitones)),
+    symbol: transposeChordSymbol(c.symbol, semitones, flats),
+    root_name: pitchToName(transposePitch(c.root, semitones), flats),
     root: transposePitch(c.root, semitones),
-    bass_name: pitchToName(transposePitch(c.bass, semitones)),
+    bass_name: pitchToName(transposePitch(c.bass, semitones), flats),
     bass: transposePitch(c.bass, semitones),
     pitches: c.pitches.map(p => transposePitch(p, semitones)),
     local_key: c.local_key ? transposeKey(c.local_key, semitones) : c.local_key,
     common_tones_with_previous: c.common_tones_with_previous.map(n => {
-      const idx = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(n);
-      if (idx >= 0) return pitchToName(transposePitch(idx, semitones));
-      return n;
+      const idx = noteIndex(n);
+      return idx >= 0 ? pitchToName(transposePitch(idx, semitones), flats) : n;
     }),
     common_tones_with_next: c.common_tones_with_next.map(n => {
-      const idx = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(n);
-      if (idx >= 0) return pitchToName(transposePitch(idx, semitones));
-      return n;
+      const idx = noteIndex(n);
+      return idx >= 0 ? pitchToName(transposePitch(idx, semitones), flats) : n;
     }),
   };
 }
 
 function transposeKey(key: Key | null | undefined, semitones: number): Key | null {
   if (!key) return null;
+  if (semitones === 0) return key;  // keep the sheet's own spelling (Ab, not G#)
   return {
     ...key,
-    root_name: pitchToName(transposePitch(key.root, semitones)),
+    root_name: keyRootName(key.root + semitones, key.mode),
     root: transposePitch(key.root, semitones),
     scale_pitches: key.scale_pitches.map(p => transposePitch(p, semitones)),
   };
@@ -142,6 +149,17 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
   const [showFretboard, setShowFretboard] = useState(false);
   const [viewMode, setViewMode] = useState<'play' | 'standard'>('play');
   const playText = usePlayTextScale();
+  // Height of the sticky colour key, so the inspector sticks just below it.
+  const colourKeyRef = useRef<HTMLDivElement>(null);
+  const [colourKeyHeight, setColourKeyHeight] = useState(0);
+  useEffect(() => {
+    const el = colourKeyRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setColourKeyHeight(el.offsetHeight));
+    ro.observe(el);
+    setColourKeyHeight(el.offsetHeight);
+    return () => ro.disconnect();
+  });
   const [selection, setSelection] = useState<Selection>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -174,7 +192,9 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     else (tabsBySection[tab.section] ??= []).push(tab);
   }
   const displaySections =
-    transposeSemitones === 0 ? sections : sections.map(s => transposeSection(s, transposeSemitones));
+    transposeSemitones === 0
+      ? sections
+      : sections.map(s => transposeSection(s, transposeSemitones, result.key ? keyUsesFlats(result.key.root + transposeSemitones, result.key.mode) : false));
 
   const selectedChord = selection ? displaySections[selection.s]?.chords[selection.c] ?? null : null;
   const selectedSection = selection ? displaySections[selection.s] : null;
@@ -354,6 +374,13 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                   {t.keyEstimated}
                 </dd>
               )}
+              {currentKey && transposeSemitones === 0 && (result.capo ?? 0) > 0 && (
+                <dd className="m-0 mt-1 text-sm sm:text-base text-end" style={{ color: 'var(--color-on-cover-muted)' }}>
+                  {t.soundsIn
+                    .replace('{capo}', String(result.capo))
+                    .replace('{key}', `${keyRootName(currentKey.root + (result.capo ?? 0), currentKey.mode)} ${modeLabel}`)}
+                </dd>
+              )}
             </dl>
           </div>
 
@@ -388,7 +415,7 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
       {/* ── Toolbar ── */}
       <div className="border-b" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}>
         <div className="mx-auto max-w-[76rem] px-4 sm:px-6 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap">
-          {currentKey && <TransposeBar currentKey={currentKey} onTranspose={handleTranspose} />}
+          {currentKey && <TransposeBar currentKey={currentKey} onTranspose={handleTranspose} sheetCapo={result.capo ?? 0} />}
           <div className="seg order-2 sm:order-none" role="group" aria-label="View">
             <button type="button" aria-pressed={viewMode === 'play'} onClick={() => setViewMode('play')}>{t.playView}</button>
             <button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}>{t.analysisViewLabel}</button>
@@ -534,7 +561,15 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
           {/* Inspector: one place for the selected chord (desktop) */}
           {isWide && (
             <aside aria-label={selectedChord ? selectedChord.symbol : t.inspectorEmpty} className="pt-8">
-              <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pb-8 pe-1">
+              {/* The colour key sticks on its own, so it stays in view even where
+                  the inspector below runs out of room at the end of the song. */}
+              <div ref={colourKeyRef} className="sticky top-20 z-10 pb-4" style={{ backgroundColor: 'var(--color-bg)' }}>
+                <ColourKey counts={counts} active={selectedChord ? getChordFunction(selectedChord) : null} />
+              </div>
+              <div
+                className="sticky overflow-y-auto pb-8 pe-1"
+                style={{ top: `calc(5rem + ${colourKeyHeight}px)`, maxHeight: `calc(100vh - 6rem - ${colourKeyHeight}px)` }}
+              >
                 {inspector}
               </div>
             </aside>
