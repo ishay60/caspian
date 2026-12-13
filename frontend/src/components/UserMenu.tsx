@@ -136,8 +136,7 @@ export function UserMenu() {
       {/* Dropdown */}
       {showDropdown && (
         <div
-          className="pop absolute top-full mt-2 w-56 z-50 overflow-hidden"
-          style={{ insetInlineEnd: 0 }}
+          className="pop absolute top-full mt-2 w-56 max-w-[calc(100vw-1rem)] z-50 overflow-hidden end-0"
         >
           {/* User info header */}
           <div
