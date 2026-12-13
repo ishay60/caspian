@@ -8,9 +8,10 @@ import { ScrollToolbox } from './ScrollToolbox';
 import { usePlayTextScale } from '../hooks/useAutoScroll';
 import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
+import { suggestCapo } from '../lib/smartCapo';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName, keyRootName, keyUsesFlats } from '../lib/transpose';
-import { Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
+import { Pencil, FilePen, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
 import { BottomSheet } from './BottomSheet';
 import { TabNotes } from './TabNotes';
@@ -30,6 +31,8 @@ interface Props {
   result: AnalysisResult;
   inputOpen?: boolean;
   onToggleInput?: () => void;
+  /** A fetched sheet: open its text in the paste box to correct it. */
+  onEditSheet?: () => void;
   /** The input workspace, shown under the cover when editing */
   inputSlot?: React.ReactNode;
 }
@@ -138,9 +141,11 @@ function transposeKey(key: Key | null | undefined, semitones: number): Key | nul
   };
 }
 
-export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSlot }: Props) {
+export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditSheet, inputSlot }: Props) {
   const { t, anthropicApiKey, openaiApiKey } = useSettings();
   const [transposeSemitones, setTransposeSemitones] = useState(0);
+  // Capo frets the user added with the smart-capo suggestion (on top of the sheet's own capo).
+  const [userCapo, setUserCapo] = useState(0);
   const [sections, setSections] = useState<Section[]>(result.sections || []);
   const [editedSections, setEditedSections] = useState<Set<number>>(new Set());
   const [llmResult, setLlmResult] = useState<LlmAnalysisResult | null>(null);
@@ -195,6 +200,17 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
     transposeSemitones === 0
       ? sections
       : sections.map(s => transposeSection(s, transposeSemitones, result.key ? keyUsesFlats(result.key.root + transposeSemitones, result.key.mode) : false));
+
+  // Smart capo: the chords as they sound, and the capo fret with the easiest shapes for them.
+  const sheetCapo = result.capo ?? 0;
+  const capoTotal = (((sheetCapo + userCapo) % 12) + 12) % 12;
+  const sounding = displaySections.flatMap(s => s.chords.map(c => transposeChordSymbol(c.symbol, capoTotal)));
+  const capoSuggestion = sounding.length > 0 ? suggestCapo(sounding, capoTotal) : null;
+  const applyCapo = (fret: number) => {
+    const delta = fret - capoTotal;
+    setUserCapo(c => c + delta);
+    setTransposeSemitones(prev => (((prev - delta) % 12) + 12) % 12);
+  };
 
   const selectedChord = selection ? displaySections[selection.s]?.chords[selection.c] ?? null : null;
   const selectedSection = selection ? displaySections[selection.s] : null;
@@ -379,11 +395,11 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
                   {t.noTabInSheet}
                 </dd>
               )}
-              {currentKey && transposeSemitones === 0 && (result.capo ?? 0) > 0 && (
-                <dd className="m-0 mt-1 text-sm sm:text-base text-end" style={{ color: 'var(--color-on-cover-muted)' }}>
+              {currentKey && (userCapo !== 0 ? capoTotal > 0 : transposeSemitones === 0 && sheetCapo > 0) && (
+                <dd className="m-0 mt-1 text-sm sm:text-base text-end" style={{ color: 'var(--color-on-cover-muted)' }} data-testid="sounds-in">
                   {t.soundsIn
-                    .replace('{capo}', String(result.capo))
-                    .replace('{key}', `${keyRootName(currentKey.root + (result.capo ?? 0), currentKey.mode)} ${modeLabel}`)}
+                    .replace('{capo}', String(capoTotal))
+                    .replace('{key}', `${keyRootName(currentKey.root + capoTotal, currentKey.mode)} ${modeLabel}`)}
                 </dd>
               )}
             </dl>
@@ -420,7 +436,25 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
       {/* ── Toolbar ── */}
       <div className="border-b" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface)' }}>
         <div className="mx-auto max-w-[76rem] px-4 sm:px-6 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap">
-          {currentKey && <TransposeBar currentKey={currentKey} onTranspose={handleTranspose} sheetCapo={result.capo ?? 0} />}
+          {currentKey && (
+            <TransposeBar
+              currentKey={currentKey} onTranspose={handleTranspose} sheetCapo={sheetCapo}
+              capoOverride={userCapo !== 0 ? capoTotal : undefined}
+              onReset={() => { setTransposeSemitones(0); setUserCapo(0); }}
+            />
+          )}
+          {capoSuggestion && (
+            <button
+              type="button" className="ui-btn ui-btn-quiet text-sm" data-testid="smart-capo"
+              onClick={() => applyCapo(capoSuggestion.best.fret)}
+              title={t.smartCapoHelp}
+            >
+              {(capoSuggestion.best.fret === 0 ? t.smartCapoNone : t.smartCapo)
+                .replace('{fret}', String(capoSuggestion.best.fret))
+                .replace('{n}', String(capoSuggestion.best.barres.length))
+                .replace('{now}', String(capoSuggestion.now.barres.length))}
+            </button>
+          )}
           <div className="seg order-2 sm:order-none" role="group" aria-label="View">
             <button type="button" aria-pressed={viewMode === 'play'} onClick={() => setViewMode('play')}>{t.playView}</button>
             <button type="button" aria-pressed={viewMode === 'standard'} onClick={() => setViewMode('standard')}>{t.analysisViewLabel}</button>
@@ -440,6 +474,17 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
               <Sparkles size={15} aria-hidden /> {llmLoading ? t.generating : t.aiNarrative}
             </button>
             </span>
+            {onEditSheet && (
+              <button
+                type="button"
+                className="ui-btn ui-btn-quiet"
+                onClick={onEditSheet}
+                data-testid="edit-sheet"
+                title={t.editSheet}
+              >
+                <FilePen size={15} aria-hidden /> {t.editSheet}
+              </button>
+            )}
             {onToggleInput && (
               <button
                 type="button"

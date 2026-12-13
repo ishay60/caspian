@@ -21,7 +21,7 @@ from caspian.sources.base import SearchResult, match_score, rank_results, song_q
 from caspian.sources.transliterate import is_latin_query, model_spellings, to_hebrew
 from caspian.sources.ultimate_guitar import UltimateGuitarSource, parse_ug_content
 from caspian.sources.tab4u import Tab4uSource
-from caspian.sources.converter import convert_raw_to_song_input
+from caspian.sources.converter import convert_raw_to_song_input, raw_to_editable_text
 from caspian.sources.sheet_scanner import scan_sheet_image, scan_result_to_input_text, SheetScanError
 
 from datetime import datetime, timedelta
@@ -348,6 +348,8 @@ class FetchSheetResponse(BaseModel):
     source_url: str
     fetched_at: str
     analysis: AnalyzeResponse
+    # The sheet as paste-box text, for a user who wants to correct it and keep their copy.
+    input_text: str = ""
 
 
 # --- Rate Limiting ---
@@ -457,7 +459,7 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
             moves=section.key_cycle.moves, start_root=section.key_cycle.start_root,
             detail=section.key_cycle.detail,
         ) if section.key_cycle else None,
-        name=section.name,
+        name=section.name.strip(),  # "[ ]" in a paste: a section with no name
         chords=chords,
         bass_line=[_serialize_bass_note(bn, key) for bn in section.bass_line],
         chromatic_runs=[_serialize_chromatic_run(cr, key) for cr in section.chromatic_runs],
@@ -715,6 +717,7 @@ def analyze(req: AnalyzeRequest):
     resp = _serialize_analysis(analysis)
     resp.chords_from_tab = chords_from_tab
     resp.key_estimated = key_estimated
+    resp.capo = capo_from_text(req.text)  # "Capo 2" at the top, as on a fetched sheet
     summaries = [summarize_staff(st, analysis.key) for st in staves]
     if chords_from_tab and analysis.sections:
         melody_against_chords(summaries, analysis.sections[0], analysis.key)
@@ -1058,7 +1061,7 @@ async def search_songs(
         else:
             results = await ask(q)
 
-        results = rank_results(q, results, limit)
+        results = rank_results(q, results, limit, tuple(searched_as))
 
         return SearchSongsResponse(
             query=q,
@@ -1125,6 +1128,8 @@ async def fetch_sheet(
             # so pages cached before a reader fix (tablature, 2026-12) get it too.
             raw.sections = parse_ug_content(raw.raw_text)
 
+        # The text a user edits says only what the page says (no guessed key).
+        input_text = raw_to_editable_text(raw)
         key_estimated = False
         if not raw.key and not any(s.lines for s in raw.sections):
             # A tab page with no chords and no stated key: guess the key from its notes.
@@ -1168,6 +1173,7 @@ async def fetch_sheet(
             source_url=url,
             fetched_at=datetime.now().isoformat(),
             analysis=analysis_response,
+            input_text=input_text,
         )
 
     except HTTPException:

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import type { ChordSubstitution } from '../types';
 import { getChordSubstitutions } from '../api';
 import { useSettings } from '../lib/settingsContext';
+import { localizeDetail, subTypeLabel } from '../lib/localizeDetail';
 
 interface ChordSubstitutionPanelProps {
   chordSymbol: string;
@@ -10,11 +11,6 @@ interface ChordSubstitutionPanelProps {
   prevChord?: string;
   nextChord?: string;
   onApplySubstitution?: (newChord: string) => void;
-}
-
-function formatSubType(subType: string): string {
-  const text = subType.replace(/_/g, ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 const VISIBLE = 4;
@@ -31,7 +27,7 @@ export function ChordSubstitutionPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const { t } = useSettings();
+  const { t, language } = useSettings();
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +67,7 @@ export function ChordSubstitutionPanel({
 
       {error && (
         <p className="text-sm py-1" style={{ color: 'var(--color-diminished)' }}>
-          Couldn’t load substitutions: {error}
+          {t.substitutionsFailed} {error}
         </p>
       )}
 
@@ -88,18 +84,18 @@ export function ChordSubstitutionPanel({
               <span className="font-semibold text-base leading-snug">{sub.symbol}</span>
               <div className="min-w-0">
                 <div className="text-sm font-medium leading-snug">
-                  {formatSubType(sub.sub_type)}
+                  {subTypeLabel(sub.sub_type, language)}
                   <span className="tabular font-normal" style={{ color: 'var(--color-neutral)' }}>
                     {' '}{Math.round(sub.confidence * 100)}%
                   </span>
                 </div>
                 <p className="text-sm leading-snug mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
-                  {sub.reasoning}
+                  {localizeDetail(sub.reasoning, language)}
                 </p>
                 <p className="text-xs mt-1 tabular" style={{ color: 'var(--color-neutral)' }}>
-                  <span title="Notes shared with the original chord">{sub.common_tone_count} common tones</span>
+                  <span title={t.commonTonesTitle}>{t.commonTonesN.replace('{n}', String(sub.common_tone_count))}</span>
                   <span aria-hidden>, </span>
-                  <span title="Total semitones the voices move">voice movement {sub.voice_leading_distance}</span>
+                  <span title={t.voiceMovementTitle}>{t.voiceMovementN.replace('{n}', String(sub.voice_leading_distance))}</span>
                 </p>
               </div>
               {onApplySubstitution && (

@@ -153,7 +153,8 @@ export function SongLibrary({
       key_root: keyRoot,
       key_mode: keyMode,
       input_text: inputText,
-      metadata: currentSourceUrl ? { source_url: currentSourceUrl } : undefined,
+      // A sheet the user corrected is their text now: it must not reopen from the site.
+      metadata: currentSourceUrl ? { source_url: currentSourceUrl } : { source_url: null },
       analysis_metadata: meta
         ? {
             chord_symbols: meta.chordSymbols,
