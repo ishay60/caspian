@@ -74,7 +74,9 @@ def detect_secondary_dominant(
         and next_chord.quality in (ChordQuality.MAJOR, ChordQuality.DOMINANT7)
     ):
         # Going to the major dominant of a minor key (B7 -> E7 in A minor,
-        # "Shir LaShalom"), which Caspian labels V7: it is V7/V, not V7/v.
+        # "Shir LaShalom"), which Caspian labels V7: it is V7/V, not V7/v
+        # (Wikipedia lists the minor-key targets as "III, iv, V, VI":
+        # https://en.wikipedia.org/wiki/Secondary_chord).
         target_numeral = "V"
     return f"V{seven}/{target_numeral}"
 
