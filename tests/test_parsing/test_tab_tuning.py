@@ -42,3 +42,28 @@ def test_ug_meta_tuning():
     assert _tuning({"tuning": {"name": "Drop D", "value": "D A D G B E"}}) == ["D", "A", "D", "G", "B", "E"]
     assert _tuning({}) is None
     assert _tuning({"tuning": {"value": "nonsense"}}) is None
+
+
+# UG's Lynyrd Skynyrd "Free Bird" solo tab 73841 (13 Dec 2026): no string
+# names and no opening bar. It used to open as "only the words".
+NO_NAMES = """\
+-15--------15----------------------------|---------------18-----18------------|
+----15-18b----18b-18b-18-15-18-18b-15-18b|-18-15-18b-18b----18b----18b-18b----|
+-----------------------------------------|------------------------------------|
+-----------------------------------------|------------------------------------|
+-----------------------------------------|------------------------------------|
+-----------------------------------------|------------------------------------|
+"""
+
+
+def test_staff_without_names_or_opening_bar():
+    staves = find_staves(NO_NAMES)
+    assert len(staves) == 1
+    first = staves[0].events[0].notes[0]
+    assert (first.string, first.fret, first.midi) == (1, 15, 79)   # high E + 15 = G5
+
+
+def test_a_dash_rule_is_not_a_staff():
+    from caspian.parsing.tab_reader import is_staff_line
+    assert not is_staff_line("--------------------------------------")
+    assert not is_staff_line("---- Chorus ----")

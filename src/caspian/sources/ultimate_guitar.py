@@ -218,7 +218,7 @@ def parse_ug_content(content: str) -> list[RawSection]:
             while j < len(lines) and not lines[j].strip():
                 j += 1
             if j < len(lines) and is_staff_line(lines[j]):
-                current = RawSection(name=line.strip().rstrip(":").strip())
+                current = RawSection(name=line.strip().strip("|").strip().rstrip(":").strip())
                 sections.append(current)
                 continue
         if is_staff_line(_strip_markup(line)):
