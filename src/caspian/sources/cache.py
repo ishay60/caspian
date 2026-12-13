@@ -144,7 +144,7 @@ class CacheStats:
 
 # Cached sheets are stored already parsed. Bump this whenever a source parser
 # changes what it produces, so copies made by the old parser stop being served.
-PARSER_VERSION = 5  # 5: UG tab tuning (2026-12-13); 2: UG keeps lyrics and chord columns; 3: Tab4u duet titles (2026-12-03); 4: UG unchorded lyric lines, legends, meter marks
+PARSER_VERSION = 6  # 6: tab staves without string names, "|Guitar 2" captions (2026-12-13); 5: UG tab tuning (2026-12-13); 2: UG keeps lyrics and chord columns; 3: Tab4u duet titles (2026-12-03); 4: UG unchorded lyric lines, legends, meter marks
 
 
 class DiskCache:
