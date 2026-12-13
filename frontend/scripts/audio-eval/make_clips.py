@@ -5,7 +5,7 @@ transcriptions), rendered with alphaTab's own SONiVOX soundfont through
 FluidSynth, then some get noise and a simple reverb. Each clip comes with a
 JSON file of the true notes (onset seconds, MIDI pitch, beats).
 
-Usage: python make_clips.py OUT_DIR [heldout]  (needs fluidsynth, mido, numpy, scipy, soundfile)
+Usage: python make_clips.py OUT_DIR [heldout|legato]  (needs fluidsynth, mido, numpy, scipy, soundfile)
 "heldout" makes a second set for checking tuned settings: other tempos,
 instruments, keys (+2 semitones) and louder noise (15 dB).
 """
@@ -45,7 +45,7 @@ CHORDS = {
 PROGRAMS = {"guitar": 24, "piano": 0, "flute": 73}
 
 
-def write_midi(path, melody, bpm, program, transpose, chords):
+def write_midi(path, melody, bpm, program, transpose, chords, gate=0.92):
     mid = mido.MidiFile(ticks_per_beat=480)
     tr = mido.MidiTrack(); mid.tracks.append(tr)
     tr.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(bpm)))
@@ -54,7 +54,7 @@ def write_midi(path, melody, bpm, program, transpose, chords):
     for p, b in melody:
         if p is not None:
             q = p + transpose
-            events += [(beat, "on", 0, q, 100), (beat + b * 0.92, "off", 0, q, 0)]
+            events += [(beat, "on", 0, q, 100), (beat + b * gate, "off", 0, q, 0)]
             truth.append({"onset": beat * 60 / bpm, "pitch": q, "beat": beat, "beats": b, "part": "melody"})
         beat += b
     if chords:
@@ -86,6 +86,55 @@ def degrade(y, seed, snr_db=20, reverb_s=0.5):  # noqa: D401
     return y / (np.abs(y).max() + 1e-9) * 0.9
 
 
+def sine_clip(melody, bpm, transpose, seed):
+    """A plain tone with a slow (80 ms) swell and almost no gap between notes: the hardest case for
+    repeated notes, as in the live test (13 Dec 2026)."""
+    rng = np.random.default_rng(seed)
+    beat_s = 60 / bpm
+    total = sum(b for _, b in melody) * beat_s + 1
+    y = np.zeros(int(total * SR) + 1)
+    truth, t = [], 0.3
+    for p, b in melody:
+        if p is not None:
+            q = p + transpose
+            f = 440 * 2 ** ((q - 69) / 12)
+            n = int(b * beat_s * 0.97 * SR)
+            x = np.arange(n) / SR
+            env = np.minimum(1, x / 0.08) * np.minimum(1, (n / SR - x) / 0.02)
+            s0 = int(t * SR)
+            y[s0:s0 + n] += 0.4 * env * (np.sin(2 * np.pi * f * x) + 0.2 * np.sin(4 * np.pi * f * x))
+            truth.append({"onset": t, "pitch": q, "beat": (t - 0.3) / beat_s, "beats": b, "part": "melody"})
+        t += b * beat_s
+    y += rng.standard_normal(len(y)) * 0.003
+    return y / np.abs(y).max() * 0.9, truth
+
+
+def legato(out):
+    """Repeated notes played smoothly: flute and piano with the next note starting as the last one ends,
+    and plain swelling tones."""
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    names = ["twinkle", "jingle_bells", "mary_lamb", "ode_to_joy", "saints", "frere_jacques"]
+    for i, name in enumerate(names):
+        bpm = [92, 112, 100, 84, 120, 104][i]
+        inst = "flute" if i % 2 == 0 else "piano"
+        clip = f"{name}_{inst}_legato"
+        truth = write_midi(out / f"{clip}.mid", MELODIES[name], bpm, PROGRAMS[inst], 0, None, gate=1.0)
+        wav = out / f"{clip}.wav"
+        subprocess.run(["fluidsynth", "-ni", "-g", "0.8", "-r", str(SR), "-F", str(wav), str(SF2), str(out / f"{clip}.mid")], check=True, capture_output=True)
+        y, _ = sf.read(wav)
+        if y.ndim > 1: y = y.mean(axis=1)
+        if i >= 3: y = degrade(y, seed=i, snr_db=20)
+        sf.write(wav, y.astype(np.float32), SR, subtype="PCM_16")
+        (out / f"{clip}.json").write_text(json.dumps({"bpm": bpm, "instrument": inst, "noisy": i >= 3, "chords": False, "notes": truth}))
+    for i, name in enumerate(["twinkle", "jingle_bells", "mary_lamb", "ode_to_joy"]):
+        bpm = [100, 120, 90, 110][i]
+        y, truth = sine_clip(MELODIES[name], bpm, 0, i)
+        clip = f"{name}_tone_legato"
+        sf.write(out / f"{clip}.wav", y.astype(np.float32), SR, subtype="PCM_16")
+        (out / f"{clip}.json").write_text(json.dumps({"bpm": bpm, "instrument": "tone", "noisy": False, "chords": False, "notes": truth}))
+    print("legato clips in", out)
+
+
 def main(out, heldout=False):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     plan = []
@@ -115,4 +164,7 @@ def main(out, heldout=False):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], heldout=len(sys.argv) > 2 and sys.argv[2] == "heldout")
+    if len(sys.argv) > 2 and sys.argv[2] == "legato":
+        legato(sys.argv[1])
+    else:
+        main(sys.argv[1], heldout=len(sys.argv) > 2 and sys.argv[2] == "heldout")
