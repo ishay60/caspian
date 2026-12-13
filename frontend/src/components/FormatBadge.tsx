@@ -7,20 +7,24 @@ interface FormatBadgeProps {
   onClick?: () => void;
 }
 
-const formatLabels: Record<string, string> = {
-  format_a: 'Format A',
-  website_paste: 'Website paste',
-  ug_html: 'Ultimate Guitar HTML',
-  tab4u_html: 'Tab4u HTML',
-  chordpro: 'ChordPro',
-  bar_notation: 'Bar notation',
-  unknown: 'Unknown format',
-};
+/** The format's name in the user's language ("Format A" meant nothing to anyone). */
+export function formatLabel(format: string, t: ReturnType<typeof useTranslations>): string {
+  const labels: Record<string, string> = {
+    auto: t.fmtAuto,
+    format_a: t.fmtFormatA,
+    website_paste: t.fmtWebsitePaste,
+    ug_html: 'Ultimate Guitar HTML',
+    tab4u_html: 'Tab4u HTML',
+    chordpro: 'ChordPro',
+    bar_notation: t.fmtBarNotation,
+  };
+  return labels[format] ?? t.fmtUnknown;
+}
 
 
 export function FormatBadge({ format, confidence, isManual, onClick }: FormatBadgeProps) {
   const t = useTranslations();
-  const label = formatLabels[format] || formatLabels.unknown;
+  const label = formatLabel(format, t);
   const confidenceText = { high: t.fmtSure, medium: t.fmtLikely, low: t.fmtUnsure };
 
   return (

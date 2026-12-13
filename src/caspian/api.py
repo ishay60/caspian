@@ -41,6 +41,7 @@ from caspian.parsing.chord_parser import parse_chord
 from caspian.parsing.registry import get_global_registry
 from caspian.analysis.analyzer import analyze_song, analyze_section
 from caspian.analysis.key_split import split_at_key_changes
+from caspian.models.chord import ChordQuality
 from caspian.models.key import Key
 from caspian.models.input import ChordInput, SectionInput, SongInput
 from caspian.parsing.tab_reader import find_staves, tuning_from_names
@@ -54,7 +55,7 @@ from caspian.models.analysis import (
     SectionAnalysis,
     SongAnalysis,
 )
-from caspian.theory.pitch import note_name_in_key
+from caspian.theory.pitch import note_name_in_chord, note_name_in_key
 from caspian.sources.capo import capo_from_text
 from caspian.sources.cache import DiskCache, SearchCache
 from caspian.db import JsonFileSongRepository, SongDocument
@@ -419,6 +420,24 @@ def _section_key(k: Key) -> SectionKeyResponse:
     return SectionKeyResponse(root_name=k.root_name, root=k.root, mode=k.mode, scale_pitches=list(k.scale_pitches))
 
 
+def _line_notes(notes: list[int], symbols: list[str], spell) -> list[str]:
+    """A line cliché's notes spelled as its chords spell them (C-B-Bb over C, Cmaj7, C7).
+
+    The line's n-th note is a note of its n-th chord. Spelled from the key, a
+    chromatic note in C major came out A# where C7 has Bb (live, 13 Dec 2026).
+    """
+    out = []
+    for i, n in enumerate(notes):
+        try:
+            c = parse_chord(symbols[i])
+        except (IndexError, ValueError):
+            out.append(spell(n))
+            continue
+        bass = c.bass_name if c.bass_name != c.root_name else ""
+        out.append(note_name_in_chord(n, c.root_name, bass, c.quality == ChordQuality.AUGMENTED))
+    return out
+
+
 def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
     # A section that modulated is spelled and numbered in its own key.
     key = section.key or key
@@ -445,7 +464,7 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
         ) if kc else None,
         line_cliches=[
             LineClicheResponse(
-                notes=[spell(n) for n in lc.notes],
+                notes=_line_notes(lc.notes, lc.chord_symbols, spell),
                 direction=lc.direction,
                 start_position=lc.start_position,
                 chord_symbols=lc.chord_symbols,

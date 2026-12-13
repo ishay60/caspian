@@ -154,3 +154,9 @@ test('a tab in Play can be edited', async () => {
   fireEvent.click(screen.getByTestId('tab-edit-apply'));
   expect(onEditStaff).toHaveBeenCalledWith(['e|---0---|', 'B|-1---1-|'], 'e|---2---|\nB|-1---1-|');
 });
+
+// Teacher notes jump to a section: Play view sections need the anchor the jump uses.
+test('each Play section has its anchor', () => {
+  const { container } = render(<PlayView sections={[intro, verse]} />);
+  expect(container.querySelector('#section-2')).toBeTruthy();
+});

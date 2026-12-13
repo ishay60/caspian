@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useTranslations } from '../lib/settingsContext';
+import { formatLabel } from './FormatBadge';
 
 interface FormatSelectorProps {
   selectedFormat: string;
@@ -18,6 +20,7 @@ const formats = [
 ];
 
 export function FormatSelector({ selectedFormat, onSelect, onClose }: FormatSelectorProps) {
+  const t = useTranslations();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -94,7 +97,7 @@ export function FormatSelector({ selectedFormat, onSelect, onClose }: FormatSele
                 }
               }}
             >
-              <span>{format.label}</span>
+              <span>{format.value === 'divider' ? '' : formatLabel(format.value, t)}</span>
               {isSelected && <span className="ml-auto">✓</span>}
             </button>
           );
