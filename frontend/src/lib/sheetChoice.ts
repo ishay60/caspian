@@ -65,5 +65,10 @@ export function applySheetChoice(result: SearchResult): ChosenResult {
   if (!chosen) return result;
   const { versions: _ignored, ...best } = result;
   void _ignored;
-  return { ...chosen, picked: true, versions: [best, ...versions.filter(v => v !== chosen)] };
+  // The pick stands in for its song's card: it keeps how well the song names the
+  // query and the song's tab pages, which the site lists on the card only.
+  return {
+    ...chosen, picked: true, match: result.match, tabs: result.tabs,
+    versions: [{ ...best, tabs: undefined }, ...versions.filter(v => v !== chosen)],
+  };
 }
