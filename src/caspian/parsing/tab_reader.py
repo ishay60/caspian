@@ -35,11 +35,58 @@ STANDARD_BASS = (28, 33, 38, 43)
 STANDARD_7_STRING = (35, 40, 45, 50, 55, 59, 64)  # a low B added
 
 # "e|", "B||", "D#|", "Eb |", or a bare "|" (unlabelled staff), then the string.
+# A labelled string may also start straight with dashes ("e-----5---|", "D#--9--")
+# or after a colon ("e:----8--").
 _STAFF_LINE = re.compile(
-    r"^\s*(?P<label>[A-Ga-g](?:#|b)?)?\s?(?P<bars>\|{1,2})(?P<body>[-0-9hpbrsxX/\\~|*().<>^=:\s]*?)\s*$"
+    r"^\s*(?:(?P<label>[A-Ga-g](?:#|b)?)?\s?(?P<bars>\|{1,2}|:(?=-))|(?P<label2>[A-Ga-g](?:#|b)?)(?=--))(?P<body>.*?)\s*$"
 )
+# What a string is drawn with. Tabs on the web add much more (repeat dots "o|",
+# "t" for tapping, "PM", "(5)", notes to the player), so a line counts as a
+# string when most of it is this, not only when all of it is.
+_STRING_CHARS = set("-|0123456789~=")   # "~" vibrato and "=" held notes run along the string
+_MIN_STRING_SHARE = 0.6
+_REPEAT_TAIL = re.compile(r"\s*[xX]\s?(\d+)\s*")
+
+
+def _string_body(body: str, min_dashes: int) -> str | None:
+    """The string itself, without a note written after its last bar line.
+
+    "--5--|  <- play twice" keeps "--5--|"; a "x2" after the last bar stays
+    as "|x2", the form the reader takes as a repeat mark. None if the text is
+    not a tab string.
+    """
+    last = body.rfind("|")
+    if last >= 0:
+        tail = body[last + 1:]
+        rep = _REPEAT_TAIL.fullmatch(tail)
+        if rep:
+            body = body[:last + 1] + "x" + rep.group(1)
+        elif tail.strip() and "--" not in tail:
+            body = body[:last + 1]
+    if body.count(" ") > len(body) * 0.2:
+        return None   # a line of marks over the staff ("|   PM----|"), not a string
+    core = body.replace(" ", "")
+    if core.count("-") < min_dashes:
+        return None
+    if sum(c in _STRING_CHARS for c in core) < len(core) * _MIN_STRING_SHARE:
+        return None
+    return body.rstrip()
+
+
+def _string_line(line: str, min_dashes: int = 4) -> tuple[str, str] | None:
+    """(label, string) for one line of a staff, or None."""
+    m = _STAFF_LINE.match(line)
+    if not m:
+        return None
+    body = _string_body(m.group("body"), min_dashes)
+    return None if body is None else (m.group("label") or m.group("label2") or "", body)
+
+
 _TECHNIQUES = {"h": "hammer-on", "p": "pull-off", "b": "bend", "r": "release",
                "/": "slide up", "\\": "slide down", "s": "slide", "~": "vibrato"}
+
+# String names of a standard staff, top line first, by number of strings.
+_STANDARD_LABELS = {6: ("e", "B", "G", "D", "A", "E"), 4: ("G", "D", "A", "E"), 7: ("e", "B", "G", "D", "A", "E", "B")}
 
 # A staff whose strings differ in length by more than this is not lined up.
 _MAX_RAGGED = 3
@@ -80,8 +127,7 @@ class TabStaff:
 
 def is_staff_line(line: str) -> bool:
     """One line of a tab staff: a string label or bar, then dashes and frets."""
-    m = _STAFF_LINE.match(line)
-    return bool(m) and m.group("body").count("-") >= 4
+    return _string_line(line) is not None
 
 
 def _tuning_from_labels(labels: list[str]) -> tuple[int, ...] | None:
@@ -119,21 +165,27 @@ def read_staff(lines: list[str], first_line: int = 0) -> TabStaff | None:
     """Read one staff (its lines, top string first). None if it doesn't line up."""
     if not 4 <= len(lines) <= 7:
         return None
-    matches = [_STAFF_LINE.match(l) for l in lines]
-    if not all(matches):
+    strings = [_string_line(l, min_dashes=1) for l in lines]
+    if not all(strings):
         return None
-    labels = [m.group("label") or "" for m in matches]
+    labels = [label for label, _ in strings]
     if all(labels):
         tuning = _tuning_from_labels(labels)
     elif not any(labels):
         tuning = _default_tuning(len(lines))
         labels = []
     else:
-        return None
+        # Some strings unlabelled ("e| ... |  ... G| D| ..."): the missing ones
+        # take their standard name for a staff of this many strings.
+        names = _STANDARD_LABELS.get(len(lines))
+        if names is None:
+            return None
+        tuning = _tuning_from_labels([l or n for l, n in zip(labels, names)])
+        labels = []
     if tuning is None:
         return None
 
-    bodies = [m.group("body").rstrip() for m in matches]
+    bodies = [body for _, body in strings]
     lengths = [len(b) for b in bodies]
     if max(lengths) - min(lengths) > _MAX_RAGGED:
         return None
@@ -157,10 +209,18 @@ def read_staff(lines: list[str], first_line: int = 0) -> TabStaff | None:
             # "x2" repeat marks are not frets.
             if start >= 2 and body[start - 2:start] in ("|x", "|X"):
                 continue
-            fret = int(m.group())
-            if fret > 24 and len(m.group()) > 2:
-                return None
-            tokens.append((s, start, m.end() - 1, fret))
+            digits = m.group()
+            if len(digits) > 2:
+                # Frets written with nothing between them ("1517" = 15, 17).
+                # An odd run can't be told apart ("121"): those notes are left out.
+                if len(digits) % 2:
+                    continue
+                pairs = [(start + k, int(digits[k:k + 2])) for k in range(0, len(digits), 2)]
+                if any(f > 24 for _, f in pairs):
+                    continue
+                tokens.extend((s, at, at + 1, f) for at, f in pairs)
+            else:
+                tokens.append((s, start, m.end() - 1, int(digits)))
             if start > 0 and body[start - 1] in _TECHNIQUES:
                 technique_at[(s, start)] = _TECHNIQUES[body[start - 1]]
         for m in re.finditer(r"[xX](?!\d)", body):

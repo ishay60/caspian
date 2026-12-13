@@ -7,7 +7,7 @@ by ``<br>``. Each row is one ``<td>``:
 - ``td.chords_en`` chord row over English lyrics (LTR, left-aligned)
 - ``td.song``      a lyrics row, a section header ("פזמון:", "Chorus:"),
                    or a fingering legend ("C9: x32030")
-- ``td.tabs``      tablature
+- ``td.tabs``      one string of a tablature staff per row (kept with its section)
 
 Chord rows are emitted verbatim (``&nbsp;`` → space) so chord columns match the
 page; the converter applies the RTL rule for rows paired with Hebrew lyrics.
@@ -23,6 +23,7 @@ import httpx
 from bs4 import BeautifulSoup, Tag
 
 from ..parsing.section_detector import detect_section
+from ..parsing.tab_reader import is_staff_line
 from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult
 
 BASE_URL = "https://www.tab4u.com"
@@ -160,7 +161,7 @@ def _blocks(content: Tag) -> list[list[tuple[str, str]]]:
 
 
 def _row(td: Tag) -> tuple[str, str] | None:
-    """Classify a row as ("chords" | "lyrics" | "header", text), or None to skip."""
+    """Classify a row as ("chords" | "lyrics" | "header" | "tab", text), or None to skip."""
     classes = td.get("class") or []
     # Collapsible HTML whitespace goes; &nbsp; padding is layout, keep it as spaces
     text = td.get_text().strip(" \t\r\n").replace("\xa0", " ")
@@ -169,8 +170,11 @@ def _row(td: Tag) -> tuple[str, str] | None:
         return None
     if "chords" in classes or "chords_en" in classes:
         return ("chords", text)
+    if "tabs" in classes:
+        # One string of a tab staff ("e|-3---|"); other text in a tabs cell is dropped.
+        return ("tab", stripped) if is_staff_line(stripped) else None
     if "song" not in classes or _CHORD_DEF.match(stripped):
-        return None  # tablature, fingering legend
+        return None  # fingering legend
     # ponytail: a short lyric line ending in ":" reads as a header; Tab4u has no header markup
     if detect_section(stripped) or (stripped.endswith(":") and len(stripped.split()) <= 3):
         return ("header", stripped.rstrip(":").strip())
@@ -192,12 +196,25 @@ def _parse_blocks(blocks: list[list[tuple[str, str]]]) -> list[RawSection]:
 
     for rows in blocks:
         block_has_lyrics = any(kind == "lyrics" for kind, _ in rows)
-        if rows[0][0] != "header" and (
-            current is None or (current.lines and (has_lyrics or block_has_lyrics))
-        ):
+        tab_only = all(kind == "tab" for kind, _ in rows)
+        # A block of tablature alone stays with the section it follows.
+        if rows[0][0] != "header" and (current is None or (
+            not tab_only and current.lines and (has_lyrics or block_has_lyrics)
+        )):
             current, has_lyrics = RawSection(name=""), False
             sections.append(current)
+        in_staff = False
         for kind, text in rows:
+            if kind == "tab":
+                if not in_staff:
+                    # A new staff: remember where it sits among the section's lines.
+                    if current.tabs:
+                        current.tabs.append("")
+                    current.tab_anchors.append(len(current.lines))
+                current.tabs.append(text)
+                in_staff = True
+                continue
+            in_staff = False
             if kind == "header":
                 current, has_lyrics = RawSection(name=text), False
                 sections.append(current)

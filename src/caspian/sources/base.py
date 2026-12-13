@@ -23,6 +23,9 @@ class SearchResult(BaseModel):
         version: The site's version number for this song (UG's "ver 7"), 0 if none
         versions: The other versions of the same song on the same source, best
             first, so the user can pick one the ranking didn't
+        kind: "chords" for a chord sheet, "tab" for a tablature page (UG "Tab")
+        part: For a tab, the part of the song it covers ("solo", "intro"), "" for all
+        tabs: The song's tablature pages on the same source, best first
     """
 
     source: str
@@ -34,6 +37,9 @@ class SearchResult(BaseModel):
     has_bars: bool = False
     version: int = 0
     versions: list["SearchResult"] = Field(default_factory=list)
+    kind: str = "chords"
+    part: str = ""
+    tabs: list["SearchResult"] = Field(default_factory=list)
 
     def quality_score(self) -> float:
         """Calculate a quality score for this result.
@@ -115,7 +121,24 @@ class ChordSheetSource(ABC):
 
 
 def _words(text: str) -> list[str]:
+    # An apostrophe is dropped, not split on: "can't" and UG's "Cant" are one word.
+    text = re.sub(r"['\u2019\u05f3]", "", text)
     return re.sub(r"[^\w\s]", " ", text).casefold().split()
+
+
+# Words a user adds to say what they want, not part of the song's name.
+_PART_WORDS = {"solo", "intro", "outro", "riff"}
+_KIND_WORDS = {"tab", "tabs", "chords", "chord"}
+
+
+def song_query(query: str) -> str:
+    """The query without "tab", "solo" and the like ("free bird solo tab" -> "free bird").
+
+    The sites search song titles, so those words would find nothing. A query
+    made only of such words is left alone (it may be a song's name).
+    """
+    kept = [w for w in query.split() if w.casefold().strip(".,") not in _PART_WORDS | _KIND_WORDS]
+    return " ".join(kept) if kept else query
 
 
 def rank_results(query: str, results: list["SearchResult"], limit: int) -> list["SearchResult"]:
@@ -123,10 +146,17 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
 
     Exact title match > every query word in title/artist > the rest, so a
     well-rated loose match can never push the song the user typed off the list.
-    Keeps the best version of each song per source on the list, with the
-    other versions under it in `versions`, best first.
+    Keeps the best chord sheet of each song per source on the list, with the
+    other chord sheets under it in `versions` and the song's tablature pages in
+    `tabs`, best first. A song with tablature only is listed by its best tab.
+    A part named in the query ("free bird solo") puts tabs of that part first,
+    and asking for a tab or a part puts songs that have tablature first among
+    equally good matches.
     """
-    q = _words(query)
+    q = _words(song_query(query))
+    asked = set(_words(query)) - set(q) if q != _words(query) else set()
+    wanted = asked & _PART_WORDS
+    wants_tab = bool(asked - {"chords", "chord"})
 
     def match(r: "SearchResult") -> int:
         title = _words(r.title)
@@ -135,11 +165,23 @@ def rank_results(query: str, results: list["SearchResult"], limit: int) -> list[
         return 1 if all(w in title + _words(r.artist) for w in q) else 0
 
     ranked = sorted(results, key=lambda r: (match(r), r.quality_score()), reverse=True)
-    best: dict[tuple, SearchResult] = {}
+    songs: dict[tuple, list[SearchResult]] = {}
     for r in ranked:
         key = (r.source, tuple(_words(r.title)), tuple(_words(r.artist)))
-        if key in best:
-            best[key].versions.append(r.model_copy(update={"versions": []}))
+        songs.setdefault(key, []).append(r.model_copy(update={"versions": [], "tabs": []}))
+    out: list[SearchResult] = []
+    for group in songs.values():
+        chords = [r for r in group if r.kind != "tab"]
+        tabs = [r for r in group if r.kind == "tab"]
+        tabs.sort(key=lambda r: r.part in wanted, reverse=True)  # stable: best first within each
+        if chords:
+            best = chords[0]
+            best.versions, best.tabs = chords[1:], tabs
         else:
-            best[key] = r.model_copy(update={"versions": []})
-    return list(best.values())[:limit]
+            best = tabs[0]
+            best.tabs = tabs[1:]
+        out.append(best)
+    if wants_tab:
+        # Stable: keeps the order above within each group.
+        out.sort(key=lambda r: (match(r), r.kind == "tab" or bool(r.tabs)), reverse=True)
+    return out[:limit]

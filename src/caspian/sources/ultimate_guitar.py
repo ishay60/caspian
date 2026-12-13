@@ -11,7 +11,7 @@ import httpx
 
 from ..parsing.tab_reader import is_staff_line
 from ..theory.pitch import note_name, parse_note_name
-from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult
+from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult, song_query
 
 _STORE_RE = re.compile(r'<div\s+class="js-store"\s+data-content="([^"]*)"')
 _CH_RE = re.compile(r"\[ch\](.*?)\[/ch\]")
@@ -30,12 +30,22 @@ def _extract_store(html: str) -> dict:
     return json.loads(html_module.unescape(match.group(1)))["store"]["page"]["data"]
 
 
+_KINDS = {"Chords": "chords", "Tabs": "tab"}
+
+
 def parse_search_page(html: str, limit: int = 10) -> list[SearchResult]:
-    """Parse a UG search page, keeping only plain user "Chords" sheets."""
+    """Parse a UG search page, keeping plain user "Chords" sheets and "Tabs" pages.
+
+    Both are text pages anyone can open. Official/Pro entries (type None or
+    "Pro", a marketing_type) and Guitar Pro files are not text; ukulele, bass,
+    drums and video are other instruments.
+    """
     results: list[SearchResult] = []
     for item in _extract_store(html).get("results", []):
-        # Official/Pro entries have type None or "Pro"; tabs/ukulele/etc. other types.
-        if item.get("type") != "Chords" or item.get("marketing_type"):
+        kind = _KINDS.get(item.get("type"))
+        if not kind or item.get("marketing_type"):
+            continue
+        if (item.get("tab_access_type") or "public") != "public":
             continue
         results.append(
             SearchResult(
@@ -46,6 +56,8 @@ def parse_search_page(html: str, limit: int = 10) -> list[SearchResult]:
                 rating=float(item.get("rating") or 0.0),
                 rating_count=int(item.get("votes") or 0),
                 version=int(item.get("version") or 0),
+                kind=kind,
+                part=(item.get("part") or "").strip().lower() if kind == "tab" else "",
             )
         )
         if len(results) >= limit:
@@ -70,10 +82,17 @@ def parse_tab_page(html: str, url: str) -> RawChordSheet:
     tab_view = data["tab_view"]
     content = tab_view["wiki_tab"]["content"]
     meta = tab_view.get("meta") or {}
+    capo = int(meta.get("capo") or 0) if isinstance(meta, dict) else 0
+    tonality = tab.get("tonality_name") or ""
+    if not tonality and "[ch]" not in content:
+        # A tab page states no key; the song's other versions listed on the page may.
+        tonality = next(
+            (v["tonality_name"] for v in tab_view.get("versions") or []
+             if isinstance(v, dict) and v.get("tonality_name")), "")
     return RawChordSheet(
         title=tab["song_name"],
         artist=tab["artist_name"],
-        key=_shape_key(tab.get("tonality_name") or "", int(meta.get("capo") or 0)),
+        key=_shape_key(tonality, capo),
         sections=parse_ug_content(content),
         source_url=url,
         raw_text=content,
@@ -127,6 +146,21 @@ def _sung_between_chords(lines: list[str], i: int) -> bool:
     return j + 1 < len(lines) and _is_words(lines[j + 1])
 
 
+_LABEL_WORD = re.compile(r"[^\W\d_]{3,}")
+
+
+def _is_label(line: str) -> bool:
+    """A short caption over a staff on a tab page ("Solo", "Verse 1:", "Allen Collins solo").
+
+    Not the marks tabs put over a staff: rhythm counts, palm-mute lines and
+    chord names are spread out along the staff, so they have wide gaps.
+    """
+    s = line.strip()
+    # A longer line is a lyric or a note to the player, not a part's name.
+    return 0 < len(s) <= 40 and len(s.split()) <= 4 and "  " not in s and bool(_LABEL_WORD.search(s)) \
+        and sum(c.isalpha() or c.isspace() for c in s) >= len(s) * 0.6
+
+
 def _strip_markup(line: str) -> str:
     return re.sub(r"\[/?ch\]", "", line)
 
@@ -142,13 +176,27 @@ def parse_ug_content(content: str) -> list[RawSection]:
     """
     sections: list[RawSection] = []
     current: RawSection | None = None
+    # Some pages keep HTML entities in the text ("&gt;", "&amp;"): show the characters.
+    content = html_module.unescape(content)
     lines = content.replace("\r\n", "\n").replace("[tab]", "").replace("[/tab]", "").split("\n")
+
+    # A tab page (no chords at all): its captions name the parts ("Solo").
+    tab_only = "[ch]" not in content
 
     after_words = False  # the last line kept in the section is lyrics
     i = 0
     while i < len(lines):
         line = lines[i]
         i += 1
+        if tab_only and _is_label(line) and not _HEADER_RE.fullmatch(line.strip()) \
+                and not is_staff_line(line):
+            j = i
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            if j < len(lines) and is_staff_line(lines[j]):
+                current = RawSection(name=line.strip().rstrip(":").strip())
+                sections.append(current)
+                continue
         if is_staff_line(_strip_markup(line)):
             # Tablature: kept as written, with the section it sits in.
             if current is None:
@@ -163,7 +211,7 @@ def parse_ug_content(content: str) -> list[RawSection]:
             continue
         header = _HEADER_RE.fullmatch(line.strip())
         if header:
-            current = RawSection(name=header.group(1).strip())
+            current = RawSection(name=header.group(1).strip().rstrip(":").strip())
             sections.append(current)
             line = header.group(2)
             after_words = False
@@ -221,14 +269,33 @@ class UltimateGuitarSource(ChordSheetSource):
         self._last_request_time = asyncio.get_event_loop().time()
 
     async def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+        """Chord sheets and tablature pages for the query.
+
+        UG lists them under separate types (300 = Chords, 200 = Tab), so both
+        are asked for, at the same time. If only one answers, its results are
+        returned; if neither does, the first error is raised.
+        """
         if not query or not query.strip():
             raise ValueError("Search query cannot be empty")
 
         await self._rate_limit()
+        value = song_query(query.strip())
+        pages = await asyncio.gather(
+            *(self._search_page(value, kind, limit) for kind in ("300", "200")),
+            return_exceptions=True,
+        )
+        errors = [p for p in pages if isinstance(p, BaseException)]
+        if len(errors) == len(pages):
+            raise errors[0]
+        return [r for p in pages if not isinstance(p, BaseException) for r in p]
+
+    async def _search_page(self, value: str, kind: str, limit: int) -> list[SearchResult]:
         response = await self.client.get(
             f"{self.base_url}/search.php",
-            params={"search_type": "title", "value": query.strip(), "type": "300"},
+            params={"search_type": "title", "value": value, "type": kind},
         )
+        if response.status_code == 404:
+            return []  # UG answers 404 when nothing of this type matches
         response.raise_for_status()
         return parse_search_page(response.text, limit)
 
