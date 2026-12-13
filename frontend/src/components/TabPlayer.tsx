@@ -12,13 +12,14 @@
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { SongTitleContext } from '../lib/songTitle';
+import { RecordingRhythmContext } from '../lib/recordingRhythm';
 import type { AlphaTabApi } from '@coderline/alphatab';
 import type { TabStaff } from '../types';
 import { columnCount, tabToAlphaTex, tapRhythm } from '../lib/tabToAlphaTex';
 import { useSettings } from '../lib/settingsContext';
 
 const BASE = import.meta.env.BASE_URL;
-const SPEEDS = [0.5, 0.75, 1];
+const SPEEDS = [0.25, 0.5, 0.6, 0.75, 0.9, 1, 1.25];
 
 /** Plays through the iPhone silent switch, as the chord player does (Safari 16.4+). */
 function playLikeMusic() {
@@ -76,6 +77,12 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState(false);
+  // Count-in and click: alphaTab's countInVolume / metronomeVolume (0 = off).
+  // https://alphatab.net/docs/reference/api/countinvolume
+  // https://alphatab.net/docs/reference/api/metronomevolume
+  const [countIn, setCountIn] = useState(true);
+  const [metronome, setMetronome] = useState(false);
+  const [scoreBpm, setScoreBpm] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   // Tap-along: one tap per column gives a pasted tab the rhythm you tap.
   const [tapping, setTapping] = useState<number[] | null>(null);
@@ -93,8 +100,11 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
     }).then(r => (r.ok ? r.json() : null)).then(j => { if (!gone && j?.rhythm) setArchive(j.rhythm); }).catch(() => {});
     return () => { gone = true; };
   }, [tabs, title]);
-  const rhythm = tapped ?? archive;
   const needed = tabs ? columnCount(tabs) : 0;
+  // A tab written from a recording keeps the timing heard in it, while the tab is the one written.
+  const heard = useContext(RecordingRhythmContext);
+  const recorded = heard && heard.starts.length === needed ? heard : null;
+  const rhythm = tapped ?? archive;
   const tap = () => {
     if (!tapping) return;
     const next = [...tapping, performance.now()];
@@ -108,6 +118,11 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
+  // The player is rebuilt when the tab changes: keep the chosen settings.
+  const countInRef = useRef(countIn); countInRef.current = countIn;
+  const metronomeRef = useRef(metronome); metronomeRef.current = metronome;
+  const speedRef = useRef(speed); speedRef.current = speed;
+  const loopRef = useRef(loop); loopRef.current = loop;
   const [tracks, setTracks] = useState<string[]>([]);
   const [track, setTrack] = useState(0);
 
@@ -129,6 +144,10 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
         },
       });
       a.playerReady.on(() => setReady(true));
+      a.countInVolume = countInRef.current ? 1 : 0;
+      a.metronomeVolume = metronomeRef.current ? 1 : 0;
+      a.playbackSpeed = speedRef.current;
+      a.isLooping = loopRef.current;
       a.playerStateChanged.on(e => setPlaying(e.state === at.synth.PlayerState.Playing));
       let revealed = false;
       a.renderFinished.on(() => {
@@ -138,9 +157,14 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       });
       a.playedBeatChanged.on(() => requestAnimationFrame(() => followCursor(host.current)));
       a.error.on(() => setFailed(true));
-      a.scoreLoaded.on(score => { setTracks(score.tracks.map((tr, i) => tr.name || `${i + 1}`)); setTrack(0); });
+      a.scoreLoaded.on(score => {
+        setTracks(score.tracks.map((tr, i) => tr.name || `${i + 1}`)); setTrack(0);
+        setScoreBpm(score.tempo || null);
+      });
       if (file) a.load(file);
-      else a.tex(rhythm ? tabToAlphaTex(tabs ?? [], rhythm.bpm, rhythm.lengths) : tabToAlphaTex(tabs ?? [], bpm));
+      else if (rhythm) a.tex(tabToAlphaTex(tabs ?? [], rhythm.bpm, rhythm.lengths));
+      else if (recorded) a.tex(tabToAlphaTex(tabs ?? [], recorded.bpm, { starts: recorded.starts }));
+      else a.tex(tabToAlphaTex(tabs ?? [], bpm));
       api.current = a;
     }).catch(() => setFailed(true));
     return () => {
@@ -148,7 +172,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       api.current?.destroy();
       api.current = null;
     };
-  }, [tabs, file, bpm, rhythm]);
+  }, [tabs, file, bpm, rhythm, recorded]);
 
   const button = 'px-2 py-1 text-xs rounded-[var(--radius-md)] border';
   return (
@@ -165,6 +189,21 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
             value={speed}
             onChange={e => { const v = Number(e.target.value); setSpeed(v); if (api.current) api.current.playbackSpeed = v; }}
           >{SPEEDS.map(s => <option key={s} value={s}>{Math.round(s * 100)}%</option>)}</select>
+          {scoreBpm ? <span className="tabular" data-testid="tab-bpm" style={{ color: 'var(--color-neutral)' }}>= {Math.round(scoreBpm * speed)} BPM</span> : null}
+        </label>
+        <label className="text-xs flex items-center gap-1">
+          <input
+            type="checkbox" checked={countIn} data-testid="tab-count-in"
+            onChange={e => { setCountIn(e.target.checked); if (api.current) api.current.countInVolume = e.target.checked ? 1 : 0; }}
+          />
+          {t.tabCountIn}
+        </label>
+        <label className="text-xs flex items-center gap-1">
+          <input
+            type="checkbox" checked={metronome} data-testid="tab-metronome"
+            onChange={e => { setMetronome(e.target.checked); if (api.current) api.current.metronomeVolume = e.target.checked ? 1 : 0; }}
+          />
+          {t.tabMetronome}
         </label>
         <label className="text-xs flex items-center gap-1">
           <input
@@ -208,7 +247,7 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
         </div>
       ) : (
         <p dir="auto" className="text-xs mb-2" style={{ color: 'var(--color-neutral)' }}>
-          {file ? t.gpRealRhythm : tapped ? t.tapYours : archive ? t.archiveRhythm.replace('{pct}', String(Math.round(archive.aligned * 100))) : t.tabPracticeTiming}
+          {file ? t.gpRealRhythm : tapped ? t.tapYours : archive ? t.archiveRhythm.replace('{pct}', String(Math.round(archive.aligned * 100))) : recorded ? t.recordingRhythm.replace('{bpm}', String(Math.round(recorded.bpm))) : t.tabPracticeTiming}
         </p>
       )}
       <div ref={host} className="tab-player-score" style={{ background: '#fff', color: '#000', borderRadius: 'var(--radius-md)' }} />
