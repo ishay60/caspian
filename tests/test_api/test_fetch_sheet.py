@@ -148,3 +148,23 @@ def test_a_tab_page_opens_with_its_staves_and_a_flagged_key_guess(tmp_path):
 def test_a_key_named_by_the_page_is_not_flagged_as_a_guess(tmp_path):
     r = _open_tab(tmp_path, _tab_sheet(key="Em"))
     assert r.json()["analysis"]["key_estimated"] is False
+
+
+T4U_URL = "https://www.tab4u.com/tabs/songs/1_a_-_b.html"
+
+
+def test_a_song_with_only_words_says_so_instead_of_opening_an_empty_page(tmp_path):
+    """Live (2026-12-13): "בהעדר זמיר" on Tab4u has no chords, and the song page
+    opened with a title and key but nothing under them."""
+    words_only = RawChordSheet(
+        title="שיר", artist="להקה", source_url=T4U_URL,
+        sections=[RawSection(name="", lines=["שורה של מילים", "עוד שורה"])],
+    )
+    for raw in (words_only, words_only.model_copy(update={"sections": []})):
+        with patch.object(api, "cache", DiskCache(tmp_path / str(len(raw.sections)))), \
+             patch.object(api.Tab4uSource, "fetch", AsyncMock(return_value=raw)):
+            r = TestClient(api.app, raise_server_exceptions=False).get(
+                "/api/fetch-sheet", params={"url": T4U_URL}, headers={"Fly-Client-IP": "fetch-test"})
+        assert r.status_code == 422
+        assert "no chords" in r.json()["detail"]
+        assert "Tab4u" in r.json()["detail"]

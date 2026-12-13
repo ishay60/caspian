@@ -275,8 +275,8 @@ export interface SearchResult {
   version?: number;
   /** The song's other versions on the same site, best first. */
   versions?: SearchResult[];
-  /** A chord sheet, or a tablature page (UG "Tab"). */
-  kind?: 'chords' | 'tab';
+  /** 'lyrics': the page has the words only (Tab4u "ללא אקורדים"), nothing to analyze. */
+  kind?: 'chords' | 'tab' | 'lyrics';
   /** For a tab: the part of the song it covers ("solo", "intro"); "" for the whole song. */
   part?: string;
   /** The song's tablature pages on the same site, best first. */

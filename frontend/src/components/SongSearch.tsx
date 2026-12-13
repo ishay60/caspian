@@ -273,6 +273,11 @@ function SearchResultItem({ result, onSelect, loading }: SearchResultItemProps) 
           ? <span className="version-name"> · Tab, {tabName(result).toLowerCase()}</span>
           : result.version ? <span className="version-name"> · {versionName(result)}</span> : null}
         {result.picked && <span className="picked-badge">Your version</span>}
+        {result.kind === 'lyrics' && (
+          <span className="no-chords-badge" data-testid="no-chords" title="The site has only the words of this song">
+            No chords · ללא אקורדים
+          </span>
+        )}
       </p>
 
       <Rating result={result} />

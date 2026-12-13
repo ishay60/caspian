@@ -1069,6 +1069,15 @@ async def fetch_sheet(
             logger.error(f"Analysis failed for URL {url}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to analyze: {str(e)}")
 
+        if not any(sec.chords for sec in analysis.sections) and not analysis_response.tabs:
+            # e.g. a Tab4u page marked "ללא אקורדים": the words only. Analyzing it
+            # would open an empty song page, so say what is missing instead.
+            raise HTTPException(
+                status_code=422,
+                detail=f"{site} has no chords for this song, only the words. "
+                "Try another version from the list, or paste the chords.",
+            )
+
         return FetchSheetResponse(
             source_url=url,
             fetched_at=datetime.now().isoformat(),
