@@ -37,6 +37,8 @@ def _fresh_search_cache(tmp_path, monkeypatch):
     from caspian.sources.cache import SearchCache
 
     monkeypatch.setattr(api, "search_cache", SearchCache(tmp_path / "search_results"))
+    # Nor a site left resting by another test's failed search.
+    monkeypatch.setattr(api, "_site_resting_until", {})
 
 
 @pytest.fixture(autouse=True)

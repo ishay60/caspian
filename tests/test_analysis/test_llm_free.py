@@ -197,9 +197,18 @@ class TestFreeProviders:
         song = {"title": "T", "sections": [{"name": "v", "chords": []}]}
         first = await generate_llm_analysis(song, use_free=True)
         second = await generate_llm_analysis(song, use_free=True)
-        assert first == second and call.call_count == 1
+        assert call.call_count == 1
+        assert first["cached"] is False and second["cached"] is True
+        assert first["overall_summary"] == second["overall_summary"]
+        assert second["model"] == "openai/gpt-oss-120b"
         await generate_llm_analysis({**song, "title": "Other"}, use_free=True)
         assert call.call_count == 2
+
+    def test_answer_language_follows_title_and_artist(self):
+        assert "in English" in build_user_prompt({"title": "Let It Be", "artist": "The Beatles", "sections": []})
+        assert "in Hebrew" in build_user_prompt({"title": "יושב על הגדר", "sections": []})
+        untitled = build_user_prompt({"sections": []})
+        assert "in English" not in untitled and "in Hebrew" not in untitled
 
     @pytest.mark.anyio
     async def test_unparsed_answer_is_not_cached(self, monkeypatch):
@@ -265,6 +274,15 @@ class TestEndpoint:
         r = client.post("/api/llm-analyze", json=body)
         assert r.status_code == 429
         assert "free narratives" in r.json()["detail"]
+
+    def test_cached_writeup_does_not_use_up_the_quota(self, client, monkeypatch):
+        body = self.body()
+        cached = {"sections": [], "overall_summary": "ok", "model": "openai/gpt-oss-120b", "cached": True}
+        monkeypatch.setattr(api, "generate_llm_analysis", AsyncMock(return_value=cached))
+        for _ in range(4):
+            r = client.post("/api/llm-analyze", json=body)
+            assert r.status_code == 200
+        assert r.json()["cached"] is True and r.json()["model"] == "openai/gpt-oss-120b"
 
     def test_busy_reports_the_limit(self, client, monkeypatch):
         busy = llm_analysis.LLMBusyError("x", limit="TPD", retry_in=432.5)

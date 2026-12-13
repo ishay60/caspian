@@ -165,6 +165,7 @@ def test_a_failed_search_is_not_kept(monkeypatch):
     monkeypatch.setattr(api, "Tab4uSource", Failing)
     client = TestClient(api.app)
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
+    api._site_resting_until.clear()  # the site's rest after failing is over
     client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
     assert asked == ["שיר חדש", "שיר חדש"]
 

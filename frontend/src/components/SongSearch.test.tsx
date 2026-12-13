@@ -302,3 +302,17 @@ test('a sheet with a tab is not marked as having none', async () => {
   await act(async () => { fireEvent.click(screen.getAllByText('Slow Tide')[0]); });
   expect(onSongSelected.mock.calls[0][0].no_tab_found).toBeUndefined();
 });
+
+// Live (13 Dec 2026, ~23:35-23:50 UTC): Ultimate Guitar blocked the server and
+// its searches came back empty, so the app said "No results found".
+test('a site the server could not reach is named, not shown as "no results"', async () => {
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(source === 'ug'
+      ? ({ query: '', total: 0, results: [], unavailable: ['ug'] }) as never
+      : answer([])));
+  render(<SongSearch />);
+  typeQuery('ho hey lumineers');
+  await debounce();
+  expect(screen.getByText(/ultimate guitar didn't answer/i)).toBeTruthy();
+  expect(screen.queryByText(/no results found/i)).toBeNull();
+});
