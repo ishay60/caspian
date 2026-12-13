@@ -134,10 +134,13 @@ def sounds_like(query: str, title: str, artist: str = "") -> int:
 # A Hebrew name written in English letters often can't be spelled back by rule:
 # "ahava rishona" is אהבה ראשונה, not אהבה רישונה, and Tab4u only finds the
 # exact spelling. A language model knows the song names, so it is asked first.
-# gpt-oss-20b, not the write-up's 120b: Groq counts each model's free quota
-# separately (console.groq.com/docs/rate-limits, 13 Dec 2026: 30 requests a
-# minute, 1K a day, 8K tokens a minute per model).
-SPELL_MODEL = "openai/gpt-oss-20b"
+# Both free Groq models are asked: on live (13 Dec 2026) gpt-oss-20b spelled
+# ahava rishona, oseh shalom and tipat mazal right but got rak bishvilo
+# (רק בשוילו) and hakol over habibi (הכל אוויר חבבי) wrong. Groq counts each
+# model's free quota separately (console.groq.com/docs/rate-limits, 13 Dec
+# 2026: 30 requests a minute, 1K a day, 8K tokens a minute per model); a
+# spelling costs a few hundred tokens of the write-up model's.
+SPELL_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 _SPELL_PROMPT = (
     "The user typed the name of a song or singer, in Hebrew written with English "
     "letters. Write it in Hebrew letters, spelled the way the song's title is "
@@ -146,9 +149,17 @@ _SPELL_PROMPT = (
 _spelled: dict[str, str | None] = {}
 
 
-async def model_spelling(text: str) -> str | None:
+async def model_spellings(text: str) -> list[str]:
+    """The Hebrew spellings the free models give (none without a key)."""
+    import asyncio
+
+    answers = await asyncio.gather(*(model_spelling(text, m) for m in SPELL_MODELS))
+    return [a for a in dict.fromkeys(answers) if a]
+
+
+async def model_spelling(text: str, model: str = SPELL_MODELS[0]) -> str | None:
     """The Hebrew spelling a language model gives, or None (no key, error, not Hebrew)."""
-    key = " ".join(text.split()).casefold()
+    key = model + "\n" + " ".join(text.split()).casefold()
     if key in _spelled:
         return _spelled[key]
     from ..analysis.llm_analysis import get_free_llm_providers
@@ -161,7 +172,7 @@ async def model_spelling(text: str) -> str | None:
 
         client = AsyncOpenAI(api_key=groq["api_key"], base_url=groq["base_url"], timeout=8, max_retries=0)
         response = await client.chat.completions.create(
-            model=SPELL_MODEL,
+            model=model,
             max_tokens=1000,  # reasoning tokens count too
             reasoning_effort="low",
             messages=[{"role": "system", "content": _SPELL_PROMPT}, {"role": "user", "content": text}],
@@ -169,9 +180,9 @@ async def model_spelling(text: str) -> str | None:
         answer = (response.choices[0].message.content or "").strip()
         if not answer:
             logger.warning("Hebrew spelling from %s came back empty (finish: %s)",
-                           SPELL_MODEL, response.choices[0].finish_reason)
+                           model, response.choices[0].finish_reason)
     except Exception as exc:
-        logger.warning("Hebrew spelling from %s failed: %s", SPELL_MODEL, exc)
+        logger.warning("Hebrew spelling from %s failed: %s", model, exc)
         return None  # not kept: the next search tries again
     # Keep only a short Hebrew answer: the model may say NONE or explain itself.
     spelled = answer if HEBREW.search(answer) and len(answer) <= 3 * len(text) + 10 else None
