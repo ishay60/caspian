@@ -118,7 +118,7 @@ def parse_tab_page(html: str, url: str) -> RawChordSheet:
         key=_shape_key(tonality, capo),
         capo=capo,
         tuning=_tuning(meta),
-        sections=parse_ug_content(_mark_plain_chords(content)),
+        sections=read_ug_content(content),
         source_url=url,
         raw_text=content,
     )
@@ -191,6 +191,12 @@ def _strip_markup(line: str) -> str:
 
 
 _PLAIN_CHORD_TOKEN = re.compile(r"\S+")
+
+
+def read_ug_content(content: str) -> list[RawSection]:
+    """The page's sections, chords UG left untagged included. Used for a fresh
+    page and for a cached page read again, so both read the same."""
+    return parse_ug_content(_mark_plain_chords(content))
 
 
 def _mark_plain_chords(content: str) -> str:
