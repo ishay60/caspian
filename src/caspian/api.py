@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import json as _json
 import os
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, Query, Request
+from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
@@ -1011,38 +1012,57 @@ async def search_songs(
     q: str = Query(..., description="Search query", min_length=1),
     source: str = Query("all", description="Source: all, ug, or tab4u", pattern="^(all|ug|tab4u)$"),
     limit: int = Query(10, description="Max results", ge=1, le=50),
+    response: Response = None,
 ) -> SearchSongsResponse:
     """Search for chord sheets across sources."""
     results: list[SearchResult] = []
+    # Seconds spent waiting on each site (and the spelling model), sent back as
+    # a Server-Timing header so slow searches can be measured on the live site.
+    waited: dict[str, float] = {}
+
+    def note(name: str, started: float) -> None:
+        waited[name] = max(waited.get(name, 0.0), time.monotonic() - started)
 
     async def from_site(site: str, make, text: str, n: int) -> list[SearchResult]:
         kept = search_cache.get(site, f"{n}:{text}")
         if kept is not None:
             return [SearchResult(**r) for r in kept]
         src = make()
+        started = time.monotonic()
         try:
             found = await src.search(text, limit=n)
         except Exception as e:
             logger.warning(f"{site} search failed: {e}")
             return []
         finally:
+            note(site, started)
             await src.client.aclose()
         search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
         return found
 
     async def ask(text: str, tab4u: bool = True) -> list[SearchResult]:
-        found: list[SearchResult] = []
+        # Both sites at once: one after the other, a search waited for UG and
+        # then for Tab4u (seconds from Fly), every time.
+        jobs = []
         if source in ["all", "ug"]:
             # Ask for every version: the ranking below picks the best and keeps the rest.
-            found.extend(await from_site("ug", UltimateGuitarSource, text, 50))
+            jobs.append(from_site("ug", UltimateGuitarSource, text, 50))
         if source in ["all", "tab4u"] and tab4u:
-            found.extend(await from_site("tab4u", Tab4uSource, text, limit))
-        return found
+            jobs.append(from_site("tab4u", Tab4uSource, text, limit))
+        return [r for found in await asyncio.gather(*jobs) for r in found]
 
     async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:
         wanted = song_query(text)
-        spellings = [s for s in dict.fromkeys([*await model_spellings(wanted), to_hebrew(wanted)]) if s]
-        answers = await asyncio.gather(*(ask(s) for s in spellings))
+        # The letter-by-letter spelling needs no model: search it while the model thinks.
+        plain = to_hebrew(wanted)
+        plain_search = asyncio.ensure_future(ask(plain)) if plain else None
+        started = time.monotonic()
+        guessed = await model_spellings(wanted)
+        note("spelling", started)
+        spellings = [s for s in dict.fromkeys([*guessed, plain]) if s]
+        answers = await asyncio.gather(*(ask(s) for s in spellings if s != plain))
+        if plain_search is not None:
+            answers.append(await plain_search)
         return spellings, [r for a in answers for r in a]
 
     try:
@@ -1082,6 +1102,9 @@ async def search_songs(
                 results = results + [r for a in more for r in a if not (r.url in seen or seen.add(r.url))]
 
         results = rank_results(q, results, limit, tuple(searched_as))
+        if response is not None and waited:
+            response.headers["Server-Timing"] = ", ".join(
+                f"{name};dur={secs * 1000:.0f}" for name, secs in waited.items())
 
         return SearchSongsResponse(
             query=q,
