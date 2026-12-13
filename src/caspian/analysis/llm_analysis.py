@@ -36,7 +36,8 @@ D dominant (pulls home: V, vii°, secondary dominants).
 - A section's "key" means it modulated; its numerals are in that key. "pivot" is a chord \
 belonging to both keys at the seam (e.g. Gm: vi in Bb, ii in F). Name how the keys relate.
 - "line_cliches": one voice moves by half steps while a note is held over changing chords \
-(e.g. F–Am–Cm/Eb–D7: F, E, Eb, D over a held C). It adds motion and tension to static harmony.
+(e.g. F–Am–Cm/Eb–D7: F, E, Eb, D over a held C). It adds motion and tension to static harmony. \
+The held note is inside the chords, not necessarily in the bass; don't call it a bass note.
 - "chromatic mediant": chords whose roots are a third apart, same quality, sharing only one \
 note (F and Ab, F and Db). It sounds bigger and more dramatic than a diatonic move.
 - Borrowed chords are modal interchange: taken from the parallel minor or another mode, \
@@ -75,7 +76,8 @@ a borrowed chord is "אקורד שאול מהסולם המינורי" (or from t
 a chromatic mediant is "אקורד ששורשו במרחק טרצה ויש לו צליל משותף אחד בלבד עם X"; \
 a line cliché is "קו כרומטי בתוך האקורדים מעל צליל קבוע". Count intervals carefully: \
 E to G is a minor third (טרצה קטנה), G to B a major third (טרצה גדולה). Keep chord \
-symbols and roman numerals in Latin letters, and write no English words in brackets.
+symbols and roman numerals in Latin letters, and write no other English or Latin words: \
+not "line cliché", "chromatic", "mediant", "pivot", "inversion" or any other.
 
 Respond with valid JSON only (no markdown fences, no extra text) in this exact format:
 {
