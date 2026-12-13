@@ -246,6 +246,8 @@ export interface AnalysisResult {
   segmentation_suggested?: boolean;
   pairs?: ChordLyricPair[];
   tabs?: TabStaff[];
+  /** A fetched sheet as paste-box text (chords over lyrics), for correcting it. */
+  sheet_text?: string;
   /** No chord symbols in the paste: the chords come from the tab's stacked notes. */
   chords_from_tab?: boolean;
   /** A tab page with no chords and no stated key: the key is a guess from its notes. */

@@ -27,3 +27,12 @@ test('analyzeChords shows the server message, not JSON', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: "We couldn't find any chords in this text." }), { status: 400 })));
   await expect(analyzeChords('hello')).rejects.toThrow(/^We couldn't find any chords in this text\.$/);
 });
+
+// Roadmap card 'Let users correct a fetched sheet and save it' (2026-12-13).
+test('fetchSheet keeps the sheet text for "Correct this sheet"', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+    source_url: 'https://www.tab4u.com/x', fetched_at: '2026-12-13',
+    analysis: { title: 'T', artist: 'A', sections: [] }, input_text: 'title: T\nartist: A\n\n[ ]\nAm\n',
+  }))));
+  expect((await fetchSheet('https://www.tab4u.com/x')).sheet_text).toBe('title: T\nartist: A\n\n[ ]\nAm\n');
+});

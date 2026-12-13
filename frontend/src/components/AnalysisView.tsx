@@ -10,7 +10,7 @@ import { LlmNarrative } from './LlmNarrative';
 import { TransposeBar } from './TransposeBar';
 import { Fretboard } from './Fretboard';
 import { transposeChordSymbol, transposePitch, pitchToName, keyRootName, keyUsesFlats } from '../lib/transpose';
-import { Pencil, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
+import { Pencil, FilePen, Sparkles, ChevronDown, Check, Eye } from 'lucide-react';
 import { ChordDetailPanel } from './ChordDetailPanel';
 import { BottomSheet } from './BottomSheet';
 import { TabNotes } from './TabNotes';
@@ -30,6 +30,8 @@ interface Props {
   result: AnalysisResult;
   inputOpen?: boolean;
   onToggleInput?: () => void;
+  /** A fetched sheet: open its text in the paste box to correct it. */
+  onEditSheet?: () => void;
   /** The input workspace, shown under the cover when editing */
   inputSlot?: React.ReactNode;
 }
@@ -138,7 +140,7 @@ function transposeKey(key: Key | null | undefined, semitones: number): Key | nul
   };
 }
 
-export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSlot }: Props) {
+export function AnalysisView({ result, inputOpen = false, onToggleInput, onEditSheet, inputSlot }: Props) {
   const { t, anthropicApiKey, openaiApiKey } = useSettings();
   const [transposeSemitones, setTransposeSemitones] = useState(0);
   const [sections, setSections] = useState<Section[]>(result.sections || []);
@@ -435,6 +437,17 @@ export function AnalysisView({ result, inputOpen = false, onToggleInput, inputSl
               <Sparkles size={15} aria-hidden /> {llmLoading ? t.generating : t.aiNarrative}
             </button>
             </span>
+            {onEditSheet && (
+              <button
+                type="button"
+                className="ui-btn ui-btn-quiet"
+                onClick={onEditSheet}
+                data-testid="edit-sheet"
+                title={t.editSheet}
+              >
+                <FilePen size={15} aria-hidden /> {t.editSheet}
+              </button>
+            )}
             {onToggleInput && (
               <button
                 type="button"
