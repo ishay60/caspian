@@ -1,3 +1,5 @@
+import { useTranslations } from '../lib/settingsContext';
+
 interface FormatBadgeProps {
   format: string;
   confidence: 'high' | 'medium' | 'low';
@@ -5,24 +7,25 @@ interface FormatBadgeProps {
   onClick?: () => void;
 }
 
-const formatLabels: Record<string, string> = {
-  format_a: 'Format A',
-  website_paste: 'Website paste',
-  ug_html: 'Ultimate Guitar HTML',
-  tab4u_html: 'Tab4u HTML',
-  chordpro: 'ChordPro',
-  bar_notation: 'Bar notation',
-  unknown: 'Unknown format',
-};
+/** The format's name in the user's language ("Format A" meant nothing to anyone). */
+export function formatLabel(format: string, t: ReturnType<typeof useTranslations>): string {
+  const labels: Record<string, string> = {
+    auto: t.fmtAuto,
+    format_a: t.fmtFormatA,
+    website_paste: t.fmtWebsitePaste,
+    ug_html: 'Ultimate Guitar HTML',
+    tab4u_html: 'Tab4u HTML',
+    chordpro: 'ChordPro',
+    bar_notation: t.fmtBarNotation,
+  };
+  return labels[format] ?? t.fmtUnknown;
+}
 
-const confidenceText: Record<FormatBadgeProps['confidence'], string> = {
-  high: 'sure',
-  medium: 'likely',
-  low: 'unsure',
-};
 
 export function FormatBadge({ format, confidence, isManual, onClick }: FormatBadgeProps) {
-  const label = formatLabels[format] || formatLabels.unknown;
+  const t = useTranslations();
+  const label = formatLabel(format, t);
+  const confidenceText = { high: t.fmtSure, medium: t.fmtLikely, low: t.fmtUnsure };
 
   return (
     <button
@@ -30,9 +33,8 @@ export function FormatBadge({ format, confidence, isManual, onClick }: FormatBad
       onClick={onClick}
       className="ui-btn"
       style={{ minHeight: '2rem', fontSize: '0.8125rem' }}
-      aria-label={`${isManual ? 'Manually selected' : 'Auto-detected'} format: ${label}`}
     >
-      <span style={{ color: 'var(--color-neutral)' }}>{isManual ? 'Format' : 'Detected'}</span>
+      <span style={{ color: 'var(--color-neutral)' }}>{isManual ? t.fmtManual : t.fmtDetected}</span>
       <span>{label}</span>
       {!isManual && (
         <span style={{ color: 'var(--color-neutral)' }}>({confidenceText[confidence]})</span>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/authContext';
 import { useSettings } from '../lib/settingsContext';
@@ -35,20 +35,37 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
     setError(null);
   }, [tab]);
 
-  // Close on ESC key
+  // Keyboard: Escape closes, Tab stays inside the dialog.
+  const dialogRef = useRef<HTMLDivElement>(null);
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') { onClose(); return; }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ));
+      if (items.length === 0) return;
+      const first = items[0], last = items[items.length - 1];
+      const inside = dialogRef.current.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
     },
     [onClose],
   );
 
   useEffect(() => {
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      return () => document.removeEventListener('keydown', handleKeyDown);
-    }
+    if (!isOpen) return;
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, handleKeyDown]);
+
+  // Move focus into the dialog, and back to where it was when it closes.
+  useEffect(() => {
+    if (!isOpen) return;
+    const before = document.activeElement as HTMLElement | null;
+    dialogRef.current?.querySelector<HTMLElement>('input')?.focus();
+    return () => { if (before && document.contains(before)) before.focus(); };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -91,8 +108,10 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
   return createPortal(
     /* Backdrop */
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-label={tab === 'login' ? tr.signIn : tr.authCreate}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -179,7 +198,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder={tr.authNamePh}
                 required
-                className="rounded-xl border px-3 py-2 text-sm outline-none transition-colors"
+                className="rounded-xl border px-3 py-2 text-sm transition-colors"
                 style={inputStyle}
               />
             </div>
@@ -202,7 +221,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               required
-              className="rounded-xl border px-3 py-2 text-sm outline-none transition-colors"
+              className="rounded-xl border px-3 py-2 text-sm transition-colors"
               style={inputStyle}
             />
           </div>
@@ -225,7 +244,7 @@ export function AuthModal({ isOpen, onClose, initialTab = 'login' }: AuthModalPr
               placeholder="********"
               required
               minLength={6}
-              className="rounded-xl border px-3 py-2 text-sm outline-none transition-colors"
+              className="rounded-xl border px-3 py-2 text-sm transition-colors"
               style={inputStyle}
             />
           </div>

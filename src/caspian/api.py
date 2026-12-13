@@ -41,6 +41,7 @@ from caspian.parsing.chord_parser import parse_chord
 from caspian.parsing.registry import get_global_registry
 from caspian.analysis.analyzer import analyze_song, analyze_section
 from caspian.analysis.key_split import split_at_key_changes
+from caspian.models.chord import ChordQuality
 from caspian.models.key import Key
 from caspian.models.input import ChordInput, SectionInput, SongInput
 from caspian.parsing.tab_reader import find_staves, tuning_from_names
@@ -54,7 +55,7 @@ from caspian.models.analysis import (
     SectionAnalysis,
     SongAnalysis,
 )
-from caspian.theory.pitch import note_name_in_key
+from caspian.theory.pitch import note_name_in_chord, note_name_in_key
 from caspian.sources.capo import capo_from_text
 from caspian.sources.cache import DiskCache, SearchCache
 from caspian.db import JsonFileSongRepository, SongDocument
@@ -419,6 +420,24 @@ def _section_key(k: Key) -> SectionKeyResponse:
     return SectionKeyResponse(root_name=k.root_name, root=k.root, mode=k.mode, scale_pitches=list(k.scale_pitches))
 
 
+def _line_notes(notes: list[int], symbols: list[str], spell) -> list[str]:
+    """A line cliché's notes spelled as its chords spell them (C-B-Bb over C, Cmaj7, C7).
+
+    The line's n-th note is a note of its n-th chord. Spelled from the key, a
+    chromatic note in C major came out A# where C7 has Bb (live, 13 Dec 2026).
+    """
+    out = []
+    for i, n in enumerate(notes):
+        try:
+            c = parse_chord(symbols[i])
+        except (IndexError, ValueError):
+            out.append(spell(n))
+            continue
+        bass = c.bass_name if c.bass_name != c.root_name else ""
+        out.append(note_name_in_chord(n, c.root_name, bass, c.quality == ChordQuality.AUGMENTED))
+    return out
+
+
 def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
     # A section that modulated is spelled and numbered in its own key.
     key = section.key or key
@@ -445,7 +464,7 @@ def _serialize_section(section: SectionAnalysis, key: Key) -> SectionResponse:
         ) if kc else None,
         line_cliches=[
             LineClicheResponse(
-                notes=[spell(n) for n in lc.notes],
+                notes=_line_notes(lc.notes, lc.chord_symbols, spell),
                 direction=lc.direction,
                 start_position=lc.start_position,
                 chord_symbols=lc.chord_symbols,
@@ -1007,6 +1026,11 @@ async def uberchord_proxy(chord_name: str):
 # --- Search & Fetch endpoints ---
 
 
+# Longest wait for Tab4u when the query is in English letters (seconds).
+# Hebrew queries took 0.6-0.9 s live; a stuck Tab4u search took 19.6 s.
+LATIN_TAB4U_TIMEOUT = 4.0
+
+
 @app.get("/api/search-songs", response_model=SearchSongsResponse)
 async def search_songs(
     q: str = Query(..., description="Search query", min_length=1),
@@ -1023,14 +1047,19 @@ async def search_songs(
     def note(name: str, started: float) -> None:
         waited[name] = max(waited.get(name, 0.0), time.monotonic() - started)
 
-    async def from_site(site: str, make, text: str, n: int) -> list[SearchResult]:
+    async def from_site(site: str, make, text: str, n: int,
+                        timeout: float | None = None) -> list[SearchResult]:
         kept = search_cache.get(site, f"{n}:{text}")
         if kept is not None:
             return [SearchResult(**r) for r in kept]
         src = make()
         started = time.monotonic()
         try:
-            found = await src.search(text, limit=n)
+            found = await asyncio.wait_for(src.search(text, limit=n), timeout)
+        except asyncio.TimeoutError:
+            # Not cached: the next search asks the site again.
+            logger.warning(f"{site} search gave up after {timeout}s: {text!r}")
+            return []
         except Exception as e:
             logger.warning(f"{site} search failed: {e}")
             return []
@@ -1040,6 +1069,12 @@ async def search_songs(
         search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
         return found
 
+    # A query typed in English letters is mostly answered by UG; Tab4u is asked
+    # too in case it is a Hebrew title, but it must not hold the answer back:
+    # "so what miles davis" waited 19.6 s for Tab4u while UG took 0.23 s (live,
+    # 13 Dec 2026). Hebrew queries need Tab4u, so they still wait for it.
+    tab4u_timeout = LATIN_TAB4U_TIMEOUT if is_latin_query(q) and source == "all" else None
+
     async def ask(text: str, tab4u: bool = True) -> list[SearchResult]:
         # Both sites at once: one after the other, a search waited for UG and
         # then for Tab4u (seconds from Fly), every time.
@@ -1048,7 +1083,7 @@ async def search_songs(
             # Ask for every version: the ranking below picks the best and keeps the rest.
             jobs.append(from_site("ug", UltimateGuitarSource, text, 50))
         if source in ["all", "tab4u"] and tab4u:
-            jobs.append(from_site("tab4u", Tab4uSource, text, limit))
+            jobs.append(from_site("tab4u", Tab4uSource, text, limit, tab4u_timeout))
         return [r for found in await asyncio.gather(*jobs) for r in found]
 
     async def hebrew_spellings(text: str) -> tuple[list[str], list[SearchResult]]:
@@ -1056,13 +1091,18 @@ async def search_songs(
         # The letter-by-letter spelling needs no model: search it while the model thinks.
         plain = to_hebrew(wanted)
         plain_search = asyncio.ensure_future(ask(plain)) if plain else None
-        started = time.monotonic()
-        guessed = await model_spellings(wanted)
-        note("spelling", started)
-        spellings = [s for s in dict.fromkeys([*guessed, plain]) if s]
-        answers = await asyncio.gather(*(ask(s) for s in spellings if s != plain))
-        if plain_search is not None:
-            answers.append(await plain_search)
+        try:
+            started = time.monotonic()
+            guessed = await model_spellings(wanted)
+            note("spelling", started)
+            spellings = [s for s in dict.fromkeys([*guessed, plain]) if s]
+            answers = await asyncio.gather(*(ask(s) for s in spellings if s != plain))
+            if plain_search is not None:
+                answers.append(await plain_search)
+        except asyncio.CancelledError:
+            if plain_search is not None:
+                plain_search.cancel()
+            raise
         return spellings, [r for a in answers for r in a]
 
     try:
@@ -1074,8 +1114,13 @@ async def search_songs(
             # Tab4u search takes seconds from Fly, and used only when no title
             # is what was typed: "ahava rishona" matched אהבה ממבט ראשון
             # loosely and missed אהבה ראשונה (live, 13 Dec 2026).
-            results, (spellings, hebrew) = await asyncio.gather(ask(q), hebrew_spellings(q))
-            if not any(match_score(q, r) == 2 for r in results):
+            hebrew_search = asyncio.ensure_future(hebrew_spellings(q))
+            results = await ask(q)
+            if any(match_score(q, r) == 2 for r in results):
+                # The typed title was found: don't wait for the Hebrew spellings.
+                hebrew_search.cancel()
+            else:
+                spellings, hebrew = await hebrew_search
                 searched_as = spellings
                 results.extend(hebrew)
                 # Two spellings can find the same page: keep it once.
@@ -1116,6 +1161,21 @@ async def search_songs(
     except Exception as e:
         logger.error(f"Search failed: {e}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
+def _section_ends(song: SongInput) -> list:
+    """The last chord of each section, where the music comes to rest."""
+    ends = []
+    for section in song.sections:
+        symbols = [c.symbol for c in section.chords] + [
+            bc.symbol for bar in section.bars for bc in bar.content.chords]
+        for sym in reversed(symbols):
+            try:
+                ends.append(parse_chord(sym))
+                break
+            except ValueError:
+                continue
+    return ends
 
 
 def _all_chords(song: SongInput) -> list:
@@ -1194,7 +1254,8 @@ async def fetch_sheet(
 
         try:
             song_input = convert_raw_to_song_input(raw)
-            if song_input.key and not stated_key_is_plausible(_all_chords(song_input), song_input.key):
+            if song_input.key and not stated_key_is_plausible(
+                    _all_chords(song_input), song_input.key, _section_ends(song_input)):
                 # The site's key disagrees with its own chords: find it from them.
                 song_input = song_input.model_copy(update={"key": "", "key_mode": ""})
         except Exception as e:

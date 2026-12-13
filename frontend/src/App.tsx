@@ -192,13 +192,13 @@ function AppContent() {
   const functions = colourKeyEntries(t);
   const hasResult = Boolean(result);
   const legend = functions.map(f => (
-    <div key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
+    <li key={f.id} className="grid grid-cols-[2.25rem_1fr] gap-x-3 items-baseline">
       <span aria-hidden className="block h-[0.9rem] w-9 translate-y-[2px]" style={{ backgroundColor: f.color }} />
       <div className="text-[0.9375rem] leading-snug">
-        <dt className="inline-flex items-center gap-1.5 font-semibold"><FunctionMark fn={f.id} size={10} /><a href={learnAnchor(f.id)} className="underline decoration-1 underline-offset-2" style={{ color: 'inherit' }}>{f.name}</a>.</dt>
-        <dd className="inline" style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</dd>
+        <strong className="inline-flex items-center gap-1.5 font-semibold"><FunctionMark fn={f.id} size={10} /><a href={learnAnchor(f.id)} className="underline decoration-1 underline-offset-2" style={{ color: 'inherit' }}>{f.name}</a>.</strong>
+        <span style={{ color: 'var(--color-on-cover-muted)' }}> {f.def}</span>
       </div>
-    </div>
+    </li>
   ));
   const tabs = [
     { id: 'search' as const, label: t.searchOnline },
@@ -265,10 +265,10 @@ function AppContent() {
                 <p className="mt-4 text-base sm:text-lg leading-relaxed max-w-[46ch]" style={{ color: 'var(--color-on-cover-muted)' }}>
                   {t.heroLead}
                 </p>
-                <dl className="hidden lg:block mt-8 space-y-2.5">{legend}</dl>
+                <ul className="hidden lg:block mt-8 space-y-2.5">{legend}</ul>
               </div>
               <div>{renderWorkspace()}</div>
-              <dl className="cover lg:hidden space-y-2.5">{legend}</dl>
+              <ul className="cover lg:hidden space-y-2.5">{legend}</ul>
             </div>
           </section>
         )}

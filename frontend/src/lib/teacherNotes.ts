@@ -34,10 +34,16 @@ export interface Device {
   learn: string;
   /** How many times it happens. */
   count: number;
-  /** A few of its chords as written ("A7 (V7/ii)", "C–B–Bb–A"). */
-  examples: string[];
+  /** A few of its chords as written ("A7 (V7/ii)", "G/D → Am"), with the key
+   * they are heard in when that is not the section's ("G (bVII)" in A major). */
+  examples: Example[];
   /** The first place it happens in each section, in song order. */
   places: Place[];
+}
+
+export interface Example {
+  text: string;
+  key?: Key;
 }
 
 export interface KeyMove {
@@ -45,6 +51,8 @@ export interface KeyMove {
   section: string;
   to: Key;
   relation: KeyChange['relation'];
+  /** The move goes back to the song's own key. */
+  home: boolean;
 }
 
 export interface KeyVisit {
@@ -82,35 +90,70 @@ function detail(chord: ChordAnalysis, type: string): string | undefined {
   return chord.interpretations.find(i => i.type === type)?.detail;
 }
 
+/** "A4" on a sheet means Asus4: say so. */
+export function displaySymbol(symbol: string): string {
+  return symbol.replace(/^([A-G][#b]?)4(?=$|\/)/, '$1sus4');
+}
+
+const sameKey = (a: Key, b: Key) => a.root === b.root && a.mode === b.mode;
+const MODE_NAME: Record<string, string> = { mixolydian: 'Mixolydian', dorian: 'Dorian' };
+
 /** Which device a chord shows, if any. A chord counts once, as its colour on the sheet says. */
-function chordDevice(chord: ChordAnalysis): { id: DeviceId; example: string } | null {
-  if (has(chord, 'tritone_substitution')) return { id: 'tritone_sub', example: chord.symbol };
+function chordDevice(
+  chord: ChordAnalysis, next: ChordAnalysis | undefined, home: Key | null, modalColor?: string | null,
+): { id: DeviceId; example: Example } | null {
+  const sym = displaySymbol(chord.symbol);
+  // A chord heard in a key area is named in that key ("G (bVII) in A major").
+  const local = chord.local_key && home && !sameKey(chord.local_key, home) ? chord.local_key : undefined;
+  const numeral = (local && chord.local_numeral) || chord.roman_numeral;
+  if (has(chord, 'tritone_substitution')) return { id: 'tritone_sub', example: { text: sym, key: local } };
   const fn = getChordFunction(chord);
   if (fn === 'secondary_dominant' && has(chord, 'secondary_dominant')) {
     const d = detail(chord, 'secondary_dominant');
-    return { id: 'secondary_dominant', example: d ? `${chord.symbol} (${d})` : chord.symbol };
+    return { id: 'secondary_dominant', example: { text: d ? `${sym} (${d})` : sym, key: local } };
   }
   if (fn === 'borrowed') {
-    return { id: 'borrowed', example: chord.roman_numeral ? `${chord.symbol} (${chord.roman_numeral})` : chord.symbol };
+    // In a song with a Mixolydian or Dorian feel, the mode's own chord (bVII, major IV)
+    // is that feel, already named next to the key: not a borrowed chord to point out.
+    const mode = modalColor ? MODE_NAME[modalColor] : undefined;
+    if (mode && chord.interpretations.some(i => i.type === 'borrowed' && i.detail.endsWith(` ${mode}`))) return null;
+    return { id: 'borrowed', example: { text: numeral ? `${sym} (${numeral})` : sym, key: local } };
   }
-  if (fn === 'deceptive') return { id: 'deceptive', example: chord.symbol };
-  if (fn === 'diminished') return { id: 'diminished', example: chord.symbol };
+  if (fn === 'deceptive') {
+    // The surprise is where it lands: show the arrival too.
+    return { id: 'deceptive', example: { text: next ? `${sym} → ${displaySymbol(next.symbol)}` : sym, key: local } };
+  }
+  if (fn === 'diminished') return { id: 'diminished', example: { text: sym, key: local } };
   return null;
 }
 
-function signature(section: Section): string {
-  return section.chords.map(c => c.symbol).join(' ');
+/** Share of chords two sections have in common, in order (1 = the same). */
+function likeness(a: string[], b: string[]): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+    }
+  }
+  return (2 * dp[a.length][b.length]) / (a.length + b.length);
 }
 
-export function buildTeacherNotes(sections: Section[], songKey: Key | null): TeacherNotes {
-  // Form: letters by chord sequence, so a verse and a chorus on the same chords share one.
-  const letters = new Map<string, string>();
+/** Sections this alike get the same letter: a verse with one chord changed is still A. */
+export const SAME_LETTER = 0.8;
+
+export function buildTeacherNotes(
+  sections: Section[], songKey: Key | null, modalColor?: string | null,
+): TeacherNotes {
+  // Form: letters by chords, so a verse and a chorus on (nearly) the same chords share one.
+  const groups: { chords: string[]; letter: string }[] = [];
   const form: FormPart[] = [];
   sections.forEach((section, s) => {
     if (section.chords.length === 0) return;
-    const sig = signature(section);
-    if (!letters.has(sig)) letters.set(sig, String.fromCharCode(65 + Math.min(letters.size, 25)));
-    const letter = letters.get(sig)!;
+    const chords = section.chords.map(c => c.symbol);
+    let group = groups.find(g => likeness(g.chords, chords) >= SAME_LETTER);
+    if (!group) groups.push(group = { chords, letter: String.fromCharCode(65 + Math.min(groups.length, 25)) });
+    const letter = group.letter;
     const last = form[form.length - 1];
     if (last && last.name === section.name && last.letter === letter) last.times++;
     else form.push({ name: section.name, s, times: 1, letter });
@@ -124,35 +167,40 @@ export function buildTeacherNotes(sections: Section[], songKey: Key | null): Tea
   const visits: KeyVisit[] = [];
   sections.forEach((section, s) => {
     if (section.key_change && section.key) {
-      moves.push({ s, section: section.name, to: section.key, relation: section.key_change.relation });
+      moves.push({
+        s, section: section.name, to: section.key, relation: section.key_change.relation,
+        home: !!songKey && sameKey(section.key, songKey),
+      });
     }
     for (const area of section.key_areas ?? []) {
       const home = section.key ?? songKey;
-      if (home && area.key.root === home.root && area.key.mode === home.mode) continue;
+      if (home && sameKey(area.key, home)) continue;
       visits.push({ s, c: area.start, section: section.name, key: area.key, approach: area.approach });
     }
   });
 
   // Devices.
   const found = new Map<DeviceId, Device>();
-  const add = (id: DeviceId, example: string, place: Place) => {
+  const add = (id: DeviceId, example: Example, place: Place) => {
     let d = found.get(id);
     if (!d) found.set(id, d = { id, learn: LEARN[id], count: 0, examples: [], places: [] });
     d.count++;
-    if (!d.examples.includes(example) && d.examples.length < MAX_EXAMPLES) d.examples.push(example);
+    const seen = d.examples.some(e => e.text === example.text && e.key?.root === example.key?.root);
+    if (!seen && d.examples.length < MAX_EXAMPLES) d.examples.push(example);
     if (!d.places.some(p => p.s === place.s)) d.places.push(place);
   };
   sections.forEach((section, s) => {
+    const home = section.key ?? songKey;
     section.chords.forEach((chord, c) => {
-      const dev = chordDevice(chord);
+      const dev = chordDevice(chord, section.chords[c + 1] ?? sections[s + 1]?.chords[0], home, modalColor);
       if (dev) add(dev.id, dev.example, { s, c, section: section.name, symbol: chord.symbol });
     });
     for (const lc of section.line_cliches ?? []) {
       const c = Math.max(0, Math.min(lc.start_position, section.chords.length - 1));
-      add('line_cliche', `${lc.chord_symbols.join(' ')} (${lc.notes.join('–')})`, { s, c, section: section.name, symbol: section.chords[c]?.symbol ?? '' });
+      add('line_cliche', { text: `${lc.chord_symbols.map(displaySymbol).join(' ')} (${lc.notes.join('–')})` }, { s, c, section: section.name, symbol: section.chords[c]?.symbol ?? '' });
     }
     if (section.key_cycle) {
-      add('key_cycle', section.key_cycle.keys.join(' – '), { s, c: 0, section: section.name, symbol: section.chords[0]?.symbol ?? '' });
+      add('key_cycle', { text: section.key_cycle.keys.join(' – ') }, { s, c: 0, section: section.name, symbol: section.chords[0]?.symbol ?? '' });
     }
   });
   const devices = ORDER.flatMap(id => (found.has(id) ? [found.get(id)!] : [])).slice(0, MAX_DEVICES);

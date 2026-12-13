@@ -86,10 +86,10 @@ export function ScrollToolbox({ textIndex, onTextIndex }: {
           style={{ ...small, fontSize: '0.8rem', fontWeight: 600 }}
           onClick={() => onTextIndex(textIndex - 1)}
           disabled={textIndex <= 0}
-          aria-label={t.textSmaller}
           title={t.textSmaller}
         >
-          A−
+          <span aria-hidden>A−</span>
+          <span className="sr-only">{t.textSmaller}</span>
         </button>
         <button
           type="button"
@@ -97,10 +97,10 @@ export function ScrollToolbox({ textIndex, onTextIndex }: {
           style={{ ...small, fontSize: '1.05rem', fontWeight: 600 }}
           onClick={() => onTextIndex(textIndex + 1)}
           disabled={textIndex >= TEXT_SCALES.length - 1}
-          aria-label={t.textLarger}
           title={t.textLarger}
         >
-          A+
+          <span aria-hidden>A+</span>
+          <span className="sr-only">{t.textLarger}</span>
         </button>
       </div>
     </div>
