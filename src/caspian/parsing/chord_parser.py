@@ -55,9 +55,21 @@ _SUFFIX_PRIORITY: list[tuple[str, ChordQuality]] = [
     ("m11", ChordQuality.MINOR7),
     ("m13", ChordQuality.MINOR7),
     ("m6", ChordQuality.MINOR6),
-    # Minor-major 7th read as minor (no MINOR_MAJOR7 quality yet), like add9 keeps the triad.
-    ("mmaj7", ChordQuality.MINOR),
-    ("mM7", ChordQuality.MINOR),
+    # Minor-major seventh: Cm(maj7), CmMaj7, CmM7, Cm/M7, Cminmaj7, C−Δ7
+    # (parentheses are dropped before matching, so "m(maj7)" reads as "mmaj7").
+    ("mmaj7", ChordQuality.MINOR_MAJOR7),
+    ("mmaj9", ChordQuality.MINOR_MAJOR7),
+    ("mMaj7", ChordQuality.MINOR_MAJOR7),
+    ("mMaj9", ChordQuality.MINOR_MAJOR7),
+    ("mM7", ChordQuality.MINOR_MAJOR7),
+    ("mM9", ChordQuality.MINOR_MAJOR7),
+    ("minmaj7", ChordQuality.MINOR_MAJOR7),
+    ("mΔ7", ChordQuality.MINOR_MAJOR7),
+    ("mΔ", ChordQuality.MINOR_MAJOR7),
+    ("−Δ7", ChordQuality.MINOR_MAJOR7),
+    ("-Δ7", ChordQuality.MINOR_MAJOR7),
+    ("−Δ", ChordQuality.MINOR_MAJOR7),
+    ("-Δ", ChordQuality.MINOR_MAJOR7),
     ("m", ChordQuality.MINOR),
     ("7", ChordQuality.DOMINANT7),
     ("9", ChordQuality.DOMINANT7),
@@ -84,6 +96,9 @@ def parse_chord(symbol: str) -> Chord:
 
     # Step 0: tab4u normalization
     normalized = normalize_chord_symbol(original)
+
+    # "Cm/M7" is a way to write Cm(maj7), not Cm over a bass note "M7".
+    normalized = normalized.replace("m/M7", "mM7")
 
     # Step 1: Split off /bass if present (only when right part is a note name, e.g. Am/G)
     bass_name_override: str | None = None

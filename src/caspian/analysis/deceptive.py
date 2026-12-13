@@ -14,7 +14,7 @@ from caspian.analysis.secondary_dominants import is_dorian_four
 from caspian.theory.pitch import note_name_in_key
 
 _MINOR_FAMILY = frozenset({
-    ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6,
+    ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6, ChordQuality.MINOR_MAJOR7,
 })
 
 _DOMINANT_QUALITIES = frozenset({

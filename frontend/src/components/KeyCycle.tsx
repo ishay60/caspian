@@ -71,7 +71,8 @@ export function SectionKeyAreas({ section }: { section: Section }) {
           </p>
         )}
         <p className="text-xs" style={{ color: 'var(--color-neutral)' }}>
-          {cycle ? t.keyCycleDef : t.keyAreasDef}
+          {cycle ? t.keyCycleDef
+            : areas.every(a => a.approach === 'none') ? t.keyChangesDef : t.keyAreasDef}
         </p>
       </div>
       <CircleOfFifths roots={roots} cycleRoots={cycleRoots} label={t.circleOfFifths} />

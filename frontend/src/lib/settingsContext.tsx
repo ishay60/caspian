@@ -127,3 +127,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     </SettingsContext.Provider>
   );
 }
+
+/** The UI words, in English when there is no settings provider (tests, previews). */
+export function useWords(): Translations {
+  const ctx = useContext(SettingsContext);
+  return ctx ? ctx.t : getTranslations('en');
+}

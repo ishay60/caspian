@@ -23,7 +23,7 @@ from caspian.theory.circle_of_fifths import is_major_third_cycle
 from caspian.theory.scales import is_diatonic
 
 _TONIC_MAJOR = {ChordQuality.MAJOR, ChordQuality.MAJOR7, ChordQuality.MAJOR6}
-_TONIC_MINOR = {ChordQuality.MINOR, ChordQuality.MINOR6, ChordQuality.MINOR7}
+_TONIC_MINOR = {ChordQuality.MINOR, ChordQuality.MINOR6, ChordQuality.MINOR7, ChordQuality.MINOR_MAJOR7}
 _TWO = {ChordQuality.MINOR7, ChordQuality.HALF_DIMINISHED, ChordQuality.MINOR}
 
 # A section needs at least this many tonicized keys outside its own key

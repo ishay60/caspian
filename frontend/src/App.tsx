@@ -13,7 +13,10 @@ import { colourKeyEntries } from './lib/chordColor';
 import { FunctionMark } from './components/FunctionMark';
 import { SongSearch } from './components/SongSearch';
 import { SheetUpload } from './components/SheetUpload';
+import { SongTitleContext } from './lib/songTitle';
 
+const TabPlayer = lazy(() => import('./components/TabPlayer'));
+const GP_FILES = '.gp3,.gp4,.gp5,.gpx,.gp';
 const Tuner = lazy(() => import('./components/Tuner').then(m => ({ default: m.Tuner })));
 
 function AppContent() {
@@ -27,6 +30,13 @@ function AppContent() {
   const [showSheetUpload, setShowSheetUpload] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [inputOpen, setInputOpen] = useState(false);
+  const [gpFile, setGpFile] = useState<{ name: string; data: Uint8Array } | null>(null);
+  const gpInputRef = useRef<HTMLInputElement>(null);
+
+  async function openGpFile(file: File | undefined) {
+    if (!file) return;
+    setGpFile({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) });
+  }
   const currentInputRef = useRef<string>('');
   const currentSourceRef = useRef<string>(''); // set when the song came from search
 
@@ -217,6 +227,18 @@ function AppContent() {
           </div>
         )}
 
+        {gpFile && (
+          <section className="mx-auto max-w-[76rem] px-4 sm:px-6 mt-8" aria-label={gpFile.name} data-testid="gp-file">
+            <div className="flex items-center gap-3 mb-2">
+              <h2 className="text-base font-semibold" dir="auto">{gpFile.name}</h2>
+              <button type="button" className="text-xs underline" onClick={() => setGpFile(null)}>{t.gpClose}</button>
+            </div>
+            <Suspense fallback={<p className="text-xs">{t.tabLoading}</p>}>
+              <TabPlayer file={gpFile.data} />
+            </Suspense>
+          </section>
+        )}
+
         {showSplitter && result?.pairs && (
           <div className="mx-auto max-w-[76rem] px-4 sm:px-6 mt-8">
             <SectionSplitter
@@ -230,12 +252,14 @@ function AppContent() {
         )}
 
         {result && !showSplitter && (
-          <AnalysisView
-            result={result}
-            inputOpen={inputOpen}
-            onToggleInput={() => setInputOpen(o => !o)}
-            inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
-          />
+          <SongTitleContext.Provider value={result.title ?? ''}>
+            <AnalysisView
+              result={result}
+              inputOpen={inputOpen}
+              onToggleInput={() => setInputOpen(o => !o)}
+              inputSlot={<div hidden={!inputOpen} className="max-w-[56rem]">{renderWorkspace()}</div>}
+            />
+          </SongTitleContext.Provider>
         )}
       </main>
 
@@ -278,12 +302,21 @@ function AppContent() {
               text={pasteText}
               onTextChange={setPasteText}
               extraActions={
+                <>
                 <button type="button" onClick={() => setShowSheetUpload(true)} className="ui-btn ui-btn-quiet">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" />
                   </svg>
                   {t.scanSheet}
                 </button>
+                  <button type="button" onClick={() => gpInputRef.current?.click()} className="ui-btn ui-btn-quiet" data-testid="gp-open">
+                    {t.gpOpen}
+                  </button>
+                  <input
+                    ref={gpInputRef} type="file" accept={GP_FILES} hidden data-testid="gp-input"
+                    onChange={e => { void openGpFile(e.target.files?.[0]); e.target.value = ''; }}
+                  />
+                </>
               }
             />
           )}

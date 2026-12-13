@@ -28,3 +28,12 @@ def yom_shishi_chorus_chords():
     """Ground truth chorus chords for יום שישי חזר in chronological order."""
     symbols = ["Am/E", "D#dim", "F#dim", "F", "D", "Am", "E", "Dm"]
     return [parse_chord(s) for s in symbols]
+
+
+@pytest.fixture(autouse=True)
+def _fresh_search_cache(tmp_path, monkeypatch):
+    """Each test searches the (fake) sites itself, not a cache left by another test."""
+    from caspian import api
+    from caspian.sources.cache import SearchCache
+
+    monkeypatch.setattr(api, "search_cache", SearchCache(tmp_path / "search_results"))
