@@ -54,7 +54,7 @@ from caspian.models.analysis import (
 )
 from caspian.theory.pitch import note_name_in_key
 from caspian.sources.capo import capo_from_text
-from caspian.sources.cache import DiskCache
+from caspian.sources.cache import DiskCache, SearchCache
 from caspian.db import JsonFileSongRepository, SongDocument
 from caspian.auth import JsonFileUserRepository
 from caspian.auth.middleware import get_current_user
@@ -64,6 +64,8 @@ app = FastAPI(title="Caspian", description="Hebrew harmonic analysis API")
 
 # Fetched chord sheets, on the Fly volume (/app/.data) so they survive deploys.
 cache = DiskCache(".data/chord_sheets")
+# Each site's search answers by query, for a day (Tab4u is slow from Fly).
+search_cache = SearchCache(".data/search_results")
 
 # Initialize song repository
 song_repo = JsonFileSongRepository()
@@ -973,25 +975,28 @@ async def search_songs(
     """Search for chord sheets across sources."""
     results: list[SearchResult] = []
 
+    async def from_site(site: str, make, text: str, n: int) -> list[SearchResult]:
+        kept = search_cache.get(site, f"{n}:{text}")
+        if kept is not None:
+            return [SearchResult(**r) for r in kept]
+        src = make()
+        try:
+            found = await src.search(text, limit=n)
+        except Exception as e:
+            logger.warning(f"{site} search failed: {e}")
+            return []
+        finally:
+            await src.client.aclose()
+        search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
+        return found
+
     async def ask(text: str) -> list[SearchResult]:
         found: list[SearchResult] = []
         if source in ["all", "ug"]:
-            ug_source = UltimateGuitarSource()
-            try:
-                # Ask for every version: the ranking below picks the best and keeps the rest.
-                found.extend(await ug_source.search(text, limit=50))
-            except Exception as e:
-                logger.warning(f"Ultimate Guitar search failed: {e}")
-            finally:
-                await ug_source.client.aclose()
+            # Ask for every version: the ranking below picks the best and keeps the rest.
+            found.extend(await from_site("ug", UltimateGuitarSource, text, 50))
         if source in ["all", "tab4u"]:
-            tab4u_source = Tab4uSource()
-            try:
-                found.extend(await tab4u_source.search(text, limit=limit))
-            except Exception as e:
-                logger.warning(f"Tab4u search failed: {e}")
-            finally:
-                await tab4u_source.client.aclose()
+            found.extend(await from_site("tab4u", Tab4uSource, text, limit))
         return found
 
     try:
