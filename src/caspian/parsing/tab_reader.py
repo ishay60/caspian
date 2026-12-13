@@ -36,9 +36,12 @@ STANDARD_7_STRING = (35, 40, 45, 50, 55, 59, 64)  # a low B added
 
 # "e|", "B||", "D#|", "Eb |", or a bare "|" (unlabelled staff), then the string.
 # A labelled string may also start straight with dashes ("e-----5---|", "D#--9--")
-# or after a colon ("e:----8--").
+# or after a colon ("e:----8--"). Some tabs leave out names and the opening bar
+# altogether ("-15----15---|---18--", UG's Free Bird solo tab 73841): such a line
+# counts when it has a bar line or a fret, so a "-------" rule under a heading doesn't.
 _STAFF_LINE = re.compile(
-    r"^\s*(?:(?P<label>[A-Ga-g](?:#|b)?)?\s?(?P<bars>\|{1,2}|:(?=-))|(?P<label2>[A-Ga-g](?:#|b)?)(?=--))(?P<body>.*?)\s*$"
+    r"^\s*(?:(?P<label>[A-Ga-g](?:#|b)?)?\s?(?P<bars>\|{1,2}|:(?=-))|(?P<label2>[A-Ga-g](?:#|b)?)(?=--)"
+    r"|(?P<bare>)(?=-))(?P<body>.*?)\s*$"
 )
 # What a string is drawn with. Tabs on the web add much more (repeat dots "o|",
 # "t" for tapping, "PM", "(5)", notes to the player), so a line counts as a
@@ -77,6 +80,8 @@ def _string_line(line: str, min_dashes: int = 4) -> tuple[str, str] | None:
     """(label, string) for one line of a staff, or None."""
     m = _STAFF_LINE.match(line)
     if not m:
+        return None
+    if m.group("bare") is not None and not re.search(r"[|\d]", m.group("body")):
         return None
     body = _string_body(m.group("body"), min_dashes)
     return None if body is None else (m.group("label") or m.group("label2") or "", body)

@@ -209,3 +209,16 @@ def test_asking_for_a_tab_puts_songs_with_tablature_first():
     ]
     assert [r.artist for r in rank_results("tower song", results, limit=5)] == ["Writer", "Player"]
     assert [r.artist for r in rank_results("tower song tab", results, limit=5)] == ["Player", "Writer"]
+
+
+def test_a_caption_written_after_a_bar_line_loses_the_bar():
+    # UG's Pink Floyd "Shine On You Crazy Diamond Part I - V" tab (13 Dec 2026)
+    # captions a staff "|Guitar 2", lined up under the bar lines above it.
+    content = (
+        "[tab]e|-----|\r\nB|-----|\r\nG|-----|\r\nD|--14-|\r\nA|-----|\r\nE|-----|[/tab]\r\n"
+        "          |          \r\n"
+        "[tab]          |Guitar 2          \r\n"
+        "          e|-----|\r\n          B|-----|\r\n          G|-----|\r\n"
+        "          D|--12-|\r\n          A|-----|\r\n          E|-----|[/tab]\r\n"
+    )
+    assert [s.name for s in parse_ug_content(content)] == ["Tab", "Guitar 2"]
