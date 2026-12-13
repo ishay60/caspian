@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Play, Repeat, Pencil, ChevronRight } from 'lucide-react';
 import type { Section, Key, ChordAnalysis } from '../types';
 import { useSettings } from '../lib/settingsContext';
+import { sectionHeading } from '../lib/sectionName';
 import { analyzeSectionChords } from '../api';
 import { ChordBadge } from './ChordBadge';
 import { EditableChordBadge } from './EditableChordBadge';
@@ -133,7 +134,7 @@ export function SectionView({
       <header className="flex items-center justify-between gap-3 flex-wrap mb-5">
         <div className="flex items-center gap-3 min-w-0">
           <h2 id={anchorId ? `${anchorId}-title` : undefined} className="rehearsal" dir="auto">
-            {section.name}
+            {sectionHeading(section.name, t.part) || t.part + ' 1'}
           </h2>
           <span className="text-sm tabular" style={{ color: 'var(--color-neutral)' }}>
             {barCount > 0 && <>{barCount} {t.barsCol.toLowerCase()}, </>}

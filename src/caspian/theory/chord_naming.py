@@ -27,6 +27,7 @@ _SUFFIX = {
     ChordQuality.DOMINANT7SUS4: "7sus4",
     ChordQuality.MINOR6: "m6",
     ChordQuality.MAJOR6: "6",
+    ChordQuality.MINOR_MAJOR7: "m(maj7)",
 }
 
 # When two readings fit the same notes (C6 = Am7/C), prefer the root in the
@@ -35,7 +36,7 @@ _PREFERENCE = [
     ChordQuality.MAJOR, ChordQuality.MINOR, ChordQuality.DOMINANT7, ChordQuality.MAJOR7,
     ChordQuality.MINOR7, ChordQuality.HALF_DIMINISHED, ChordQuality.DIMINISHED,
     ChordQuality.DIMINISHED7, ChordQuality.AUGMENTED, ChordQuality.MAJOR6, ChordQuality.MINOR6,
-    ChordQuality.DOMINANT7SUS4, ChordQuality.SUSPENDED4, ChordQuality.SUSPENDED2,
+    ChordQuality.MINOR_MAJOR7, ChordQuality.DOMINANT7SUS4, ChordQuality.SUSPENDED4, ChordQuality.SUSPENDED2,
 ]
 
 _SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -47,7 +48,7 @@ _FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 _MAJOR_ROOTS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 _MINOR_ROOTS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"]
 _MINOR_QUALITIES = {
-    ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6,
+    ChordQuality.MINOR, ChordQuality.MINOR7, ChordQuality.MINOR6, ChordQuality.MINOR_MAJOR7,
     ChordQuality.HALF_DIMINISHED, ChordQuality.DIMINISHED, ChordQuality.DIMINISHED7,
 }
 

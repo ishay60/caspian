@@ -99,8 +99,6 @@ def test_invalid_chord_raises():
     ("Cadd9", ChordQuality.MAJOR),
     ("A7b9", ChordQuality.DOMINANT7),
     ("Csus", ChordQuality.SUSPENDED4),
-    ("AmM7", ChordQuality.MINOR),
-    ("Am(maj7)", ChordQuality.MINOR),
 ])
 def test_extensions_keep_base_quality(symbol, quality):
     assert parse_chord(symbol).quality == quality
@@ -110,3 +108,23 @@ def test_extensions_keep_base_quality(symbol, quality):
 def test_unknown_suffix_rejected(symbol):
     with pytest.raises(ValueError):
         parse_chord(symbol)
+
+
+# Roadmap card "Minor-major chord quality" (13 Dec 2026): Cm(maj7) read as plain
+# Cm, and "CmMaj7" was dropped from the song. A minor-major seventh is a minor
+# triad with a major seventh, {0, 3, 7, 11}
+# (https://en.wikipedia.org/wiki/Minor_major_seventh_chord).
+@pytest.mark.parametrize("symbol", [
+    "Cm(maj7)", "CmMaj7", "CmM7", "Cmmaj7", "Cm/M7", "Cminmaj7", "C−Δ7", "C-Δ7", "CmΔ7", "Cm(Maj7)",
+])
+def test_minor_major_seventh_spellings(symbol):
+    c = parse_chord(symbol)
+    assert c.quality == ChordQuality.MINOR_MAJOR7
+    assert c.pitches == (0, 3, 7, 11)
+    assert c.bass_name == "C"
+
+
+def test_minor_major_seventh_keeps_extensions_and_bass():
+    assert parse_chord("Am(maj9)").pitches == (0, 4, 8, 9)  # A C E G#
+    c = parse_chord("AmM7/E")
+    assert (c.quality, c.bass_name) == (ChordQuality.MINOR_MAJOR7, "E")

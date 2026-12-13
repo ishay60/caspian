@@ -123,3 +123,20 @@ def test_search_does_not_ask_again_when_the_latin_query_matches(monkeypatch):
     asked = _fake_sources(monkeypatch, {"let it be": [r("tab4u", "Let It Be", "The Beatles")]})
     TestClient(api.app).get("/api/search-songs", params={"q": "let it be", "source": "tab4u"})
     assert asked == ["let it be"]
+
+
+def test_a_search_is_answered_from_the_cache_the_second_time(monkeypatch):
+    asked = _fake_sources(monkeypatch, {"אין לי ארץ אחרת": HEBREW_ANSWER})
+    client = TestClient(api.app)
+    first = client.get("/api/search-songs", params={"q": "אין לי ארץ אחרת", "source": "tab4u"}).json()
+    second = client.get("/api/search-songs", params={"q": "אין  לי ארץ אחרת", "source": "tab4u"}).json()
+    assert asked == ["אין לי ארץ אחרת"]
+    assert first == {**second, "query": first["query"]}
+
+
+def test_an_empty_answer_is_not_kept(monkeypatch):
+    asked = _fake_sources(monkeypatch, {})
+    client = TestClient(api.app)
+    client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
+    client.get("/api/search-songs", params={"q": "שיר חדש", "source": "tab4u"})
+    assert asked == ["שיר חדש", "שיר חדש"]

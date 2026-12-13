@@ -59,6 +59,7 @@ _SUS_AND_ADDED = frozenset({
 _SEVENTHS_AND_SIXTHS = frozenset({
     ChordQuality.MAJOR7, ChordQuality.DOMINANT7, ChordQuality.MINOR7,
     ChordQuality.HALF_DIMINISHED, ChordQuality.MAJOR6, ChordQuality.MINOR6,
+    ChordQuality.MINOR_MAJOR7,
 })
 
 
@@ -85,6 +86,11 @@ def is_diatonic(chord: Chord, key: Key) -> bool:
             return True
         # Allow minor7 to match minor degree
         if root == chord.root and quality == ChordQuality.MINOR and chord.quality == ChordQuality.MINOR7:
+            return True
+        # A minor-major seventh on a minor degree keeps the degree's triad; its
+        # major seventh is the raised leading note (harmonic minor's i) or a
+        # passing note in a line cliché (Am Am(maj7) Am7 Am6), so it reads as i.
+        if root == chord.root and quality == ChordQuality.MINOR and chord.quality == ChordQuality.MINOR_MAJOR7:
             return True
         # Allow half-diminished to match diminished degree
         if root == chord.root and quality == ChordQuality.DIMINISHED and chord.quality == ChordQuality.HALF_DIMINISHED:

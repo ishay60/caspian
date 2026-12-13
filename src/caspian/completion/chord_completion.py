@@ -28,6 +28,7 @@ _PARSER_SUFFIXES: list[str] = [
     "6",
     "+",
     "M7",
+    "m(maj7)",
 ]
 
 # Anticipation order: most anticipated first when same root (e.g. Am before A before Am7).
@@ -48,6 +49,7 @@ _ANTICIPATION_ORDER: list[str] = [
     "7sus4",
     "sus2",
     "aug",
+    "m(maj7)",
     "+",
 ]
 
