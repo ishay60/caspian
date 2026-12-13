@@ -207,6 +207,23 @@ test("a song's Guitar Pro files are linked on its card, not opened", async () =>
   expect(api.fetchSheet).not.toHaveBeenCalled();
 });
 
+// Live sweep 13 Dec 2026: tab rows read "Solo · ver 2" on the Hebrew site.
+test('tab rows name the part and version in Hebrew', async () => {
+  localStorage.setItem('caspian-lang', JSON.stringify('he'));
+  const tab = (part: string, version: number) => ({
+    ...song('Night Heron'), kind: 'tab', part, version, url: `https://ug/tab-${part || 'whole'}-${version}`,
+  });
+  const card = { ...song('Night Heron'), kind: 'chords', url: 'https://ug/chords', tabs: [tab('solo', 2), tab('', 7), tab('live', 1)] };
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(answer(source === 'ug' ? [card as never] : [])));
+  render(<SettingsProvider><SongSearch /></SettingsProvider>);
+  fireEvent.change(screen.getByPlaceholderText(/חפשו שיר/), { target: { value: 'night heron' } });
+  await debounce();
+  expect(screen.getAllByTestId('tab-version').map(b => b.querySelector('.version-name')?.textContent)).toEqual(
+    ['סולו · גרסה 2', 'כל השיר · גרסה 7', 'Live · גרסה 1']);
+  localStorage.clear();
+});
+
 // 2026-12-13 roadmap card: an unrelated song with a tab further down the
 // list hid the "no tab" note for the song searched for.
 test("an unrelated song's tab doesn't hide the no-tab note", async () => {
