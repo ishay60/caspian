@@ -21,6 +21,8 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           set -euo pipefail
+          flyctl status -a caspian || true
+          flyctl machine list -a caspian --json | jq -r '.[] | "before: \(.id) state=\(.state)"'
           ids=$(flyctl machine list -a caspian --json | jq -r '.[].id')
           echo "Machines: $ids"
           for id in $ids; do
@@ -32,3 +34,7 @@ jobs:
           done
           flyctl machine list -a caspian
           flyctl machine list -a caspian --json | jq -r '.[] | "\(.id) state=\(.state) services=\(.config.services | tojson)"'
+          sleep 20
+          echo "--- caspian.fly.dev after stopping:"
+          curl -s -o /dev/null -w "%{http_code}\n" -m 20 https://caspian.fly.dev/api/llm-status || true
+          flyctl machine list -a caspian --json | jq -r '.[] | "after request: \(.id) state=\(.state)"'
