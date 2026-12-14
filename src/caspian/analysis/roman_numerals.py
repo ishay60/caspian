@@ -60,14 +60,17 @@ def assign_roman_numeral(chord: Chord, key: Key) -> str:
     ):
         numeral = numeral.lower()
 
-    if chord.is_power:
+    no_third = {ChordQuality.SUSPENDED4: "sus4", ChordQuality.SUSPENDED2: "sus2"}
+    if chord.is_power or chord.quality in no_third:
         # No third: take the case of the key's own triad on that degree
-        # (E5 in E minor is i5, G5 is III5).
+        # (E5 in E minor is i5, G5 is III5; Esus4 in E minor is isus4, as
+        # Hooktheory writes Livin' on a Prayer's verse:
+        # https://hooktheory.com/theorytab/view/bon-jovi/living-on-a-prayer).
         # The dominant of a minor key is major (harmonic minor), so V5, not v5.
         minor_degree = accidental == "" and degree != 5 and (
             (key.scale_pitches[(degree + 1) % 7] - key.scale_pitches[degree - 1]) % 12 == 3)
         numeral = numeral.lower() if minor_degree else numeral.upper()
-        return accidental + numeral + "5"
+        return accidental + numeral + ("5" if chord.is_power else no_third[chord.quality])
 
     # Quality suffixes
     suffix = ""
