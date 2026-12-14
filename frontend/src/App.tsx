@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import type { AnalysisResult } from './types';
-import { analyzeChords, fetchSheet } from './api';
+import { analyzeChords, fetchSheet, fetchSent } from './api';
+import { SendToCaspianPage } from './components/SendToCaspianPage';
+import { readSharedLaunch, isSite, looksLikeSheet } from './lib/sendToCaspian';
 import { SettingsProvider, useSettings } from './lib/settingsContext';
 import { AuthProvider } from './lib/authContext';
 import { InputForm } from './components/InputForm';
@@ -43,6 +45,18 @@ function AppContent() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  // How to install "Send to Caspian" opens at #send-to-caspian.
+  const [openingSent, setOpeningSent] = useState(false);
+  const [showSendHelp, setShowSendHelp] = useState(() => window.location.hash === '#send-to-caspian');
+  useEffect(() => {
+    const onHash = () => setShowSendHelp(window.location.hash === '#send-to-caspian');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const closeSendHelp = () => {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    setShowSendHelp(false);
+  };
   const closeLearn = () => {
     history.replaceState(null, '', window.location.pathname + window.location.search);
     setLearnTopic(null);
@@ -92,6 +106,45 @@ function AppContent() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [showTuner]);
+
+  // A song sent from the user's browser ("Send to Caspian": /#send=<key>), or
+  // shared from a phone's share sheet (/?share_text=...). Read once, on opening.
+  useEffect(() => {
+    const sent = /^#send=([\w-]+)$/.exec(window.location.hash)?.[1];
+    const shared = readSharedLaunch(window.location.search);
+    if (!sent && !shared) return;
+    history.replaceState(null, '', window.location.pathname);
+    void (async () => {
+      setOpeningSent(true);
+      setLoading(true);
+      setError(null);
+      try {
+        if (sent) {
+          const page = await fetchSent(sent);
+          if (page.analysis) {
+            // The user's copy of the page: kept and reopened as text, never re-fetched from the site.
+            handleSongSelected(page.analysis, '');
+            currentInputRef.current = page.input_text;
+            setPasteText(page.input_text);
+          } else {
+            await handleAnalyze(page.input_text);
+          }
+        } else if (shared) {
+          if (looksLikeSheet(shared.text)) await handleAnalyze(shared.text);
+          else if (isSite(shared.url, 'tab4u.com')) handleSongSelected(await fetchSheet(shared.url), shared.url);
+          else if (isSite(shared.url, 'ultimate-guitar.com')) setError(t.sendUgLinkOnly);
+          else setError(t.sendNothing);
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Unknown error');
+      } finally {
+        setLoading(false);
+        setOpeningSent(false);
+      }
+    })();
+    // Runs once, when Caspian opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleAnalyze(text: string) {
     currentInputRef.current = text;
@@ -282,6 +335,12 @@ function AppContent() {
           </div>
         )}
 
+        {showSendHelp && (
+          <div className="fixed inset-x-0 top-14 bottom-0 z-30 overflow-y-auto" style={{ backgroundColor: 'var(--color-bg)' }}>
+            <SendToCaspianPage onClose={closeSendHelp} />
+          </div>
+        )}
+
         {showTuner && (
           <div
             role="dialog"
@@ -293,6 +352,10 @@ function AppContent() {
               <Tuner />
             </Suspense>
           </div>
+        )}
+
+        {openingSent && (
+          <p role="status" className="fixed z-50 top-16 inset-x-4 mx-auto max-w-md rounded-[var(--radius-2xl)] px-4 py-3 text-sm text-center" style={{ backgroundColor: "var(--color-surface)", boxShadow: "0 12px 30px -12px rgb(0 0 0 / .4)" }} data-testid="send-opening">{t.sendOpening}</p>
         )}
 
         {error && (
@@ -435,6 +498,10 @@ function AppContent() {
             />
           )}
           {inputMode === 'search' && <SongSearch onSongSelected={handleSongSelected} />}
+          <p className="mt-4 text-sm" dir="auto" data-testid="send-hint" style={{ color: 'var(--color-text-secondary)' }}>
+            {t.sendNavHint}{' '}
+            <a href="#send-to-caspian" className="underline">{t.sendNavLink}</a>
+          </p>
         </div>
       </div>
     );
