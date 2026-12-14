@@ -47,6 +47,12 @@ function AppContent() {
   }, []);
   // How to install "Send to Caspian" opens at #send-to-caspian.
   const [openingSent, setOpeningSent] = useState(false);
+  // An error on the start page shows under the tall cover; bring it into view
+  // (a shared Ultimate Guitar link on a phone showed nothing, 14 Dec 2026).
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error && !result) errorRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [error, result]);
   const [showSendHelp, setShowSendHelp] = useState(() => window.location.hash === '#send-to-caspian');
   useEffect(() => {
     const onHash = () => setShowSendHelp(window.location.hash === '#send-to-caspian');
@@ -362,13 +368,15 @@ function AppContent() {
           <div className="mx-auto max-w-[76rem] px-4 sm:px-6">
             <div
               role="alert"
-              className="mt-6 rounded-[var(--radius-2xl)] border px-4 py-3 text-sm"
+              ref={errorRef}
+              dir="auto"
+              className="mt-6 rounded-[var(--radius-2xl)] border px-4 py-3 text-sm scroll-mt-20"
               style={{
                 borderColor: 'color-mix(in srgb, var(--color-diminished) 45%, var(--color-border))',
                 backgroundColor: 'color-mix(in srgb, var(--color-diminished) 7%, var(--color-surface))',
               }}
             >
-              <strong className="font-semibold" style={{ color: 'var(--color-diminished)' }}>Couldn’t analyze this sheet.</strong>{' '}
+              <strong className="font-semibold" style={{ color: 'var(--color-diminished)' }}>{t.analyzeErrorTitle}</strong>{' '}
               {error}
             </div>
           </div>
