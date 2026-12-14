@@ -1137,10 +1137,13 @@ async def search_songs(
         finally:
             note(site, started)
             await src.client.aclose()
-        if getattr(src, "partial", False):
-            unavailable.add(site)
-        elif found:
+        if found:
+            # Kept even when one of UG's search kinds failed: live (14 Dec 2026
+            # ~00:25 UTC) UG answered some kinds and not others for every
+            # search, and asking again each time only adds to its load.
             search_cache.set(site, f"{n}:{text}", [r.model_dump() for r in found])
+        elif getattr(src, "partial", False):
+            unavailable.add(site)
         return found
 
     # A query typed in English letters is mostly answered by UG; Tab4u is asked
