@@ -357,3 +357,20 @@ def test_mixolydian_sections_stay_in_the_home_key():
         SectionInput(name=f"P{i}", chords=[ChordInput(symbol=c) for c in ("D C G " * 4).split()])
         for i in range(3)
     ])).sections)
+
+
+def test_last_chorus_up_a_minor_third_keeps_the_minor_mode():
+    # UG's Livin' on a Prayer: last chorus Bb Eb Fsus4 F ... Gm in an E minor
+    # song. Same notes as Bb major, but the song moves up to G minor
+    # (Hooktheory), not a tritone away to Bb major.
+    song = SongInput(title="t", artist="a", sections=[
+        SectionInput(name=n, chords=[ChordInput(symbol=c) for c in p.split()])
+        for n, p in [
+            ("Verse", "Em C D Em Em C D Em"),
+            ("Chorus", "Em C D G C D7sus4 Em C D G C D7sus4 Em"),
+            ("Verse", "Em C D Em Em C D Em"),
+            ("Chorus", "Bb Eb Fsus4 F Bb Eb F7sus4 Gm Eb F Bb Eb F7sus4 Bb Eb Fsus4 F Bb Eb F7sus4 Gm Eb F Bb Eb F7sus4"),
+        ]
+    ])
+    last = analyze_song(song).sections[-1].key
+    assert (last.root_name, last.mode) == ("G", "natural_minor")
