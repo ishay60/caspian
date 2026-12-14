@@ -100,7 +100,9 @@ test('Loop plays one section over and over, with a count-in, and marks the chord
   fireEvent.click(screen.getAllByTestId('section-loop')[1]);
   expect(engines[1].stopped).toBe(true);
   expect(screen.queryByTestId('loop-controls')).toBeNull();
-});
+  // The first test here loads PlayView cold; on a busy CI runner that alone
+  // took over 5 s (Tests on 0eeb31b, 14 Dec 2026), while the test runs in 0.6 s locally.
+}, 20_000);
 
 test('looping another section stops the first', async () => {
   const { PlayView } = await import('./PlayView');
