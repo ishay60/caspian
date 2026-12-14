@@ -86,3 +86,25 @@ def test_ug_marks_a_search_partial_when_some_kinds_fail(monkeypatch):
     src = UltimateGuitarSource()
     assert asyncio.run(src.search("asturias")) == []
     assert src.partial is True
+
+
+def test_a_partial_answer_with_results_is_shown_and_kept(monkeypatch):
+    calls = []
+
+    class PartialUG:
+        def __init__(self):
+            self.client = self
+            self.partial = True
+
+        async def aclose(self):
+            pass
+
+        async def search(self, text, limit=10):
+            calls.append(text)
+            return [_r("Lagrima", "Francisco Tárrega", "ultimate_guitar")]
+    monkeypatch.setattr(api, "UltimateGuitarSource", PartialUG)
+    client = TestClient(api.app)
+    first = client.get("/api/search-songs", params={"q": "lagrima", "source": "ug"}).json()
+    client.get("/api/search-songs", params={"q": "lagrima", "source": "ug"})
+    assert first["unavailable"] == []
+    assert calls.count("lagrima") == 1  # the second search was answered from the cache
