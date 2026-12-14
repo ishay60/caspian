@@ -96,3 +96,13 @@ def test_power_chords_have_no_third():
     # Power chords on a major key's notes keep it major.
     song = [parse_chord(c) for c in "E5 A5 B5 E5 A5 B5 C#m E5".split()]
     assert _auto_detect_key(song).mode == "major"
+
+
+def test_sus_chords_keep_sus_in_the_numeral():
+    # Hooktheory writes Livin' on a Prayer's Esus4 in E minor as isus4.
+    from caspian.analysis.roman_numerals import assign_roman_numeral
+    from caspian.models.key import Key
+    from caspian.parsing.chord_parser import parse_chord
+    assert assign_roman_numeral(parse_chord("Esus4"), Key.from_name("E", "natural_minor")) == "isus4"
+    assert assign_roman_numeral(parse_chord("Asus4"), Key.from_name("D", "major")) == "Vsus4"
+    assert assign_roman_numeral(parse_chord("Dsus2"), Key.from_name("C", "major")) == "iisus2"
