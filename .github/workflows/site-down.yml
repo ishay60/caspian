@@ -1,4 +1,4 @@
-# Takes caspian.fly.dev offline without deleting anything (Ishay, 2026-12-14).
+# (run 4) Takes caspian.fly.dev offline without deleting anything (Ishay, 2026-12-14).
 # Each machine is set to not wake on requests (autostart off), then stopped.
 # The machines, the volume (users, songs) and the secrets all stay.
 # To bring the site back: fly machine uncordon <id> -a caspian && fly machine update <id> --autostart=true -y -a caspian && fly machine start <id> -a caspian
