@@ -335,3 +335,25 @@ def test_blues_whose_lines_end_on_iv7_reads_the_i_key():
 def test_song_with_v_of_v_keeps_its_key():
     # A plain I IV V song with a V/V (D in G) stays in G.
     assert _song_key(["G C G D", "G Em C D", "A D G G", "G C D G"]) == ("G", "major")
+
+
+def test_minor_rock_chorus_moved_up_reads_minor_not_its_vii():
+    # Livin' on a Prayer's last choruses: Gm Eb F Bb ... dwell on F (VII) but
+    # Eb has no place in F major; Hooktheory has the outro in G minor.
+    verse = "Em Em Em C D Em Em Em Em C D Em"
+    up = "Gm Eb F Bb Eb F Gm Eb F F Bb Eb F"
+    song = SongInput(title="t", artist="a", key="Em", sections=[
+        SectionInput(name=f"P{i}", chords=[ChordInput(symbol=c) for c in p.split()])
+        for i, p in enumerate([verse, verse, up])
+    ])
+    last = analyze_song(song).sections[-1].key
+    assert (last.root_name, last.mode) == ("G", "natural_minor")
+
+
+def test_mixolydian_sections_stay_in_the_home_key():
+    # Sweet Home Alabama: D C G sections that open on D stay in D (Mixolydian),
+    # and Em-D sections that open on Em stay in E minor (Dorian).
+    assert all(s.key.root_name == "D" for s in analyze_song(SongInput(title="t", artist="a", key="D", sections=[
+        SectionInput(name=f"P{i}", chords=[ChordInput(symbol=c) for c in ("D C G " * 4).split()])
+        for i in range(3)
+    ])).sections)
