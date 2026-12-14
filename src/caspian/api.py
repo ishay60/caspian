@@ -1301,6 +1301,59 @@ def _all_chords(song: SongInput) -> list:
     return chords
 
 
+def _open_sheet(raw, url: str, site: str) -> FetchSheetResponse:
+    """Analyze a chord sheet read from a site page (fetched, or sent by the user's browser)."""
+    # The text a user edits says only what the page says (no guessed key).
+    input_text = raw_to_editable_text(raw)
+    key_estimated = False
+    if not raw.key and not any(s.lines for s in raw.sections):
+        # A tab page with no chords and no stated key: guess the key from its notes.
+        tuning = tuning_from_names(raw.tuning) if raw.tuning else None
+        notes = [n.midi for s in raw.sections for staff in find_staves("\n".join(s.tabs), tuning)
+                 for ev in staff.events for n in ev.notes]
+        guess = estimate_key(notes)
+        if guess:
+            raw = raw.model_copy(update={"key": guess})
+            key_estimated = True
+
+    try:
+        song_input = convert_raw_to_song_input(raw)
+        if song_input.key and not stated_key_is_plausible(
+                _all_chords(song_input), song_input.key, _section_ends(song_input),
+                _sections_chords(song_input)):
+            # The site's key disagrees with its own chords: find it from them.
+            song_input = song_input.model_copy(update={"key": "", "key_mode": ""})
+    except Exception as e:
+        logger.error(f"Conversion failed for URL {url}: {e}")
+        raise HTTPException(status_code=422, detail="We couldn't read the chords on this page. Try another version from the list.")
+
+    try:
+        analysis = analyze_song(song_input)
+        analysis_response = _serialize_analysis(analysis)
+        analysis_response.tabs = _section_tabs(raw, analysis.key)
+        analysis_response.key_estimated = key_estimated
+        analysis_response.capo = raw.capo or capo_from_text(raw.raw_text or "")
+    except Exception as e:
+        logger.error(f"Analysis failed for URL {url}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to analyze: {str(e)}")
+
+    if not any(sec.chords for sec in analysis.sections) and not analysis_response.tabs:
+        # e.g. a Tab4u page marked "ללא אקורדים": the words only. Analyzing it
+        # would open an empty song page, so say what is missing instead.
+        raise HTTPException(
+            status_code=422,
+            detail=f"{site} has no chords for this song, only the words. "
+            "Try another version from the list, or paste the chords.",
+        )
+
+    return FetchSheetResponse(
+        source_url=url,
+        fetched_at=datetime.now().isoformat(),
+        analysis=analysis_response,
+        input_text=input_text,
+    )
+
+
 @app.get("/api/fetch-sheet", response_model=FetchSheetResponse)
 async def fetch_sheet(
     url: str = Query(..., description="URL to the chord sheet"),
@@ -1349,61 +1402,123 @@ async def fetch_sheet(
             # so pages cached before a reader fix (tablature, 2026-12) get it too.
             raw.sections = read_ug_content(raw.raw_text)
 
-        # The text a user edits says only what the page says (no guessed key).
-        input_text = raw_to_editable_text(raw)
-        key_estimated = False
-        if not raw.key and not any(s.lines for s in raw.sections):
-            # A tab page with no chords and no stated key: guess the key from its notes.
-            tuning = tuning_from_names(raw.tuning) if raw.tuning else None
-            notes = [n.midi for s in raw.sections for staff in find_staves("\n".join(s.tabs), tuning)
-                     for ev in staff.events for n in ev.notes]
-            guess = estimate_key(notes)
-            if guess:
-                raw = raw.model_copy(update={"key": guess})
-                key_estimated = True
-
-        try:
-            song_input = convert_raw_to_song_input(raw)
-            if song_input.key and not stated_key_is_plausible(
-                    _all_chords(song_input), song_input.key, _section_ends(song_input),
-                    _sections_chords(song_input)):
-                # The site's key disagrees with its own chords: find it from them.
-                song_input = song_input.model_copy(update={"key": "", "key_mode": ""})
-        except Exception as e:
-            logger.error(f"Conversion failed for URL {url}: {e}")
-            raise HTTPException(status_code=422, detail="We couldn't read the chords on this page. Try another version from the list.")
-
-        try:
-            analysis = analyze_song(song_input)
-            analysis_response = _serialize_analysis(analysis)
-            analysis_response.tabs = _section_tabs(raw, analysis.key)
-            analysis_response.key_estimated = key_estimated
-            analysis_response.capo = raw.capo or capo_from_text(raw.raw_text or "")
-        except Exception as e:
-            logger.error(f"Analysis failed for URL {url}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to analyze: {str(e)}")
-
-        if not any(sec.chords for sec in analysis.sections) and not analysis_response.tabs:
-            # e.g. a Tab4u page marked "ללא אקורדים": the words only. Analyzing it
-            # would open an empty song page, so say what is missing instead.
-            raise HTTPException(
-                status_code=422,
-                detail=f"{site} has no chords for this song, only the words. "
-                "Try another version from the list, or paste the chords.",
-            )
-
-        return FetchSheetResponse(
-            source_url=url,
-            fetched_at=datetime.now().isoformat(),
-            analysis=analysis_response,
-            input_text=input_text,
-        )
+        return _open_sheet(raw, url, site)
 
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Unexpected error fetching sheet from {url}: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
+
+
+# --- Send to Caspian ---
+# The user opens a song page on a chord site in their own browser and taps the
+# "Send to Caspian" bookmark: it posts the page's song (read from the page the
+# browser already shows) here, and opens Caspian on it. Caspian never fetches
+# the page itself in this flow: Ultimate Guitar refuses our server
+# (https://www.ultimate-guitar.com/about/tos.htm, 5.4-5.5). Sent pages are kept
+# in memory for a short while only, never in the shared cache, since anyone can
+# send anything for any address.
+
+_SEND_TTL_SECONDS = 30 * 60
+_SEND_MAX_BYTES = 300_000
+_SEND_MAX_KEPT = 50
+_sent_pages: dict[str, tuple[float, dict]] = {}
+
+
+def _keep_sent(payload: dict) -> str:
+    import secrets
+    now = time.time()
+    for k in [k for k, (t, _) in _sent_pages.items() if now - t > _SEND_TTL_SECONDS]:
+        _sent_pages.pop(k, None)
+    while len(_sent_pages) >= _SEND_MAX_KEPT:
+        _sent_pages.pop(next(iter(_sent_pages)))
+    key = secrets.token_urlsafe(16)
+    _sent_pages[key] = (now, payload)
+    return key
+
+
+def _host(url: str) -> str:
+    try:
+        return (urllib.parse.urlparse(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def _is_site(url: str, domain: str) -> bool:
+    host = _host(url)
+    return host == domain or host.endswith("." + domain)
+
+
+class SentPageResponse(BaseModel):
+    source_url: str
+    site: str
+    # A song page Caspian could read: the analysis and the sheet as editable text.
+    analysis: AnalyzeResponse | None = None
+    input_text: str = ""
+
+
+@app.post("/api/send")
+async def send_page(request: Request):
+    """Take a song page sent from the user's browser and open Caspian on it."""
+    from fastapi.responses import RedirectResponse
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > _SEND_MAX_BYTES:
+            raise HTTPException(status_code=413, detail="This page is too big to send.")
+    # The bookmark sends a form: payload=<the page's song as JSON>.
+    raw = (urllib.parse.parse_qs(body.decode("utf-8", "replace")).get("payload") or [None])[0]
+    try:
+        payload = _json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Nothing was sent.")
+    key = _keep_sent(payload)
+    return RedirectResponse(f"/#send={key}", status_code=303)
+
+
+@app.get("/api/send/{key}", response_model=SentPageResponse)
+async def get_sent_page(key: str) -> SentPageResponse:
+    """The analysis of a page sent with "Send to Caspian"."""
+    kept = _sent_pages.get(key)
+    if not kept or time.time() - kept[0] > _SEND_TTL_SECONDS:
+        raise HTTPException(status_code=404, detail="This sent page has expired. Send it again from the song page.")
+    payload = kept[1]
+    url = str(payload.get("url") or "")[:2000]
+    site = str(payload.get("site") or "")
+    try:
+        if site == "ug" and _is_site(url, "ultimate-guitar.com") and isinstance(payload.get("data"), dict):
+            from caspian.sources.ultimate_guitar import parse_tab_data
+            try:
+                raw = parse_tab_data(payload["data"], url)
+            except (KeyError, TypeError, ValueError) as e:
+                logger.warning(f"Sent UG page unreadable ({url}): {e}")
+                raise HTTPException(status_code=422, detail="We couldn't read the chords on this page.")
+            sheet = _open_sheet(raw, url, "Ultimate Guitar")
+            return SentPageResponse(source_url=url, site="Ultimate Guitar",
+                                    analysis=sheet.analysis, input_text=sheet.input_text)
+        if site == "tab4u" and _is_site(url, "tab4u.com") and isinstance(payload.get("html"), str):
+            from caspian.sources.tab4u import parse_song_page
+            try:
+                raw = parse_song_page(payload["html"], url)
+            except ValueError as e:
+                logger.warning(f"Sent Tab4u page unreadable ({url}): {e}")
+                raise HTTPException(status_code=422, detail="We couldn't read the chords on this page.")
+            sheet = _open_sheet(raw, url, "Tab4u")
+            return SentPageResponse(source_url=url, site="Tab4u",
+                                    analysis=sheet.analysis, input_text=sheet.input_text)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Sent page failed ({url}): {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+    # Any other page: its text, read in the browser like a paste.
+    text = payload.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(status_code=422, detail="No chords were found on that page. Select the chords on the page and send again.")
+    return SentPageResponse(source_url=url, site=_host(url), input_text=text[:200_000])
 
 
 # --- Auth endpoints ---
@@ -1718,15 +1833,29 @@ async def delete_song(
     return {"ok": True}
 
 
+def spa_file(dist: Path, path: str) -> Path | None:
+    """The built file a URL path names, or None. Only files inside the build: "%2e%2e%2f" in a URL
+    arrives as "../", and without this check any file on the machine was served, the Fly volume and
+    /proc included (found 2026-12-14)."""
+    root = dist.resolve()
+    file = (root / path).resolve()
+    if file.is_relative_to(root) and file.is_file() and file.name != "index.html":
+        return file
+    return None
+
+
 # Serve React static files in production
 _FRONTEND_DIST = Path(__file__).parent.parent.parent / "frontend" / "dist"
+# The web app manifest (phones read it to install Caspian and list it as a share target).
+import mimetypes
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 if _FRONTEND_DIST.exists():
     app.mount("/assets", StaticFiles(directory=_FRONTEND_DIST / "assets"), name="assets")
 
     @app.get("/{path:path}")
     def serve_spa(path: str):
-        file = _FRONTEND_DIST / path
-        if file.exists() and file.is_file() and file.name != "index.html":
+        file = spa_file(_FRONTEND_DIST, path)
+        if file is not None:
             return FileResponse(file)
         # The page itself must be checked on every visit: it names the build's
         # hashed files, so a phone that kept an old copy kept the old app after a
