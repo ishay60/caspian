@@ -88,7 +88,8 @@ export function SongSearch({ onSongSelected }: SongSearchProps) {
   const best = Math.max(0, ...results.map(r => r.match ?? 0));
   const anyTab = results.some(r => (best === 0 || (r.match ?? 0) === best)
     && (r.kind === 'tab' || (r.tabs?.length ?? 0) > 0));
-  const noTabNoteShown = finished && results.length > 0 && !anyTab;
+  // Not when UG didn't answer: "UG has no tab page" would be a guess (live 13 Dec 2026).
+  const noTabNoteShown = finished && results.length > 0 && !anyTab && bySource.ug !== 'failed';
   // No tab page, but Guitar Pro files on UG: the note says how to open one here.
   const gpOnly = noTabNoteShown && results.some(r => (best === 0 || (r.match ?? 0) === best) && (r.gp_files?.length ?? 0) > 0);
 
