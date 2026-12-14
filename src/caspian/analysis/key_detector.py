@@ -300,7 +300,33 @@ def _auto_detect_key(chords: list[Chord]) -> Key:
     best_pitch, best_mode = _mode_by_fit(chords, scores, max(scores, key=scores.__getitem__))
     if _dominant_side_instead(chords, (best_pitch, best_mode)):
         best_pitch = (best_pitch + 7) % 12
+    elif _minor_above_instead(chords, (best_pitch, best_mode)):
+        best_pitch, best_mode = (best_pitch + 2) % 12, "natural_minor"
     return Key.from_name(_preferred_name(best_pitch, chords), best_mode)
+
+
+def _minor_above_instead(chords: list[Chord], best: tuple[int, str]) -> bool:
+    """Whether a major key the chords lean on is really VII of the minor key a
+    whole step up.
+
+    Minor-key rock (i VI VII) dwells on VII: Livin' on a Prayer's last
+    choruses, Gm Eb F Bb Eb F Gm Eb F F Bb Eb F, read F major (F five times,
+    ending on F) though Eb has no place in F major; every chord fits G minor,
+    the passage opens on Gm, and Hooktheory has the outro in G minor
+    (https://hooktheory.com/theorytab/view/bon-jovi/living-on-a-prayer).
+    The minor key a step up wins when it fits every chord, the passage opens
+    on its tonic, and the major key leaves two or more chords unfitted.
+    """
+    pitch, mode = best
+    if mode != "major" or not chords:
+        return False
+    up = Key.from_name(note_name((pitch + 2) % 12), "natural_minor")
+    if not _is_tonic(chords[0], up.root % 12, "natural_minor"):
+        return False
+    if not all(_supports(c, up) for c in chords):
+        return False
+    here = Key.from_name(note_name(pitch), "major")
+    return sum(1 for c in chords if not _supports(c, here)) >= _IV_EVIDENCE
 
 
 # How often the chords that rule out the IV-centred reading must appear.
@@ -386,6 +412,26 @@ _SECTION_KEY_MARGIN = 2.0
 _SECTION_FIT_GAIN = 0.1
 
 
+def _modal_home(chords: list[Chord], home: Key) -> bool:
+    """Whether a section that opens on the home tonic stays in the home key's
+    Mixolydian (major) or Dorian (minor) colour.
+
+    Sweet Home Alabama is D C G throughout: every section opens on D and the
+    C is the Mixolydian bVII, so it is D Mixolydian, not a move to G major
+    (https://en.wikipedia.org/wiki/Mixolydian_mode). Reading each section in
+    G left a D song with every section in G.
+    """
+    if home.mode not in ("major", "natural_minor") or not chords:
+        return False
+    if not _is_tonic(chords[0], home.root % 12, home.mode):
+        return False
+    try:
+        modal = Key.from_name(home.root_name, "mixolydian" if home.mode == "major" else "dorian")
+    except ValueError:
+        return False
+    return all(_fits(c, modal) or _fits(c, home) for c in chords)
+
+
 def detect_section_key(chords: list[Chord], home: Key) -> Key:
     """The key one section is in: the song's key unless the section clearly leaves it.
 
@@ -402,8 +448,12 @@ def detect_section_key(chords: list[Chord], home: Key) -> Key:
         return home
     scores = score_keys(chords)
     best_pitch, best_mode = max(scores, key=scores.__getitem__)
+    if _minor_above_instead(chords, (best_pitch, best_mode)):
+        best_pitch, best_mode = (best_pitch + 2) % 12, "natural_minor"
     best = Key.from_name(_preferred_name(best_pitch, chords), best_mode)
     if set(best.scale_pitches) == set(home.scale_pitches):
+        return home
+    if _modal_home(chords, home):
         return home
     home_mode = home.mode if home.mode in ("major", "natural_minor") else (
         "major" if 4 in [(p - home.root) % 12 for p in home.scale_pitches] else "natural_minor"
