@@ -316,3 +316,16 @@ test('a site the server could not reach is named, not shown as "no results"', as
   expect(screen.getByText(/ultimate guitar didn't answer/i)).toBeTruthy();
   expect(screen.queryByText(/no results found/i)).toBeNull();
 });
+
+test('when Ultimate Guitar did not answer, the app does not claim it has no tab page', async () => {
+  vi.mocked(api.searchSongs).mockImplementation((_q, source) =>
+    Promise.resolve(source === 'ug'
+      ? ({ query: '', total: 0, results: [], unavailable: ['ug'] }) as never
+      : answer([song('Ho Hey', 'tab4u')])));
+  render(<SongSearch />);
+  typeQuery('ho hey lumineers');
+  await debounce();
+  expect(screen.getByText('Ho Hey')).toBeTruthy();
+  expect(screen.getByText(/ultimate guitar didn't answer/i)).toBeTruthy();
+  expect(screen.queryByTestId('no-tab-note')).toBeNull();
+});
