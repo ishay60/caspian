@@ -108,3 +108,9 @@ def test_a_huge_page_is_refused():
 def test_bad_payload_is_refused():
     r = TestClient(api.app).post("/api/send", data={"payload": "not json"}, follow_redirects=False)
     assert r.status_code == 400
+
+
+def test_send_opened_without_a_song_shows_how_to_send_one():
+    r = TestClient(api.app).get("/api/send", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/#send-to-caspian"
