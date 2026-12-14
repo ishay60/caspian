@@ -165,3 +165,10 @@ def test_tension_after_slash_is_not_shown_as_a_bass_note():
     a = analyze_song(song)
     shown = [_serialize_chord(ca, a.key).symbol for ca in a.sections[0].chords]
     assert shown == ["D6/9", "Em7/9", "A7", "D/F#"]
+def test_bare_4_after_root_is_sus4():
+    # Tab4u writes Esus4 as "E4" (its diagram 0-2-2-2-0-0 is E A B).
+    from caspian.models.chord import ChordQuality
+    for sym, pcs in (("E4", {4, 9, 11}), ("A4/C#", {9, 2, 4})):
+        c = parse_chord(sym)
+        assert c.quality == ChordQuality.SUSPENDED4
+        assert set(c.pitches) == pcs

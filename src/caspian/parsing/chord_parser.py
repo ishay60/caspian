@@ -147,6 +147,11 @@ def parse_chord(symbol: str) -> Chord:
 
     normalized = _brazilian(normalized)
 
+    # Tab4u writes Esus4 as "E4": its own chord diagram for E4 is 0-2-2-2-0-0,
+    # E B E A B E, the notes E A B (Livin' on a Prayer on tab4u.com). A bare
+    # 4 after the root would otherwise be dropped and read as plain E.
+    normalized = re.sub(r"^([A-G][#b]?)4(?=$|/)", r"\1sus4", normalized)
+
     # Step 1: Split off /bass if present (only when right part is a note name, e.g. Am/G)
     bass_name_override: str | None = None
     bass_pitch_override: int | None = None
