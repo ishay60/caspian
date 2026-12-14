@@ -176,6 +176,9 @@ def stated_key_is_plausible(
         return False
     if sections and not _sections_agree(sections, stated_at):
         return False
+    if _dominant_side_instead(chords, stated_at):
+        # A sheet that names the IV it dwells on (Time After Time "F").
+        return False
     return not _relative_rules_instead(chords, stated_at, best, section_ends or [])
 
 
@@ -295,7 +298,52 @@ def _auto_detect_key(chords: list[Chord]) -> Key:
         return Key.from_name("C", "major")
     scores = score_keys(chords)
     best_pitch, best_mode = _mode_by_fit(chords, scores, max(scores, key=scores.__getitem__))
+    if _dominant_side_instead(chords, (best_pitch, best_mode)):
+        best_pitch = (best_pitch + 7) % 12
     return Key.from_name(_preferred_name(best_pitch, chords), best_mode)
+
+
+# How often the chords that rule out the IV-centred reading must appear.
+_IV_EVIDENCE = 2
+# The key a fifth up may leave this share of the chords unfitted (one
+# borrowed iv, like Sweet Home Chicago's intro Am).
+_UP_MISFIT_SHARE = 0.05
+
+
+def _dominant_side_instead(chords: list[Chord], best: tuple[int, str]) -> bool:
+    """Whether a major key the chords lean on is really IV of the key a fifth up.
+
+    The tonic count favours the chord a sheet dwells on, and some songs dwell
+    on IV. Time After Time's verse is F C F C ... F G Em F, so F major won,
+    though Em has no place in F major or F minor; every chord fits C major,
+    where the verse is IV I and IV V iii IV, and Hooktheory has the whole song
+    in C (https://www.hooktheory.com/theorytab/view/cyndi-lauper/time-after-time).
+    A 12-bar blues whose lines end on the IV chord does the same: Sweet Home
+    Chicago's E5 A5 E5 A7 E5 B7 A7 read A, though B7 -> A7 is the blues V7-IV7
+    (https://en.wikipedia.org/wiki/Twelve-bar_blues). The key a fifth up wins
+    when it fits nearly every chord and the leaning key is left with at least two
+    such chords: minor triads foreign to both its modes, or a dominant seventh
+    on its 2nd degree falling to its tonic.
+    """
+    pitch, mode = best
+    if mode != "major":
+        return False
+    up = Key.from_name(note_name((pitch + 7) % 12), "major")
+    if sum(1 for c in chords if not _supports(c, up)) > len(chords) * _UP_MISFIT_SHARE:
+        return False
+    here = Key.from_name(note_name(pitch), "major")
+    minor_here = Key.from_name(note_name(pitch), "natural_minor")
+    foreign_minor = sum(
+        1 for c in chords
+        if c.quality in _MINOR_QUALITIES
+        and not _fits(c, here) and not _fits(c, minor_here)
+    )
+    blues_turn = sum(
+        1 for a, b in pairwise(chords)
+        if a.quality == ChordQuality.DOMINANT7 and a.root % 12 == (pitch + 2) % 12
+        and b.root % 12 == pitch
+    )
+    return foreign_minor + blues_turn >= _IV_EVIDENCE
 
 
 # Parallel keys (E major / E minor) within this score of each other...

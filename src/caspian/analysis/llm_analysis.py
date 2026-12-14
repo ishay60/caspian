@@ -455,8 +455,16 @@ def build_user_prompt(analysis_json: dict[str, Any]) -> str:
     title = analysis_json.get("title") or "Unknown"
     artist = analysis_json.get("artist") or "Unknown"
     digest = compact_analysis(analysis_json)
+    # Live 14 Dec 2026: "Let It Be" by The Beatles came back in Hebrew. The
+    # language follows the title and artist, the same test _tidy uses.
+    named = f"{analysis_json.get('title') or ''}{analysis_json.get('artist') or ''}"
+    language = ""
+    if _is_hebrew(named):
+        language = "Write the whole answer in Hebrew.\n\n"
+    elif re.search(r"[A-Za-z]", named):
+        language = "Write the whole answer in English.\n\n"
     return (
-        f"Song: {title} by {artist}\n\n"
+        f"Song: {title} by {artist}\n\n{language}"
         "Analysis (each chord is symbol=roman numeral:function, with notes in brackets; "
         "a section with repeats has the same chords as the section it names):\n"
         f"{json.dumps(digest, ensure_ascii=False, separators=(',', ':'))}"
@@ -525,11 +533,13 @@ async def _call_openai(
 
     client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=90)
     extra: dict[str, Any] = {}
-    if model.startswith("openai/gpt-oss"):
-        # Reasoning tokens are output tokens and use the same tokens-a-day
-        # budget; "low" is one of Groq's documented values for gpt-oss
-        # (https://console.groq.com/docs/reasoning).
-        extra["reasoning_effort"] = os.environ.get("GROQ_REASONING_EFFORT", "").strip() or "low"
+    effort = os.environ.get("GROQ_REASONING_EFFORT", "").strip()
+    if effort and model.startswith("openai/gpt-oss"):
+        # Fewer reasoning tokens use less of the tokens-a-day budget; low,
+        # medium and high are Groq's values for gpt-oss
+        # (https://console.groq.com/docs/reasoning). Unset: the model's default,
+        # so the wording Ishay approved isn't traded for tokens.
+        extra["reasoning_effort"] = effort
     response = await client.chat.completions.create(
         model=model,
         max_tokens=4096,
@@ -549,8 +559,11 @@ async def _call_openai(
     return response.choices[0].message.content
 
 
-async def _generate_free(user_prompt: str) -> str:
-    """Try each free provider in turn; raise if none is set up or all fail."""
+async def _generate_free(user_prompt: str, used: dict[str, Any] | None = None) -> str:
+    """Try each free provider in turn; raise if none is set up or all fail.
+
+    used, when given, gets the model that answered under "model".
+    """
     providers = get_free_llm_providers()
     if not providers:
         raise LLMNotConfiguredError("No LLM provider configured")
@@ -564,9 +577,12 @@ async def _generate_free(user_prompt: str) -> str:
             continue
         for attempt in (1, 2):
             try:
-                return await _call_openai(
+                raw = await _call_openai(
                     p["api_key"], user_prompt, model=p["model"], base_url=p["base_url"]
                 )
+                if used is not None:
+                    used["model"] = p["model"]
+                return raw
             except Exception as exc:  # rate limit, outage: fall through to the next one
                 rate_limited = getattr(exc, "status_code", None) == 429
                 wait = _retry_after(exc) if rate_limited else None
@@ -610,19 +626,23 @@ class WriteupCache:
         key = hashlib.sha256(f"{SYSTEM_PROMPT}\0{user_prompt}".encode()).hexdigest()
         return self.dir / f"{key}.json"
 
-    def get(self, user_prompt: str) -> str | None:
+    def get(self, user_prompt: str) -> dict[str, Any] | None:
+        """{"raw": text, "model": name} for a prompt answered before, or None."""
         path = self._path(user_prompt)
         try:
             if time.time() - path.stat().st_mtime > self.max_age:
                 return None
-            return json.loads(path.read_text(encoding="utf-8"))["raw"]
-        except (OSError, ValueError, KeyError):
+            entry = json.loads(path.read_text(encoding="utf-8"))
+            return entry if isinstance(entry.get("raw"), str) else None
+        except (OSError, ValueError, AttributeError):
             return None
 
-    def put(self, user_prompt: str, raw: str) -> None:
+    def put(self, user_prompt: str, raw: str, model: str | None = None) -> None:
         try:
             self.dir.mkdir(parents=True, exist_ok=True)
-            self._path(user_prompt).write_text(json.dumps({"raw": raw}), encoding="utf-8")
+            self._path(user_prompt).write_text(
+                json.dumps({"raw": raw, "model": model}), encoding="utf-8"
+            )
         except OSError:
             logger.warning("Could not save write-up to cache", exc_info=True)
 
@@ -630,15 +650,17 @@ class WriteupCache:
 writeup_cache = WriteupCache(os.environ.get("CASPIAN_WRITEUP_CACHE", ".data/writeups"))
 
 
-async def _generate_free_cached(user_prompt: str) -> str:
-    raw = writeup_cache.get(user_prompt)
-    if raw is not None:
+async def _generate_free_cached(user_prompt: str, used: dict[str, Any]) -> str:
+    hit = writeup_cache.get(user_prompt)
+    if hit is not None:
         logger.info("LLM write-up served from cache")
-        return raw
-    raw = await _generate_free(user_prompt)
+        used["model"] = hit.get("model")
+        used["cached"] = True
+        return hit["raw"]
+    raw = await _generate_free(user_prompt, used)
     # Only answers that parse into sections are worth keeping.
     if raw and _parse_response(raw).get("sections"):
-        writeup_cache.put(user_prompt, raw)
+        writeup_cache.put(user_prompt, raw, used.get("model"))
     return raw
 
 
@@ -851,7 +873,13 @@ async def generate_llm_analysis(
     else:
         config = None if use_free else get_llm_config()
         if config is None:
-            return _tidy(_parse_response(await _generate_free_cached(user_prompt)), analysis_json)
+            used: dict[str, Any] = {}
+            result = _tidy(
+                _parse_response(await _generate_free_cached(user_prompt, used)), analysis_json
+            )
+            result["model"] = used.get("model")
+            result["cached"] = bool(used.get("cached"))
+            return result
         provider, api_key = config
 
     try:

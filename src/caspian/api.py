@@ -326,6 +326,9 @@ class LlmSectionNarrative(BaseModel):
 class LlmAnalyzeResponse(BaseModel):
     sections: list[LlmSectionNarrative]
     overall_summary: str
+    # Which free model wrote it, and whether it came from the write-up cache.
+    model: str | None = None
+    cached: bool = False
 
 
 class DetectFormatRequest(BaseModel):
@@ -1025,6 +1028,9 @@ async def llm_analyze(
             raise HTTPException(status_code=502, detail={"code": "llm_failed"}) from exc
         # The visitor's own key: its error (bad key, no credit) is theirs to read.
         raise HTTPException(status_code=502, detail=str(exc))
+    if use_free and raw.get("cached"):
+        # A cached write-up cost no model tokens: it doesn't use up the day's free ones.
+        _free_narratives.give_back(who)
     sections = [
         LlmSectionNarrative(name=s["name"], narrative=s["narrative"])
         for s in raw.get("sections", [])
@@ -1032,6 +1038,8 @@ async def llm_analyze(
     return LlmAnalyzeResponse(
         sections=sections,
         overall_summary=raw.get("overall_summary", ""),
+        model=raw.get("model"),
+        cached=bool(raw.get("cached")),
     )
 
 
