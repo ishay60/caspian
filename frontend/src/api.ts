@@ -155,6 +155,29 @@ export async function fetchSheet(url: string): Promise<AnalysisResult> {
   return { ...body.analysis, sheet_text: body.input_text || undefined };
 }
 
+/** A song page sent from the user's browser with "Send to Caspian". */
+export interface SentPage {
+  source_url: string;
+  site: string;
+  /** Set when Caspian read the page itself (Ultimate Guitar, Tab4u). */
+  analysis: AnalysisResult | null;
+  /** The sheet as paste-box text (for any other site, the page's text to analyze). */
+  input_text: string;
+}
+
+export async function fetchSent(key: string): Promise<SentPage> {
+  const resp = await fetch(`/api/send/${encodeURIComponent(key)}`);
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => null);
+    throw new Error(typeof body?.detail === 'string' ? body.detail : "Couldn't open the page you sent. Send it again.");
+  }
+  const body = await resp.json();
+  return {
+    ...body,
+    analysis: body.analysis ? { ...body.analysis, sheet_text: body.input_text || undefined } : null,
+  };
+}
+
 export async function detectFormat(
   text: string,
   formatHint?: string

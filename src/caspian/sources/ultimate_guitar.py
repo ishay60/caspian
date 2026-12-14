@@ -100,7 +100,16 @@ def _tuning(meta) -> list[str] | None:
 
 def parse_tab_page(html: str, url: str) -> RawChordSheet:
     """Parse a UG tab page into a RawChordSheet."""
-    data = _extract_store(html)
+    return parse_tab_data(_extract_store(html), url)
+
+
+def parse_tab_data(data: dict, url: str) -> RawChordSheet:
+    """Read UG's page data (store.page.data) into a RawChordSheet.
+
+    The page keeps it in window.UGAPP.store.page.data once it has loaded
+    (checked in a browser on a live chords page, 14 Dec 2026), which is
+    where the "Send to Caspian" bookmark reads it from the user's own browser.
+    """
     tab = data["tab"]
     tab_view = data["tab_view"]
     content = tab_view["wiki_tab"]["content"]
