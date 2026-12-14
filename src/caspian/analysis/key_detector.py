@@ -412,6 +412,10 @@ _SECTION_KEY_MARGIN = 2.0
 _SECTION_FIT_GAIN = 0.1
 
 
+# Key changes up these many semitones (the "truck driver's" step up).
+_STEP_UP = (1, 2, 3)
+
+
 def _modal_home(chords: list[Chord], home: Key) -> bool:
     """Whether a section that opens on the home tonic stays in the home key's
     Mixolydian (major) or Dorian (minor) colour.
@@ -475,4 +479,15 @@ def detect_section_key(chords: list[Chord], home: Key) -> Key:
     if chords[-1].root == home.root and \
             sum(1 for c in chords if _fits(c, parallel) or _fits(c, home)) / n >= best_fit:
         return home
+    if best.mode != home_mode:
+        # A last chorus moved up a half, whole or minor-third step keeps the
+        # song's mode: Livin' on a Prayer's final chorus (UG: Bb Eb Fsus4 F
+        # ... Gm) shares its notes with Bb major and G minor; the song is in E
+        # minor and moves up a minor third, to G minor, as Hooktheory reads it
+        # (https://hooktheory.com/theorytab/view/bon-jovi/living-on-a-prayer),
+        # not a tritone away to Bb major.
+        rel_pitch = (best.root + (9 if best.mode == "major" else 3)) % 12
+        if (rel_pitch - home.root) % 12 in _STEP_UP and (best.root - home.root) % 12 not in _STEP_UP \
+                and any(_is_tonic(c, rel_pitch, home_mode) for c in chords):
+            return Key.from_name(_preferred_name(rel_pitch, chords), home_mode)
     return best
