@@ -11,8 +11,10 @@
  * - Tab4u: the song's table (#songContentTPL) and its title (h1).
  * - Any other page: the selected text, else the longest <pre>, else the page text.
  *
- * The song goes as a form POST to /api/send in a new tab (no page on either
- * site sets a form-action CSP that would block it: checked 14 Dec 2026).
+ * The song goes as a form POST to /api/send in the same tab (Back returns to
+ * the song page). A new tab (_blank) lost the POST body in the Claude desktop
+ * app's browser, which opened /api/send as a plain GET (14 Dec 2026). Neither
+ * site sets a form-action CSP that would block the POST (checked 14 Dec 2026).
  */
 const SOURCE = `(function(){
 var L=location,H=L.hostname,P={v:1,url:L.href,title:document.title};
@@ -30,7 +32,7 @@ var s=String(window.getSelection?getSelection():'').trim(),b='';
 [].forEach.call(document.querySelectorAll('pre'),function(p){var x=p.innerText||p.textContent||'';if(x.length>b.length)b=x});
 P.site='page';P.text=(s||b||document.body.innerText||document.body.textContent||'').slice(0,200000);
 }
-var f=document.createElement('form');f.method='POST';f.action='@ORIGIN@/api/send';f.target='_blank';f.acceptCharset='UTF-8';
+var f=document.createElement('form');f.method='POST';f.action='@ORIGIN@/api/send';f.target='_self';f.acceptCharset='UTF-8';
 var i=document.createElement('input');i.type='hidden';i.name='payload';i.value=JSON.stringify(P);
 f.appendChild(i);document.body.appendChild(f);f.submit();f.remove();
 })()`;

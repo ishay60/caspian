@@ -1479,6 +1479,13 @@ async def send_page(request: Request):
     return RedirectResponse(f"/#send={key}", status_code=303)
 
 
+@app.get("/api/send")
+async def send_page_without_song():
+    """/api/send opened without a song (e.g. a browser that dropped the POST): show how to send one."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("/#send-to-caspian", status_code=303)
+
+
 @app.get("/api/send/{key}", response_model=SentPageResponse)
 async def get_sent_page(key: str) -> SentPageResponse:
     """The analysis of a page sent with "Send to Caspian"."""
