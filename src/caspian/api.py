@@ -1718,6 +1718,17 @@ async def delete_song(
     return {"ok": True}
 
 
+def spa_file(dist: Path, path: str) -> Path | None:
+    """The built file a URL path names, or None. Only files inside the build: "%2e%2e%2f" in a URL
+    arrives as "../", and without this check any file on the machine was served, the Fly volume and
+    /proc included (found 2026-12-14)."""
+    root = dist.resolve()
+    file = (root / path).resolve()
+    if file.is_relative_to(root) and file.is_file() and file.name != "index.html":
+        return file
+    return None
+
+
 # Serve React static files in production
 _FRONTEND_DIST = Path(__file__).parent.parent.parent / "frontend" / "dist"
 if _FRONTEND_DIST.exists():
@@ -1725,8 +1736,8 @@ if _FRONTEND_DIST.exists():
 
     @app.get("/{path:path}")
     def serve_spa(path: str):
-        file = _FRONTEND_DIST / path
-        if file.exists() and file.is_file() and file.name != "index.html":
+        file = spa_file(_FRONTEND_DIST, path)
+        if file is not None:
             return FileResponse(file)
         # The page itself must be checked on every visit: it names the build's
         # hashed files, so a phone that kept an old copy kept the old app after a
