@@ -49,7 +49,7 @@ describe('Send to Caspian bookmark', () => {
     } } } };
     const sent = runBookmark();
     expect(sent.action).toBe('https://caspian.example/api/send');
-    expect(sent.target).toBe('_blank');
+    expect(sent.target).toBe('_self');
     expect(sent.payload).toEqual({
       v: 1, url: 'https://tabs.ultimate-guitar.com/tab/someone/song-chords-1', title: '',
       site: 'ug',
