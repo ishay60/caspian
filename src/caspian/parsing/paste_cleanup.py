@@ -64,7 +64,8 @@ def clean_paste(text: str) -> str:
     for line in text.split("\n"):
         if _is_tab_staff(line):
             continue  # tab staves: notes, not chords
-        line = _TAB_UI.sub("", line)
+        if "נגן טאב" in line:  # a search from every space of a long blank line was n^2 (audit 15 Dec 2026)
+            line = _TAB_UI.sub("", line)
         if _MARK_ONLY.match(line):
             # Negina's "*" gap line comes before each part's label: keep the gap
             out.append("")

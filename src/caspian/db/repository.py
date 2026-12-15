@@ -102,6 +102,11 @@ class JsonFileSongRepository(SongRepository):
         songs.sort(key=lambda s: s.last_opened_at, reverse=True)
         return songs[:limit]
 
+    async def count(self, user_id: str) -> int:
+        """How many songs the user keeps."""
+        user_dir = self._user_dir(user_id)
+        return sum(1 for _ in user_dir.glob("*.json")) if user_dir.exists() else 0
+
     async def save(self, song: SongDocument) -> SongDocument:
         # Assign ID if missing
         if not song.id:

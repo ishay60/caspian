@@ -150,8 +150,9 @@ PARSER_VERSION = 6  # 6: tab staves without string names, "|Guitar 2" captions (
 class DiskCache:
     """Disk-based cache with TTL, statistics, and management."""
 
-    def __init__(self, cache_dir: Path | str = ".cache/chord_sheets"):
+    def __init__(self, cache_dir: Path | str = ".cache/chord_sheets", max_entries: int = 3000):
         self.cache_dir = Path(cache_dir)
+        self.max_entries = max_entries
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.metadata_dir = self.cache_dir / "metadata"
         self.metadata_dir.mkdir(exist_ok=True)
@@ -274,12 +275,23 @@ class DiskCache:
         try:
             # Atomic write: write to temp file, then rename
             temp_file = cache_file.with_suffix(".tmp")
+            self._make_room(cache_file.parent)
             temp_file.write_text(json_str, encoding="utf-8")
             temp_file.rename(cache_file)
-
-            self._update_index()
         except Exception:
             pass  # Graceful degradation if cache write fails
+        # The index (a read of every cached file) is rebuilt by get_stats/clear
+        # only: on every save it grew with the cache (security audit, 15 Dec 2026).
+
+    def _make_room(self, source_dir: Path) -> None:
+        """Keep at most max_entries sheets per site: any visitor can have any
+        page of the two sites fetched and kept, so the folder must not grow
+        until the volume (accounts, songs) is full."""
+        files = list(source_dir.glob("*.json"))
+        if len(files) >= self.max_entries:
+            files.sort(key=lambda p: p.stat().st_mtime)
+            for old in files[: max(1, len(files) // 10)]:
+                old.unlink(missing_ok=True)
 
     def _get_default_ttl(self, source: str) -> int:
         """Get default TTL hours for a source."""

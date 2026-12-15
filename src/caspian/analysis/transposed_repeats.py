@@ -69,6 +69,11 @@ def find_transposed_keys(chords: list[Chord], home: Key) -> list[KeyArea]:
     n = len(chords)
     for length in range(_MIN_BLOCK, n // 2 + 1):
         for start in range(0, n - 2 * length + 1):
+            # Cheap test on the first chord pair before copying the blocks: the
+            # copies made this search n^3 (minutes for a 2,000-chord paste).
+            x, y = chords[start], chords[start + length]
+            if x.quality != y.quality or (y.root - x.root) % 12 == 0 or (y.root - x.root - y.bass + x.bass) % 12:
+                continue
             first = chords[start:start + length]
             if _shift(first, chords[start + length:start + 2 * length]) is None:
                 continue

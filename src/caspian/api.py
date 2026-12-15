@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fastapi import HTTPException
 
@@ -106,13 +106,21 @@ app.add_middleware(
 # --- Request / Response models ---
 
 
+# Longest text the analyzer takes (characters) and most chords in one song.
+# The analysis grows with the song: a 2 MB paste kept the server's only CPU busy
+# for minutes (security audit, 15 Dec 2026). A long real sheet is 5-30 KB with
+# a few hundred chords.
+MAX_TEXT = 200_000
+MAX_SONG_CHORDS = 1500
+
+
 class AnalyzeRequest(BaseModel):
-    text: str
+    text: str = Field(max_length=MAX_TEXT)
 
 
 class AnalyzeSectionRequest(BaseModel):
-    section_name: str
-    chord_symbols: list[str]
+    section_name: str = Field(max_length=200)
+    chord_symbols: list[str] = Field(max_length=MAX_SONG_CHORDS)
     key_root_name: str
     key_mode: str
 
@@ -344,7 +352,7 @@ class LlmAnalyzeResponse(BaseModel):
 
 
 class DetectFormatRequest(BaseModel):
-    text: str
+    text: str = Field(max_length=MAX_TEXT)
     format_hint: str | None = None
 
 
@@ -426,6 +434,13 @@ _rate_limiter = RateLimiter(requests_per_minute=60)
 _auth_limiter = RateLimiter(requests_per_minute=10)
 # Send to Caspian keeps the last 50 pages for everyone; one visitor mustn't push the rest out.
 _send_limiter = RateLimiter(requests_per_minute=20)
+# Routes that run the analysis (up to a few seconds of the one CPU each) or call
+# another service: before 15 Dec 2026 they had no limit at all. Typing in the
+# paste box asks detect-format at most every half second.
+_HEAVY_PATHS = ("/api/analyze", "/api/detect-format", "/api/llm-analyze", "/api/send/", "/api/uberchord/")
+_heavy_limiter = RateLimiter(requests_per_minute=90)
+# A sheet photo is up to 10 MB, held in memory a few times over on a 256 MB machine.
+_scan_limiter = RateLimiter(requests_per_minute=6)
 
 # Largest request body, by path prefix (bytes). Uvicorn sets no limit, and every
 # endpoint reads the whole body into memory on a 256 MB machine.
@@ -486,6 +501,8 @@ async def rate_limit_middleware(request: Request, call_next):
         _rate_limiter if path.startswith(("/api/search", "/api/fetch"))
         else _auth_limiter if path in ("/api/auth/login", "/api/auth/register")
         else _send_limiter if path == "/api/send" and request.method == "POST"
+        else _scan_limiter if path == "/api/scan-sheet"
+        else _heavy_limiter if path.startswith(_HEAVY_PATHS)
         else None
     )
     if limiter is not None and not limiter.allow(request):
@@ -805,6 +822,18 @@ def detect_format(req: DetectFormatRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _song_chord_count(song_input: SongInput) -> int:
+    return sum(len(s.chords) + sum(len(b.content.chords) for b in s.bars) for s in song_input.sections)
+
+
+def _check_song_length(song_input: SongInput | None) -> None:
+    if song_input is not None and _song_chord_count(song_input) > MAX_SONG_CHORDS:
+        raise HTTPException(
+            status_code=413,
+            detail=f"This sheet has more than {MAX_SONG_CHORDS:,} chords. Paste one part of it at a time.",
+        )
+
+
 @app.post("/api/analyze", response_model=AnalyzeResponse)
 def analyze(req: AnalyzeRequest):
     # Use registry for auto-detection and parsing
@@ -819,12 +848,14 @@ def analyze(req: AnalyzeRequest):
         song_input = registry.parse(req.text)
     except ValueError:
         song_input = None
+    _check_song_length(song_input)
     chords_from_tab = False
     key_estimated = False
     if song_input is None or not any(s.chords or s.bars for s in song_input.sections):
         # A tab with no chord symbols: the chords its stacked notes make.
         from_tab = _song_from_tabs(staves, song_input)
         if from_tab is not None:
+            _check_song_length(from_tab)
             song_input, chords_from_tab = from_tab, True
         else:
             # Single notes only (a riff or a melody): show and play the tab,
@@ -1178,7 +1209,7 @@ def site_is_resting(site: str) -> bool:
 
 @app.get("/api/search-songs", response_model=SearchSongsResponse)
 async def search_songs(
-    q: str = Query(..., description="Search query", min_length=1),
+    q: str = Query(..., description="Search query", min_length=1, max_length=200),
     source: str = Query("all", description="Source: all, ug, or tab4u", pattern="^(all|ug|tab4u)$"),
     limit: int = Query(10, description="Max results", ge=1, le=50),
     response: Response = None,
@@ -1409,6 +1440,7 @@ def _open_sheet(raw, url: str, site: str) -> FetchSheetResponse:
     except Exception as e:
         logger.error(f"Conversion failed for URL {url}: {e}")
         raise HTTPException(status_code=422, detail="We couldn't read the chords on this page. Try another version from the list.")
+    _check_song_length(song_input)
 
     try:
         analysis = analyze_song(song_input)
@@ -1418,7 +1450,7 @@ def _open_sheet(raw, url: str, site: str) -> FetchSheetResponse:
         analysis_response.capo = raw.capo or capo_from_text(raw.raw_text or "")
     except Exception as e:
         logger.error(f"Analysis failed for URL {url}: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to analyze: {str(e)}")
+        raise HTTPException(status_code=500, detail="We couldn't analyze this page.")
 
     if not any(sec.chords for sec in analysis.sections) and not analysis_response.tabs:
         # e.g. a Tab4u page marked "ללא אקורדים": the words only. Analyzing it
@@ -1649,6 +1681,7 @@ async def register(req: RegisterRequest):
         raise HTTPException(status_code=400, detail="Password must be 6 to 72 characters.")
     if len(req.email) > 254 or "@" not in req.email or len(req.display_name) > 100:
         raise HTTPException(status_code=400, detail="Check the email and name.")
+    _check_disk_room()
     try:
         user = await auth_register(
             email=req.email,
@@ -1759,6 +1792,15 @@ async def scan_sheet(
             detail="Sheet scanning needs a Pro account or your own Anthropic key in Settings.",
         )
 
+    async with _scan_slots:
+        return await _scan(request, api_key)
+
+
+# Two scans at a time: each holds a photo of up to 10 MB (and its base64 copy).
+_scan_slots = asyncio.Semaphore(2)
+
+
+async def _scan(request: Request, api_key: str | None):
     # Parse multipart form data
     form = await request.form()
     file = form.get("file")
@@ -1795,11 +1837,11 @@ async def scan_sheet(
 class SaveSongRequest(BaseModel):
     """Request body for creating/updating a song."""
 
-    title: str = ""
-    artist: str = ""
-    key_root: str = ""
-    key_mode: str = ""
-    input_text: str = ""
+    title: str = Field(default="", max_length=300)
+    artist: str = Field(default="", max_length=300)
+    key_root: str = Field(default="", max_length=10)
+    key_mode: str = Field(default="", max_length=30)
+    input_text: str = Field(default="", max_length=MAX_TEXT)
     metadata: dict = {}
     analysis_metadata: dict | None = None
 
@@ -1836,6 +1878,24 @@ def _song_to_response(song: SongDocument) -> SongDocumentResponse:
     )
 
 
+# Songs one account can keep, and free space kept on the volume. Sign-up needs
+# no email check, so without these one script could fill the volume that holds
+# everyone's accounts and songs (security audit, 15 Dec 2026).
+MAX_SONGS_PER_USER = 2000
+MIN_FREE_BYTES = 100 * 1024 * 1024
+
+
+def _check_disk_room() -> None:
+    import shutil
+    try:
+        free = shutil.disk_usage(".data" if Path(".data").exists() else ".").free
+    except OSError:
+        return
+    if free < MIN_FREE_BYTES:
+        logger.error("Volume almost full: %s bytes free; refusing new writes", free)
+        raise HTTPException(status_code=507, detail="Caspian's storage is full right now. Try again later.")
+
+
 @app.get("/api/songs", response_model=list[SongDocumentResponse])
 async def list_songs(
     q: str | None = Query(default=None, description="Search query"),
@@ -1857,6 +1917,9 @@ async def create_song(
     from caspian.db.models import SongMetadata, AnalysisMetadata
 
     uid = _resolve_user_id(current_user)
+    _check_disk_room()
+    if await song_repo.count(uid) >= MAX_SONGS_PER_USER:
+        raise HTTPException(status_code=409, detail=f"Your library holds {MAX_SONGS_PER_USER:,} songs. Delete some to save more.")
     song = SongDocument(
         id=song_repo.generate_id(),
         user_id=uid,
@@ -1898,6 +1961,7 @@ async def update_song(
     existing = await song_repo.get(song_id, user_id=uid)
     if not existing:
         raise HTTPException(status_code=404, detail="Song not found")
+    _check_disk_room()
 
     updated = existing.model_copy(update={
         "title": req.title,

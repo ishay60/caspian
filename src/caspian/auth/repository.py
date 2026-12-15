@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
@@ -11,6 +12,11 @@ from pathlib import Path
 from caspian.db.ids import safe_id
 
 from caspian.auth.models import UserDocument
+
+
+def normalize_email(email: str) -> str:
+    """The form an email is stored and compared in: no spaces around it, any case."""
+    return unicodedata.normalize("NFKC", email).strip().casefold()
 
 
 class UserRepository(ABC):
@@ -67,18 +73,25 @@ class JsonFileUserRepository(UserRepository):
         """Scan all user files to find one by email.
 
         Acceptable for JSON MVP; replace with indexed lookup for production.
+
+        Emails compare as normalize_email makes them. Before 15 Dec 2026 sign-up
+        stored " A@x.com" as "a@x.com" but checked for it as " a@x.com", so a
+        second account could take someone's email and their sign-in found
+        whichever file came first. If an email has two accounts, the first one
+        made is the one that signs in.
         """
         if not self.base_dir.exists():
             return None
-        email_lower = email.lower()
+        wanted = normalize_email(email)
+        found: list[UserDocument] = []
         for path in self.base_dir.glob("*.json"):
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-                if data.get("email", "").lower() == email_lower:
-                    return UserDocument(**data)
+                if normalize_email(data.get("email", "")) == wanted:
+                    found.append(UserDocument(**data))
             except (json.JSONDecodeError, Exception):
                 continue
-        return None
+        return min(found, key=lambda u: (u.created_at, u.id)) if found else None
 
     async def save(self, user: UserDocument) -> UserDocument:
         # Assign ID if missing
