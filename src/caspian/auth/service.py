@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import secrets
+from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
 import bcrypt
@@ -21,6 +23,31 @@ if not JWT_SECRET:
     if os.getenv("FLY_APP_NAME"):
         raise RuntimeError("CASPIAN_JWT_SECRET must be set in production")
     JWT_SECRET = "caspian-dev-secret"
+
+
+def _volume_key(path: Path) -> str:
+    """A random signing key kept on the Fly volume, made on first start.
+
+    Until 2026-12-14 a path-traversal hole could read the server's environment
+    (CASPIAN_JWT_SECRET) and the volume. This file is new (made after the fix,
+    PR 229/230), so nobody could have read it; mixing it into the signing key
+    means a token made with the old secret alone no longer opens any account.
+    Everyone signs in once more. Losing the volume also only signs people out.
+    """
+    try:
+        return path.read_text().strip()
+    except FileNotFoundError:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        key = secrets.token_hex(32)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(key)
+        return key
+
+
+if os.getenv("FLY_APP_NAME"):
+    JWT_SECRET = JWT_SECRET + ":" + _volume_key(Path(".data") / "auth" / "jwt-key-2026-12-14")
+
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRY_DAYS = 7
 

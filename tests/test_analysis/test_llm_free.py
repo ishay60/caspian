@@ -401,3 +401,32 @@ def test_prompt_gives_the_hebrew_terms():
     assert "Gm in D minor) is not borrowed" in SYSTEM_PROMPT
     for term in ("מהלך אקורדים", "סולם מקביל", "אקורד ציר", "דורי", "קדנצות"):
         assert term in SYSTEM_PROMPT
+
+
+def test_refused_key_turns_the_free_writeup_off(monkeypatch):
+    """Groq key revoked (14 Dec 2026): after one 401 the free write-up reports
+    itself off, so the page asks for the visitor's own key, and nothing about
+    the provider's error reaches the visitor."""
+    import asyncio
+
+    class Refused(Exception):
+        status_code = 401
+
+    calls = []
+
+    async def refuse(*a, **k):
+        calls.append(1)
+        raise Refused("Invalid API Key")
+
+    monkeypatch.setenv("GROQ_API_KEY", "revoked-test-key")
+    monkeypatch.setattr(llm_analysis, "_key_refused_at", {})
+    monkeypatch.setattr(llm_analysis, "_call_openai", refuse)
+    assert [p["name"] for p in get_free_llm_providers()] == ["groq", "groq-fallback"]
+    with pytest.raises(RuntimeError):
+        asyncio.run(llm_analysis._generate_free("p"))
+    assert len(calls) == 1
+    assert get_free_llm_providers() == []
+    client = TestClient(api.app)
+    assert client.get("/api/llm-status").json()["free_available"] is False
+    r = client.post("/api/llm-analyze", json=analyze("let_it_be.cho"))
+    assert r.status_code == 403 and "revoked" not in r.text and "Invalid API Key" not in r.text

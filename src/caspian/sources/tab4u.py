@@ -20,6 +20,8 @@ import re
 from urllib.parse import urljoin
 
 import httpx
+
+from caspian.sources.safe_url import guard_redirects
 from bs4 import BeautifulSoup, Tag
 
 from ..parsing.section_detector import detect_section
@@ -47,6 +49,8 @@ class Tab4uSource(ChordSheetSource):
             },
             timeout=30.0,
             follow_redirects=True,
+            # Every request, redirects included, stays on the chord sites (SSRF, 2026-12-14).
+            event_hooks=guard_redirects(),
         )
         self.rate_limit_delay = 2.5
         self._last_request_time = 0.0
