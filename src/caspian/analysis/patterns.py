@@ -14,40 +14,51 @@ def detect_patterns(chords: list[Chord]) -> list[Pattern]:
     return patterns
 
 
+# Longest repeat looked for. The old search compared every pair of windows of
+# every length (n^4 steps): one 20 KB paste with 2,000 chords in one section
+# kept the server's only CPU busy for minutes (security audit, 15 Dec 2026).
+# A section of up to 128 chords is searched in full, as before.
+MAX_REPEAT_LENGTH = 64
+
+
 def detect_repeated_progressions(chords: list[Chord], min_length: int = 2) -> list[Pattern]:
-    """Detect repeated chord sequences."""
+    """Detect repeated chord sequences.
+
+    For each length, shortest first, and each start, left to right: the first
+    later place the same roots and qualities come again (not overlapping). One
+    report per spelled progression. Same answers as the old pairwise search,
+    found with one dictionary per length.
+    """
     if len(chords) < min_length * 2:
         return []
 
+    from bisect import bisect_left
+
     patterns: list[Pattern] = []
-    roots = [c.root for c in chords]
-    qualities = [c.quality for c in chords]
+    seen: set[str] = set()
+    # Each (root, quality) as a small int: tuples of ints hash much faster than enums.
+    codes: dict[tuple, int] = {}
+    keys = [codes.setdefault((c.root, c.quality), len(codes)) for c in chords]
+    n = len(chords)
 
-    # Check for repeated subsequences of various lengths
-    for length in range(min_length, len(chords) // 2 + 1):
-        for start in range(len(chords) - length * 2 + 1):
-            seq_roots = roots[start : start + length]
-            seq_quals = qualities[start : start + length]
-
-            # Look for the same sequence later
-            for check_start in range(start + length, len(chords) - length + 1):
-                check_roots = roots[check_start : check_start + length]
-                check_quals = qualities[check_start : check_start + length]
-
-                if seq_roots == check_roots and seq_quals == check_quals:
-                    symbols = [chords[start + i].symbol for i in range(length)]
-                    prog_str = " → ".join(symbols)
-                    # Avoid duplicate pattern reports
-                    existing = [
-                        p for p in patterns
-                        if p.detail == f"Repeated: {prog_str}"
-                    ]
-                    if not existing:
-                        patterns.append(Pattern(
-                            type="repeated_progression",
-                            detail=f"Repeated: {prog_str}",
-                            positions=[start, check_start],
-                        ))
+    for length in range(min_length, min(n // 2, MAX_REPEAT_LENGTH) + 1):
+        where: dict[tuple, list[int]] = {}
+        for start in range(n - length + 1):
+            where.setdefault(tuple(keys[start : start + length]), []).append(start)
+        for start in range(n - length * 2 + 1):
+            starts = where[tuple(keys[start : start + length])]
+            i = bisect_left(starts, start + length)
+            if i == len(starts):
+                continue
+            detail = "Repeated: " + " → ".join(c.symbol for c in chords[start : start + length])
+            if detail in seen:
+                continue
+            seen.add(detail)
+            patterns.append(Pattern(
+                type="repeated_progression",
+                detail=detail,
+                positions=[start, starts[i]],
+            ))
 
     return patterns
 

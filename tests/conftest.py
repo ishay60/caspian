@@ -47,3 +47,13 @@ def _fresh_writeup_cache(tmp_path, monkeypatch):
     from caspian.analysis import llm_analysis
 
     monkeypatch.setattr(llm_analysis, "writeup_cache", llm_analysis.WriteupCache(tmp_path / "writeups"))
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Each test starts with empty per-minute budgets: the whole suite runs from
+    one address ("testclient"), far faster than any visitor."""
+    from caspian import api
+    for limiter in (api._rate_limiter, api._auth_limiter, api._send_limiter, api._heavy_limiter, api._scan_limiter):
+        limiter.requests.clear()
+    yield

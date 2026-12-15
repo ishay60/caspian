@@ -305,3 +305,157 @@ def test_no_env_files_are_tracked():
     root = Path(__file__).resolve().parents[1]
     tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True).stdout.split()
     assert not [f for f in tracked if Path(f).name in (".env", ".env.local", ".env.production")]
+
+
+# --- Second audit, 15 Dec 2026 ---
+
+def _register(client, email, password, ip="signup-test"):
+    return client.post("/api/auth/register", json={"email": email, "password": password},
+                       headers={"Fly-Client-IP": ip})
+
+
+def _login(client, email, password, ip="signup-test"):
+    return client.post("/api/auth/login", json={"email": email, "password": password},
+                       headers={"Fly-Client-IP": ip})
+
+
+@pytest.mark.parametrize("twin", [" alice@x.com", "ALICE@x.com", " Alice@X.com ", "alice@x.com\t", "ａlice@x.com"])
+def test_an_email_cannot_get_a_second_account(client, monkeypatch, tmp_path, twin):
+    """Sign-up stored " ALICE@x.com" as "alice@x.com" but checked for " alice@x.com":
+    a second account with the same email locked the first one out."""
+    monkeypatch.setattr(api, "user_repo", JsonFileUserRepository(base_dir=tmp_path / "users"))
+    assert _register(client, "alice@x.com", "secret123").status_code == 201
+    assert _register(client, twin, "hacker999").status_code == 409
+    assert _login(client, "alice@x.com", "secret123").status_code == 200
+    assert _login(client, "alice@x.com", "hacker999").status_code == 401
+
+
+def test_an_email_with_two_accounts_signs_in_to_the_first(monkeypatch, tmp_path):
+    """Twins made before the fix: the account made first is the email's owner."""
+    repo = JsonFileUserRepository(base_dir=tmp_path / "users")
+    from caspian.auth.service import hash_password, login
+    asyncio.run(repo.save(UserDocument(id="b" * 12, email="alice@x.com", password_hash=hash_password("hacker999"),
+                                       created_at="2026-12-15T00:00:00+00:00")))
+    asyncio.run(repo.save(UserDocument(id="a" * 12, email="alice@x.com", password_hash=hash_password("secret123"),
+                                       created_at="2026-03-01T00:00:00+00:00")))
+    user, _ = asyncio.run(login("alice@x.com", "secret123", repo))
+    assert user.id == "a" * 12
+    with pytest.raises(ValueError):
+        asyncio.run(login("alice@x.com", "hacker999", repo))
+
+
+def test_one_user_cannot_read_change_or_delete_anothers_songs(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(api, "user_repo", JsonFileUserRepository(base_dir=tmp_path / "users"))
+    monkeypatch.setattr(api, "song_repo", JsonFileSongRepository(base_dir=tmp_path / "songs"))
+    alice = {"Authorization": "Bearer " + _register(client, "alice@x.com", "secret123").json()["token"]}
+    bob = {"Authorization": "Bearer " + _register(client, "bob@x.com", "secret456").json()["token"]}
+    song = client.post("/api/songs", json={"title": "Alice's", "input_text": "C G Am F"}, headers=alice).json()
+    sid = song["id"]
+    assert client.get(f"/api/songs/{sid}", headers=bob).status_code == 404
+    assert client.put(f"/api/songs/{sid}", json={"title": "mine"}, headers=bob).status_code == 404
+    assert client.post(f"/api/songs/{sid}/touch", headers=bob).status_code == 404
+    assert client.delete(f"/api/songs/{sid}", headers=bob).status_code == 404
+    assert client.get("/api/songs", headers=bob).json() == []
+    assert client.get("/api/songs").status_code == 401
+    kept = client.get(f"/api/songs/{sid}", headers=alice).json()
+    assert kept["title"] == "Alice's" and kept["user_id"] == song["user_id"]
+
+
+def _seconds(fn, *args):
+    import time
+    t = time.perf_counter()
+    fn(*args)
+    return time.perf_counter() - t
+
+
+def test_unclosed_ug_chord_tags_take_no_time():
+    """70,000 "[ch]" with no "[/ch]" (what anyone can POST to /api/send) took 77 s."""
+    from caspian.sources.ultimate_guitar import read_ug_content
+    assert _seconds(read_ug_content, "[ch]" * 70_000) < 2
+
+
+def test_a_sent_page_of_unclosed_tags_answers_quickly(client):
+    import json
+    payload = {"site": "ug", "url": "https://tabs.ultimate-guitar.com/tab/x",
+               "data": {"tab": {"song_name": "x", "artist_name": "y"},
+                        "tab_view": {"wiki_tab": {"content": "[ch]" * 70_000}}}}
+    # Unencoded brackets: parse_qs reads them, so 70,000 tags fit the 300 KB limit.
+    r = client.post("/api/send", content="payload=" + json.dumps(payload).replace(" ", ""),
+                    headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+    key = r.headers["location"].split("#send=")[1]
+    import time
+    t = time.perf_counter()
+    client.get(f"/api/send/{key}")
+    assert time.perf_counter() - t < 5
+
+
+def test_a_long_blank_line_takes_no_time():
+    from caspian.parsing.paste_cleanup import clean_paste
+    assert _seconds(clean_paste, " " * 100_000) < 1
+
+
+def test_repeated_progressions_are_found_fast():
+    """The old pairwise search took minutes on one 2,000-chord section."""
+    import random
+    from caspian.analysis.patterns import detect_repeated_progressions
+    from caspian.parsing.chord_parser import parse_chord
+    pool = [parse_chord(s) for s in ("C", "G", "Am", "F", "Dm7", "E7")]
+    chords = [random.choice(pool) for _ in range(2000)]
+    assert _seconds(detect_repeated_progressions, chords) < 3
+
+
+def test_repeated_progressions_report_as_before():
+    from caspian.analysis.patterns import detect_repeated_progressions
+    from caspian.parsing.chord_parser import parse_chord
+    chords = [parse_chord(s) for s in "C G Am F C G Am F Dm G C".split()]
+    found = [(p.detail, p.positions) for p in detect_repeated_progressions(chords)]
+    assert found[0] == ("Repeated: C → G", [0, 4])
+    assert ("Repeated: C → G → Am → F", [0, 4]) in found
+    assert len({d for d, _ in found}) == len(found)
+
+
+def test_a_huge_paste_is_refused_not_analyzed(client):
+    line = "C G Am F Dm7 E7 Bb Gsus4\nla la la\n"
+    r = client.post("/api/analyze", json={"text": line * 250})  # 2,000 chords
+    assert r.status_code == 413
+    assert client.post("/api/analyze", json={"text": "C " * 150_000}).status_code == 422
+    assert client.post("/api/detect-format", json={"text": "C " * 150_000}).status_code == 422
+    assert client.post("/api/analyze", json={"text": line * 20}).status_code == 200
+
+
+def test_analysis_routes_are_rate_limited(client):
+    codes = [client.post("/api/detect-format", json={"text": "C G"}, headers={"Fly-Client-IP": "busy"}).status_code
+             for _ in range(95)]
+    assert codes[0] == 200 and codes[-1] == 429
+
+
+def test_sheet_scans_are_rate_limited(client):
+    codes = [client.post("/api/scan-sheet", headers={"Fly-Client-IP": "scanner"}).status_code for _ in range(8)]
+    assert codes[-1] == 429
+
+
+def test_one_account_cannot_fill_the_volume(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(api, "user_repo", JsonFileUserRepository(base_dir=tmp_path / "users"))
+    monkeypatch.setattr(api, "song_repo", JsonFileSongRepository(base_dir=tmp_path / "songs"))
+    monkeypatch.setattr(api, "MAX_SONGS_PER_USER", 3)
+    me = {"Authorization": "Bearer " + _register(client, "fill@x.com", "secret123").json()["token"]}
+    codes = [client.post("/api/songs", json={"title": str(i)}, headers=me).status_code for i in range(4)]
+    assert codes == [201, 201, 201, 409]
+    assert client.post("/api/songs", json={"input_text": "x" * 300_000}, headers=me).status_code == 422
+
+
+def test_writes_stop_when_the_volume_is_almost_full(client, monkeypatch, tmp_path):
+    import shutil
+    monkeypatch.setattr(api, "user_repo", JsonFileUserRepository(base_dir=tmp_path / "users"))
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(10**10, 10**10 - 10, 10))
+    assert _register(client, "late@x.com", "secret123").status_code == 507
+
+
+def test_sheet_cache_keeps_a_bounded_number_of_pages(tmp_path):
+    from caspian.sources.base import RawChordSheet
+    from caspian.sources.cache import DiskCache
+    cache = DiskCache(tmp_path, max_entries=20)
+    sheet = RawChordSheet(title="t", artist="a", sections=[], source_url="https://www.tab4u.com/x")
+    for i in range(60):
+        cache.set(f"https://www.tab4u.com/x?{i}", "tab4u", sheet)
+    assert len(list((tmp_path / "tab4u").glob("*.json"))) <= 20

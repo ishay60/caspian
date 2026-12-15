@@ -16,7 +16,7 @@ from ..theory.pitch import note_name, parse_note_name
 from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult, song_query
 
 _STORE_RE = re.compile(r'<div\s+class="js-store"\s+data-content="([^"]*)"')
-_CH_RE = re.compile(r"\[ch\](.*?)\[/ch\]")
+_CH_RE = re.compile(r"\[ch\]([^\[]*?)\[/ch\]")  # [^[]: one unclosed [ch] made each later one scan to the end (n^2, audit 15 Dec 2026)
 _HEADER_RE = re.compile(r"\[(?!/?(?:tab|ch)\])([^\[\]]+)\](.*)")
 _TAB_STAFF_RE = re.compile(r"^[A-Ga-g][#b]?\s*\|.*-")  # e|---0---| tablature
 # Chord-fingering legend: "E*     x79997", "F#m*   x9(11)(11)(10)9" (tags removed)
@@ -250,7 +250,7 @@ def _mark_plain_chords(content: str) -> str:
 
 def _strip_tagged(line: str) -> str:
     """The line without its tagged chords: what UG's tagger left bare."""
-    return re.sub(r"\[ch\].*?\[/ch\]", " ", line)
+    return re.sub(r"\[ch\][^\[]*?\[/ch\]", " ", line)
 
 
 def parse_ug_content(content: str) -> list[RawSection]:
