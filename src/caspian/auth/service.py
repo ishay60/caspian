@@ -11,7 +11,7 @@ import bcrypt
 import jwt
 
 from caspian.auth.models import UserDocument
-from caspian.auth.repository import UserRepository
+from caspian.auth.repository import UserRepository, normalize_email
 
 # ---------------------------------------------------------------------------
 # Password hashing
@@ -103,13 +103,14 @@ async def register(
 
     Raises ``ValueError`` if the email is already taken.
     """
+    email = normalize_email(email)
     existing = await repo.get_by_email(email)
     if existing is not None:
         raise ValueError("A user with this email already exists")
 
     user = UserDocument(
         id=repo.generate_id(),
-        email=email.lower().strip(),
+        email=email,
         display_name=display_name,
         password_hash=hash_password(password),
     )
