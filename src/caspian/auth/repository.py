@@ -8,6 +8,8 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 from pathlib import Path
 
+from caspian.db.ids import safe_id
+
 from caspian.auth.models import UserDocument
 
 
@@ -49,7 +51,7 @@ class JsonFileUserRepository(UserRepository):
         self.base_dir = Path(base_dir)
 
     def _user_path(self, user_id: str) -> Path:
-        return self.base_dir / f"{user_id}.json"
+        return self.base_dir / f"{safe_id(user_id)}.json"
 
     async def get(self, user_id: str) -> UserDocument | None:
         path = self._user_path(user_id)

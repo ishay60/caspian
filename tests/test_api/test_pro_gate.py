@@ -7,23 +7,29 @@ import pytest
 from fastapi.testclient import TestClient
 
 from caspian import api
+from caspian.auth import JsonFileUserRepository
 from caspian.auth.middleware import get_current_user
+from caspian.auth.models import UserDocument
 
 PNG = ("s.png", b"\x89PNG\r\n\x1a\n", "image/png")
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "server-key")
     monkeypatch.setattr(api, "scan_sheet_image", AsyncMock(return_value={"sections": []}))
     monkeypatch.setattr(api, "scan_result_to_input_text", lambda r: "")
     monkeypatch.setattr(api, "generate_llm_analysis", AsyncMock(return_value={"sections": [], "overall_summary": "ok"}))
+    monkeypatch.setattr(api, "user_repo", JsonFileUserRepository(base_dir=tmp_path / "users"))
     yield TestClient(api.app)
     api.app.dependency_overrides.clear()
 
 
 def as_user(tier):
-    api.app.dependency_overrides[get_current_user] = lambda: {"id": "u1", "tier": tier}
+    # The token's tier claim is "pro" for everyone here: only the stored account counts.
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "u1", "tier": "pro"}
+    stored = UserDocument(id="u1", email="u1@test", password_hash="x", tier=tier)
+    api.user_repo.get = AsyncMock(return_value=stored)
 
 
 def song():

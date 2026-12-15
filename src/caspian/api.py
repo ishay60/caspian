@@ -61,12 +61,24 @@ from caspian.models.analysis import (
 from caspian.theory.pitch import note_name_in_chord, note_name_in_key
 from caspian.sources.capo import capo_from_text
 from caspian.sources.cache import DiskCache, SearchCache
+from caspian.sources.safe_url import TAB4U, ULTIMATE_GUITAR, site_of
 from caspian.db import JsonFileSongRepository, SongDocument
+from caspian.db.ids import BadIdError
 from caspian.auth import JsonFileUserRepository
 from caspian.auth.middleware import get_current_user
 from caspian.auth.service import register as auth_register, login as auth_login
 
-app = FastAPI(title="Caspian", description="Hebrew harmonic analysis API")
+app = FastAPI(
+    title="Caspian", description="Hebrew harmonic analysis API",
+    # No public API explorer on the live site.
+    docs_url=None if os.getenv("FLY_APP_NAME") else "/docs",
+    redoc_url=None, openapi_url=None if os.getenv("FLY_APP_NAME") else "/openapi.json",
+)
+
+
+@app.exception_handler(BadIdError)
+async def _bad_id(request: Request, exc: BadIdError):
+    return JSONResponse(status_code=404, content={"detail": "Not found"})
 
 # Fetched chord sheets, on the Fly volume (/app/.data) so they survive deploys.
 cache = DiskCache(".data/chord_sheets")
@@ -379,6 +391,12 @@ class FetchSheetResponse(BaseModel):
 # --- Rate Limiting ---
 
 
+def _client_ip(request: Request) -> str:
+    # Behind Fly's proxy request.client is the proxy; Fly passes the visitor's IP
+    # (https://fly.io/docs/networking/request-headers/).
+    return request.headers.get("fly-client-ip") or (request.client.host if request.client else "unknown")
+
+
 class RateLimiter:
     """Simple in-memory rate limiter for API endpoints."""
 
@@ -387,9 +405,11 @@ class RateLimiter:
         self.requests: dict[str, list[datetime]] = {}
 
     def allow(self, request: Request) -> bool:
-        # Behind Fly's proxy request.client is the proxy; Fly passes the visitor's IP.
-        client_ip = request.headers.get("fly-client-ip") or (request.client.host if request.client else "unknown")
+        client_ip = _client_ip(request)
         now = datetime.now()
+        if len(self.requests) > 10_000:
+            # Forget visitors with nothing in the last minute, so the table can't grow forever.
+            self.requests = {ip: t for ip, t in self.requests.items() if t and now - t[-1] < timedelta(minutes=1)}
         recent = [ts for ts in self.requests.get(client_ip, []) if now - ts < timedelta(minutes=1)]
         if len(recent) >= self.requests_per_minute:
             self.requests[client_ip] = recent
@@ -401,17 +421,78 @@ class RateLimiter:
 # Search-as-you-type asks each source separately, so a person typing makes a few
 # requests per pause. ponytail: in-memory, per machine; fine while Fly runs one.
 _rate_limiter = RateLimiter(requests_per_minute=60)
+# Sign-in and sign-up: each try costs a bcrypt hash, and guessing passwords
+# should be slow (OWASP Authentication Cheat Sheet, "Protect against automated attacks").
+_auth_limiter = RateLimiter(requests_per_minute=10)
+# Send to Caspian keeps the last 50 pages for everyone; one visitor mustn't push the rest out.
+_send_limiter = RateLimiter(requests_per_minute=20)
+
+# Largest request body, by path prefix (bytes). Uvicorn sets no limit, and every
+# endpoint reads the whole body into memory on a 256 MB machine.
+_BODY_LIMITS = (("/api/scan-sheet", 11 * 1024 * 1024),)
+_BODY_LIMIT_DEFAULT = 2 * 1024 * 1024
+
+# Sent with every answer. CSP: scripts only from this site (React escapes text,
+# and this keeps a stray injected <script> from running and reading the sign-in
+# token in localStorage); fonts from Google Fonts; wasm for the audio/pitch code.
+# https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=(self)",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Content-Security-Policy": "; ".join([
+        "default-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        "media-src 'self' data: blob:",
+        "connect-src 'self' data: blob:",
+        "worker-src 'self' blob:",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+    ]),
+}
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    """Body size limit, then the security headers on every answer."""
+    path = request.url.path
+    limit = next((n for prefix, n in _BODY_LIMITS if path.startswith(prefix)), _BODY_LIMIT_DEFAULT)
+    length = request.headers.get("content-length")
+    if length is not None and (not length.isdigit() or int(length) > limit):
+        response = JSONResponse(status_code=413, content={"detail": "Request too large."})
+    elif length is None and request.method in ("POST", "PUT", "PATCH") and request.headers.get("transfer-encoding"):
+        # A chunked body has no length to check up front: refuse it rather than read without a limit.
+        response = JSONResponse(status_code=411, content={"detail": "Content-Length required."})
+    else:
+        response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
 
 
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
     """Apply rate limiting to search/fetch API endpoints."""
     path = request.url.path
-    if (path.startswith("/api/search") or path.startswith("/api/fetch")) and not _rate_limiter.allow(request):
+    limiter = (
+        _rate_limiter if path.startswith(("/api/search", "/api/fetch"))
+        else _auth_limiter if path in ("/api/auth/login", "/api/auth/register")
+        else _send_limiter if path == "/api/send" and request.method == "POST"
+        else None
+    )
+    if limiter is not None and not limiter.allow(request):
         # An HTTPException raised in middleware becomes a bare 500, so answer directly.
         return JSONResponse(
             status_code=429,
-            content={"detail": "Too many searches in a minute. Wait a moment and try again."},
+            content={"detail": "Too many requests in a minute. Wait a moment and try again."},
             headers={"Retry-After": "60"},
         )
     return await call_next(request)
@@ -975,7 +1056,7 @@ async def llm_analyze(
     elif x_openai_api_key:
         user_api_key = x_openai_api_key
         user_provider = "openai"
-    elif not (current_user and current_user.get("tier") == "pro"):
+    elif not await _is_pro(current_user):
         # The server's paid key is for Pro accounts only; everyone else gets
         # the free models, a few times a day.
         if not get_free_llm_providers():
@@ -983,9 +1064,7 @@ async def llm_analyze(
                 status_code=403,
                 detail="Song narratives need a Pro account or your own Anthropic or OpenAI key in Settings.",
             )
-        who = str((current_user or {}).get("id") or request.headers.get("fly-client-ip") or (
-            request.client.host if request.client else "unknown"
-        ))
+        who = _client_ip(request)
         if not _free_narratives.take(who):
             raise HTTPException(
                 status_code=429,
@@ -1051,6 +1130,8 @@ _uberchord_cache: dict[str, list] = {}
 @app.get("/api/uberchord/{chord_name:path}")
 async def uberchord_proxy(chord_name: str):
     """Proxy requests to the Uberchord API to avoid CORS issues."""
+    if len(chord_name) > 32:
+        raise HTTPException(status_code=400, detail="Not a chord name")
     if chord_name in _uberchord_cache:
         return _uberchord_cache[chord_name]
 
@@ -1066,6 +1147,8 @@ async def uberchord_proxy(chord_name: str):
             return []
 
     data = await asyncio.to_thread(_fetch)
+    if len(_uberchord_cache) >= 2000:
+        _uberchord_cache.pop(next(iter(_uberchord_cache)))
     _uberchord_cache[chord_name] = data
     return data
 
@@ -1360,10 +1443,12 @@ async def fetch_sheet(
 ) -> FetchSheetResponse:
     """Fetch a chord sheet from external source and analyze it."""
     try:
-        url_lower = url.lower()
-        if "ultimate-guitar" in url_lower or "tabs.ultimate-guitar" in url_lower:
+        # The site is read from the URL's host, never from a substring: "tab4u"
+        # anywhere in the URL used to let any address through (SSRF, 2026-12-14).
+        allowed = site_of(url)
+        if allowed == ULTIMATE_GUITAR:
             source, source_key, site = UltimateGuitarSource(), "ultimate_guitar", "Ultimate Guitar"
-        elif "tab4u" in url_lower:
+        elif allowed == TAB4U:
             source, source_key, site = Tab4uSource(), "tab4u", "Tab4u"
         else:
             raise HTTPException(
@@ -1558,6 +1643,12 @@ class UserResponse(BaseModel):
 @app.post("/api/auth/register", response_model=AuthResponse, status_code=201)
 async def register(req: RegisterRequest):
     """Register a new user account."""
+    # The sign-up form asks for 6+ characters; bcrypt reads at most 72 bytes and
+    # bcrypt 5 raises on more (a 500 before this check).
+    if not 6 <= len(req.password) or len(req.password.encode()) > 72:
+        raise HTTPException(status_code=400, detail="Password must be 6 to 72 characters.")
+    if len(req.email) > 254 or "@" not in req.email or len(req.display_name) > 100:
+        raise HTTPException(status_code=400, detail="Check the email and name.")
     try:
         user = await auth_register(
             email=req.email,
@@ -1585,6 +1676,8 @@ async def register(req: RegisterRequest):
 @app.post("/api/auth/login", response_model=AuthResponse)
 async def login(req: LoginRequest):
     """Login with email and password."""
+    if len(req.password.encode()) > 72 or len(req.email) > 254:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
     try:
         user, token = await auth_login(
             email=req.email,
@@ -1625,6 +1718,18 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     )
 
 
+async def _is_pro(current_user: dict | None) -> bool:
+    """Pro, as the stored account says: never the token's own "tier" claim, so a
+    token signed with a leaked secret can't spend the server's paid AI keys."""
+    if not current_user:
+        return False
+    try:
+        user = await user_repo.get(str(current_user.get("user_id") or current_user.get("id") or ""))
+    except BadIdError:
+        return False
+    return bool(user and user.tier == "pro")
+
+
 def _resolve_user_id(current_user: dict | None) -> str:
     """The signed-in user's id. Signed-out visitors keep songs in their browser;
     the server never trusts a client-chosen id (everyone used to share 'local')."""
@@ -1648,7 +1753,7 @@ async def scan_sheet(
     """
     # Pro accounts use the server's key (api_key=None); everyone else brings their own.
     api_key = request.headers.get("x-anthropic-api-key") or None
-    if not api_key and not (current_user and current_user.get("tier") == "pro"):
+    if not api_key and not await _is_pro(current_user):
         raise HTTPException(
             status_code=403,
             detail="Sheet scanning needs a Pro account or your own Anthropic key in Settings.",
@@ -1856,16 +1961,22 @@ _FRONTEND_DIST = Path(__file__).parent.parent.parent / "frontend" / "dist"
 # The web app manifest (phones read it to install Caspian and list it as a share target).
 import mimetypes
 mimetypes.add_type("application/manifest+json", ".webmanifest")
-if _FRONTEND_DIST.exists():
+if (_FRONTEND_DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=_FRONTEND_DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}")
-    def serve_spa(path: str):
-        file = spa_file(_FRONTEND_DIST, path)
-        if file is not None:
-            return FileResponse(file)
-        # The page itself must be checked on every visit: it names the build's
-        # hashed files, so a phone that kept an old copy kept the old app after a
-        # deploy (2026-12-13). "no-cache" lets it keep a copy but ask first
-        # (https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control).
-        return FileResponse(_FRONTEND_DIST / "index.html", headers={"Cache-Control": "no-cache"})
+
+# Registered even without a build, so the traversal tests run against this same
+# route in CI (where the tests run before the frontend is built).
+@app.get("/{path:path}")
+def serve_spa(path: str):
+    dist = _FRONTEND_DIST
+    if not (dist / "index.html").is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    file = spa_file(dist, path)
+    if file is not None:
+        return FileResponse(file)
+    # The page itself must be checked on every visit: it names the build's
+    # hashed files, so a phone that kept an old copy kept the old app after a
+    # deploy (2026-12-13). "no-cache" lets it keep a copy but ask first
+    # (https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control).
+    return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})

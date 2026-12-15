@@ -8,6 +8,8 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 from pathlib import Path
 
+from caspian.db.ids import safe_id
+
 from caspian.db.models import SongDocument
 
 
@@ -54,10 +56,10 @@ class JsonFileSongRepository(SongRepository):
         self.base_dir = Path(base_dir)
 
     def _user_dir(self, user_id: str) -> Path:
-        return self.base_dir / user_id
+        return self.base_dir / safe_id(user_id)
 
     def _song_path(self, user_id: str, song_id: str) -> Path:
-        return self._user_dir(user_id) / f"{song_id}.json"
+        return self._user_dir(user_id) / f"{safe_id(song_id)}.json"
 
     async def get(self, song_id: str, user_id: str = "local") -> SongDocument | None:
         path = self._song_path(user_id, song_id)
