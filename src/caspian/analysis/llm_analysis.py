@@ -196,8 +196,31 @@ DEFAULT_GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b"
 DEFAULT_CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
 
+# A provider whose key was refused (401/403: revoked or wrong key) is left out
+# for this long, so /api/llm-status says the free write-up is off and the page
+# asks for the visitor's own key instead of offering a button that always fails
+# (Groq key revoked 2026-12-14).
+KEY_REFUSED_SECONDS = 15 * 60
+_key_refused_at: dict[str, float] = {}
+
+
+def _key_id(base_url: str, api_key: str) -> str:
+    import hashlib
+    return hashlib.sha256(f"{base_url}\n{api_key}".encode()).hexdigest()
+
+
+def _key_refused(p: dict[str, str]) -> bool:
+    import time
+    at = _key_refused_at.get(_key_id(p["base_url"], p["api_key"]))
+    return at is not None and time.monotonic() - at < KEY_REFUSED_SECONDS
+
+
 def get_free_llm_providers() -> list[dict[str, str]]:
-    """Free providers configured on the server, in the order to try them."""
+    """Free providers configured on the server and not refusing their key, in the order to try them."""
+    return [p for p in _configured_free_providers() if not _key_refused(p)]
+
+
+def _configured_free_providers() -> list[dict[str, str]]:
     providers = []
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
     if groq_key:
@@ -573,7 +596,7 @@ async def _generate_free(user_prompt: str, used: dict[str, Any] | None = None) -
     retry_in: float | None = None
     last_busy = False
     for p in providers:
-        if p.get("only_after_busy") and not last_busy:
+        if (p.get("only_after_busy") and not last_busy) or _key_refused(p):
             continue
         for attempt in (1, 2):
             try:
@@ -584,7 +607,12 @@ async def _generate_free(user_prompt: str, used: dict[str, Any] | None = None) -
                     used["model"] = p["model"]
                 return raw
             except Exception as exc:  # rate limit, outage: fall through to the next one
-                rate_limited = getattr(exc, "status_code", None) == 429
+                status = getattr(exc, "status_code", None)
+                rate_limited = status == 429
+                if status in (401, 403):
+                    import time
+                    _key_refused_at[_key_id(p["base_url"], p["api_key"])] = time.monotonic()
+                    logger.warning("LLM %s refused the server's key (%s)", p["name"], status)
                 wait = _retry_after(exc) if rate_limited else None
                 # Live 13 Dec 2026: Groq's 8000 tokens a minute ran out mid-song
                 # ("try again in 292.5ms"); one wait and retry gets it through.

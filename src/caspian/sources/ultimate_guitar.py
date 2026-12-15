@@ -9,6 +9,8 @@ import re
 
 import httpx
 
+from caspian.sources.safe_url import guard_redirects
+
 from ..parsing.tab_reader import is_staff_line
 from ..theory.pitch import note_name, parse_note_name
 from .base import ChordSheetSource, RawChordSheet, RawSection, SearchResult, song_query
@@ -343,6 +345,8 @@ class UltimateGuitarSource(ChordSheetSource):
             },
             timeout=30.0,
             follow_redirects=True,
+            # Every request, redirects included, stays on the chord sites (SSRF, 2026-12-14).
+            event_hooks=guard_redirects(),
         )
         self.rate_limit_delay = 5.0
         self._last_request_time = 0.0

@@ -10,10 +10,15 @@ RUN npm run build
 FROM python:3.11-slim
 WORKDIR /app
 
-# Install the package (core + LLM extras)
-COPY pyproject.toml ./
+# Install the exact versions in uv.lock (the ones CI tested and audited), not
+# whatever is newest on PyPI the day the image is built.
+COPY pyproject.toml uv.lock ./
+RUN pip install --no-cache-dir uv \
+ && uv export --frozen --no-dev --extra llm --no-emit-project --no-hashes -o /tmp/requirements.txt \
+ && pip install --no-cache-dir -r /tmp/requirements.txt \
+ && pip uninstall -y uv && rm /tmp/requirements.txt
 COPY src/ ./src/
-RUN pip install --no-cache-dir -e ".[llm]"
+RUN pip install --no-cache-dir --no-deps -e .
 
 # Copy the built frontend so the FastAPI app can serve it as static files
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
