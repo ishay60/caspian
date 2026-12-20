@@ -10,7 +10,7 @@
  * (https://alphatab.net/docs/guides/supported-formats).
  */
 
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SongTitleContext } from '../lib/songTitle';
 import { RecordingRhythmContext } from '../lib/recordingRhythm';
 import type { AlphaTabApi } from '@coderline/alphatab';
@@ -22,6 +22,9 @@ const BASE = import.meta.env.BASE_URL;
 const SPEEDS = [0.25, 0.5, 0.6, 0.75, 0.9, 1, 1.25];
 
 /** Plays through the iPhone silent switch, as the chord player does (Safari 16.4+). */
+/** One tab plays at a time: a player that starts tells the others on the page to pause. */
+const PLAYING_EVENT = 'caspian-tab-playing';
+
 function playLikeMusic() {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
   if (nav.audioSession) nav.audioSession.type = 'playback';
@@ -64,13 +67,19 @@ function revealScore(el: HTMLElement | null) {
   if (by > 0) window.scrollBy({ top: by, behavior: 'smooth' });
 }
 
-export default function TabPlayer({ tabs, file, bpm = 90 }: {
+export default function TabPlayer({ tabs: tabsProp, file, bpm = 90 }: {
   tabs?: TabStaff[];
   /** A Guitar Pro file's bytes: played as written, with its real rhythm. */
   file?: Uint8Array;
   bpm?: number;
 }) {
   const { t } = useSettings();
+  // Sections hand over a freshly filtered list on every render. Keep the same staves the same
+  // list, or every redraw of the song (a scroll, a chord picked) tore the player down mid-play,
+  // and with two tab parts on a sheet Play stopped doing anything (2026-12-20).
+  const tabsKey = tabsProp ? JSON.stringify(tabsProp) : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tabs = useMemo(() => tabsProp, [tabsKey]);
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<AlphaTabApi | null>(null);
   const [ready, setReady] = useState(false);
@@ -148,7 +157,11 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       a.metronomeVolume = metronomeRef.current ? 1 : 0;
       a.playbackSpeed = speedRef.current;
       a.isLooping = loopRef.current;
-      a.playerStateChanged.on(e => setPlaying(e.state === at.synth.PlayerState.Playing));
+      a.playerStateChanged.on(e => {
+        const now = e.state === at.synth.PlayerState.Playing;
+        setPlaying(now);
+        if (now) document.dispatchEvent(new CustomEvent(PLAYING_EVENT, { detail: a }));
+      });
       let revealed = false;
       a.renderFinished.on(() => {
         if (revealed) return;
@@ -173,6 +186,15 @@ export default function TabPlayer({ tabs, file, bpm = 90 }: {
       api.current = null;
     };
   }, [tabs, file, bpm, rhythm, recorded]);
+
+  useEffect(() => {
+    const onOther = (e: Event) => {
+      const a = api.current;
+      if (a && (e as CustomEvent).detail !== a) a.pause();
+    };
+    document.addEventListener(PLAYING_EVENT, onOther);
+    return () => document.removeEventListener(PLAYING_EVENT, onOther);
+  }, []);
 
   const button = 'px-2 py-1 text-xs rounded-[var(--radius-md)] border';
   return (
